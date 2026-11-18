@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="balance — 个性化健康与体重管理平台。科学定制饮食、运动计划，AI 生成菜谱，拍照估算热量，与社区一起坚持。" />
+  <title>balance — 找到你的健康平衡</title>
+  <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+
+  <!-- 顶部导航 -->
+  <header class="nav" id="nav">
+    <div class="nav-inner">
+      <a href="#home" class="brand" data-nav="home" aria-label="balance 首页">balance<span class="brand-dot">.</span></a>
+      <nav class="nav-links">
+        <a href="#home" data-nav="home" class="active">概览</a>
+        <a href="#plan" data-nav="plan">专属计划</a>
+        <a href="#recipes" data-nav="recipes">AI 菜谱</a>
+        <a href="#community" data-nav="community">社区</a>
+        <a href="#tools" data-nav="tools">工具</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="btn-ghost" id="authBtn">登录</button>
+        <a href="#plan" class="btn-dark" data-nav="plan">开始定制</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============ HERO ============ -->
+    <section class="hero" id="home">
+      <div class="hero-glow"></div>
+      <div class="hero-inner">
+        <p class="eyebrow reveal">你的身体，值得一份专属方案</p>
+        <h1 class="reveal">找到属于你的<br /><span class="grad-text">健康平衡</span></h1>
+        <p class="hero-sub reveal">无论你想减脂、增肌还是塑形，balance 用科学算法为你定制饮食与运动计划。AI 生成菜谱、拍照估算热量，让每一次选择都更聪明。</p>
+        <div class="hero-cta reveal">
+          <a href="#plan" class="btn-primary" data-nav="plan">免费定制计划 <span>→</span></a>
+          <a href="#how" class="btn-outline" data-nav="how">了解如何运作</a>
+        </div>
+        <div class="hero-stats reveal">
+          <div><strong>4</strong><span>大核心功能</span></div>
+          <div><strong>12+</strong><span>科学菜谱模板</span></div>
+          <div><strong>100%</strong><span>为你个性化</span></div>
+        </div>
+      </div>
+      <div class="hero-visual reveal" aria-hidden="true">
+        <div class="phone">
+          <div class="phone-notch"></div>
+          <div class="phone-screen">
+            <div class="ps-top"><span>今日摄入</span><span class="ps-date">TODAY</span></div>
+            <div class="ps-ring">
+              <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="ring-bg"/><circle cx="60" cy="60" r="52" class="ring-fg"/></svg>
+              <div class="ps-ring-label"><strong>1,480</strong><span>/ 2,100 kcal</span></div>
+            </div>
+            <div class="ps-bars">
+              <div><span>蛋白质</span><i style="--w:78%"></i></div>
+              <div><span>碳水</span><i style="--w:55%"></i></div>
+              <div><span>脂肪</span><i style="--w:42%"></i></div>
+            </div>
+            <div class="ps-meal"><span>🥗</span><div><b>香煎鸡胸藜麦碗</b><small>午餐 · 520 kcal</small></div></div>
+          </div>
+        </div>
+        <div class="float-card fc1">🔥 本周已燃脂 <b>2,340</b> kcal</div>
+        <div class="float-card fc2">✓ 连续打卡 <b>7</b> 天</div>
+      </div>
+    </section>
+
+    <!-- ============ 功能概览 ============ -->
+    <section class="section" id="how">
+      <div class="section-head reveal">
+        <p class="eyebrow">一体化健康管理</p>
+        <h2>从目标到日常，<br />每一步都为你量身打造</h2>
+        <p class="section-desc">四个核心模块，覆盖你达成目标所需的一切。</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature-card reveal" data-nav="plan">
+          <div class="f-icon">◎</div>
+          <h3>个性化计划</h3>
+          <p>根据你的身体数据与生活方式，科学计算热量与营养配比，生成专属的减脂 / 增肌 / 塑形方案。</p>
+          <span class="f-link">立即定制 →</span>
+        </article>
+        <article class="feature-card reveal" data-nav="recipes">
+          <div class="f-icon">✦</div>
+          <h3>AI 智能菜谱</h3>
+          <p>按你的目标热量与饮食偏好，智能生成每日四餐搭配。每道菜谱都附带食材用量与做法。</p>
+          <span class="f-link">生成菜谱 →</span>
+        </article>
+        <article class="feature-card reveal" data-nav="community">
+          <div class="f-icon">◉</div>
+          <h3>健康社区</h3>
+          <p>拍照分享你的减脂餐与健康餐，记录每一天，从同伴的故事里获得坚持的力量。</p>
+          <span class="f-link">去看看 →</span>
+        </article>
+        <article class="feature-card reveal" data-nav="tools">
+          <div class="f-icon">▣</div>
+          <h3>智能工具</h3>
+          <p>上传餐食照片估算热量，定制运动种类与时长，让管理身体变得直观又轻松。</p>
+          <span class="f-link">使用工具 →</span>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============ 专属计划 ============ -->
+    <section class="section section-alt" id="plan">
+      <div class="section-head reveal">
+        <p class="eyebrow">01 · 专属计划</p>
+        <h2>告诉我们你的身体，<br />剩下的交给科学</h2>
+        <p class="section-desc">填写基本信息，我们将用 Mifflin-St Jeor 公式为你计算专属方案。</p>
+      </div>
+
+      <div class="plan-layout">
+        <form class="plan-form reveal" id="planForm">
+          <div class="form-row">
+            <label>生理性别
+              <div class="seg" id="genderSeg">
+                <button type="button" class="seg-opt active" data-val="male">男</button>
+                <button type="button" class="seg-opt" data-val="female">女</button>
+              </div>
+            </label>
+          </div>
+          <div class="form-row two">
+            <label>年龄 <span class="unit">岁</span><input type="number" id="age" value="28" min="10" max="100" required /></label>
+            <label>身高 <span class="unit">cm</span><input type="number" id="height" value="172" min="120" max="230" required /></label>
+          </div>
+          <div class="form-row two">
+            <label>体重 <span class="unit">kg</span><input type="number" id="weight" value="70" min="30" max="250" step="0.1" required /></label>
+            <label>目标
+              <select id="goal">
+                <option value="lose">减脂瘦身</option>
+                <option value="gain">增肌增重</option>
+                <option value="maintain">保持塑形</option>
+              </select>
+            </label>
+          </div>
+          <div class="form-row">
+            <label>日常活动量
+              <select id="activity">
+                <option value="low">久坐（几乎不运动）</option>
+                <option value="light" selected>轻度活动（每周1-3次）</option>
+                <option value="moderate">中度活动（每周3-5次）</option>
+                <option value="active">高强度（每周6-7次）</option>
+              </select>
+            </label>
+          </div>
+          <div class="form-row">
+            <label>饮食习惯
+              <select id="diet">
+                <option value="normal">不忌口</option>
+                <option value="vegetarian">素食</option>
+                <option value="lowcarb">低碳水</option>
+                <option value="halal">清真 / 不吃猪肉</option>
+              </select>
+            </label>
+          </div>
+          <button type="submit" class="btn-primary btn-block">生成我的专属计划 <span>→</span></button>
+          <p class="form-note">🔒 数据仅保存在你自己的浏览器，不会上传。</p>
+        </form>
+
+        <div class="plan-result reveal" id="planResult">
+          <div class="empty-state">
+            <div class="empty-icon">◎</div>
+            <h3>你的计划将在这里呈现</h3>
+            <p>填写左侧信息并生成，即可看到每日热量目标、营养配比与一周安排。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ AI 菜谱 ============ -->
+    <section class="section" id="recipes">
+      <div class="section-head reveal">
+        <p class="eyebrow">02 · AI 智能菜谱</p>
+        <h2>吃得好，才减得好</h2>
+        <p class="section-desc">基于你的目标热量，智能搭配全天四餐。点开每道菜查看食材与做法。</p>
+      </div>
+      <div class="recipe-toolbar reveal">
+        <div class="recipe-kcal">
+          <label>今日目标热量 <span class="unit">kcal</span></label>
+          <input type="number" id="recipeKcal" value="2000" min="1000" max="5000" step="50" />
+        </div>
+        <button class="btn-dark" id="genMenuBtn">✦ 智能生成今日菜谱</button>
+        <button class="btn-ghost" id="usePlanKcal" title="使用专属计划中的热量目标">用我的计划目标</button>
+      </div>
+      <div class="recipe-grid" id="recipeGrid">
+        <div class="empty-state wide">
+          <div class="empty-icon">✦</div>
+          <h3>还没有菜谱</h3>
+          <p>点击上方按钮，让智能引擎为你搭配一天的早午晚加餐。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 社区 ============ -->
+    <section class="section section-alt" id="community">
+      <div class="section-head reveal">
+        <p class="eyebrow">03 · 健康社区</p>
+        <h2>和同路的人，<br />一起坚持得更容易</h2>
+        <p class="section-desc">分享你的健康餐与进步，给彼此一点鼓励。</p>
+      </div>
+      <div class="community-layout">
+        <form class="post-composer reveal" id="postForm">
+          <h3>分享这一餐</h3>
+          <label class="upload-zone" id="postUploadZone">
+            <input type="file" id="postImage" accept="image/*" hidden />
+            <span class="upload-icon">＋</span>
+            <span id="postUploadText">点击上传你的餐食照片（可选）</span>
+          </label>
+          <img id="postPreview" class="post-preview" alt="预览" hidden />
+          <textarea id="postText" rows="3" placeholder="今天吃了什么？分享你的心情和心得…"></textarea>
+          <div class="composer-row">
+            <select id="postGoal">
+              <option value="减脂">减脂</option>
+              <option value="增肌">增肌</option>
+              <option value="塑形">塑形</option>
+            </select>
+            <button type="submit" class="btn-dark">发布动态</button>
+          </div>
+          <p class="form-note">本地版：动态保存在当前浏览器。</p>
+        </form>
+
+        <div class="feed" id="feed"></div>
+      </div>
+    </section>
+
+    <!-- ============ 工具 ============ -->
+    <section class="section" id="tools">
+      <div class="section-head reveal">
+        <p class="eyebrow">04 · 智能工具</p>
+        <h2>把健康，变成看得见的数字</h2>
+        <p class="section-desc">拍照估算热量，定制专属运动方案。</p>
+      </div>
+
+      <div class="tool-grid">
+        <!-- 拍照算热量 -->
+        <div class="tool-card reveal">
+          <div class="tool-badge">工具 A</div>
+          <h3>拍照估算热量</h3>
+          <p>上传一餐的照片，智能分析并估算热量与营养，可手动微调更准确。</p>
+          <label class="upload-zone big" id="kcalUploadZone">
+            <input type="file" id="kcalImage" accept="image/*" hidden />
+            <span class="upload-icon">▣</span>
+            <span id="kcalUploadText">点击上传餐食照片</span>
+          </label>
+          <div id="kcalResult" class="kcal-result"></div>
+        </div>
+
+        <!-- 运动方案 -->
+        <div class="tool-card reveal">
+          <div class="tool-badge">工具 B</div>
+          <h3>定制运动方案</h3>
+          <p>按你的目标与时间，安排一周训练并估算消耗。</p>
+          <form id="exerciseForm" class="exercise-form">
+            <div class="form-row two">
+              <label>每周训练 <span class="unit">天</span><input type="number" id="exDays" value="4" min="1" max="7" /></label>
+              <label>每次时长 <span class="unit">分钟</span><input type="number" id="exMinutes" value="45" min="10" max="180" /></label>
+            </div>
+            <div class="form-row">
+              <label>可用器械
+                <select id="exEquip">
+                  <option value="none">无器械 / 居家</option>
+                  <option value="home">简单器械（瑜伽垫等）</option>
+                  <option value="gym">健身房</option>
+                </select>
+              </label>
+            </div>
+            <button type="submit" class="btn-dark btn-block">生成运动方案</button>
+          </form>
+          <div id="exerciseResult" class="exercise-result"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ CTA ============ -->
+    <section class="cta-section">
+      <div class="cta-inner reveal">
+        <h2>今天，就是改变的开始</h2>
+        <p>花一分钟填写信息，收获一份为你而生的健康方案。</p>
+        <a href="#plan" class="btn-primary" data-nav="plan">免费定制我的计划 <span>→</span></a>
+      </div>
+    </section>
+  </main>
+
+  <!-- 页脚 -->
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-brand">balance<span class="brand-dot">.</span></div>
+      <p>找到你的健康平衡。</p>
+      <p class="disclaimer">本平台提供的数据与建议基于通用营养学公式，仅供健康管理与参考，不构成医疗诊断或治疗建议。如有特殊健康状况，请咨询专业医生或营养师。</p>
+      <div class="footer-bottom"><span>© 2026 balance</span><button class="link-btn" id="resetBtn">重置本地数据</button></div>
+    </div>
+  </footer>
+
+  <!-- 登录/注册弹窗 -->
+  <div class="modal" id="authModal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card">
+      <button class="modal-close" data-close>×</button>
+      <div class="auth-brand">balance<span class="brand-dot">.</span></div>
+      <div class="auth-tabs">
+        <button class="auth-tab active" data-tab="login">登录</button>
+        <button class="auth-tab" data-tab="register">注册</button>
+      </div>
+      <form id="authForm">
+        <label>用户名<input type="text" id="authName" placeholder="输入用户名" required /></label>
+        <label>密码<input type="password" id="authPass" placeholder="输入密码" required /></label>
+        <button type="submit" class="btn-primary btn-block" id="authSubmit">登录</button>
+      </form>
+      <p class="auth-note">本地演示账号系统 · 数据仅存于此浏览器</p>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/engine.js"></script>
+  <script src="assets/js/store.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

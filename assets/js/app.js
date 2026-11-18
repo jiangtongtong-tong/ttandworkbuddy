@@ -1,0 +1,360 @@
+/**
+ * balance · 应用主控
+ * 负责：导航、滚动动画、认证、计划、菜谱、社区、工具（拍照热量/运动）的交互与渲染。
+ */
+(function (global) {
+  'use strict';
+
+  const E = global.BalanceEngine;
+  const S = global.BalanceStore;
+  const D = global.BalanceData;
+  const $ = sel => document.querySelector(sel);
+  const $$ = sel => Array.from(document.querySelectorAll(sel));
+  const esc = str => String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  let currentProfile = null; // 当前填的身体数据
+
+  const App = {
+    init() {
+      this.bindNav();
+      this.bindReveal();
+      this.bindAuth();
+      this.bindPlan();
+      this.bindRecipes();
+      this.bindCommunity();
+      this.bindTools();
+      this.bindMisc();
+      this.refreshAuthUI();
+      this.renderFeed();
+    },
+
+    /* ---------- 导航 ---------- */
+    bindNav() {
+      const onScroll = () => $('#nav').classList.toggle('scrolled', window.scrollY > 10);
+      window.addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+
+      $$('[data-nav]').forEach(el => el.addEventListener('click', e => {
+        e.preventDefault();
+        const id = el.getAttribute('data-nav');
+        const target = document.getElementById(id);
+        if (target) target.scrollIntoView({ behavior: 'smooth' });
+        $$('.nav-links a').forEach(a => a.classList.toggle('active', a.getAttribute('data-nav') === id));
+      }));
+    },
+
+    bindReveal() {
+      const io = new IntersectionObserver(entries => {
+        entries.forEach(en => { if (en.isIntersecting) { en.target.classList.add('visible'); io.unobserve(en.target); } });
+      }, { threshold: .12 });
+      $$('.reveal').forEach(el => io.observe(el));
+    },
+
+    /* ---------- Toast ---------- */
+    showToast(msg, type = '') {
+      const t = document.createElement('div');
+      t.className = 'toast ' + type;
+      t.textContent = msg;
+      $('#toastWrap').appendChild(t);
+      setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translateY(10px)'; }, 2200);
+      setTimeout(() => t.remove(), 2600);
+    },
+
+    /* ---------- 认证 ---------- */
+    bindAuth() {
+      $('#authBtn').addEventListener('click', () => this.openAuth());
+      $$('[data-close]').forEach(el => el.addEventListener('click', () => this.closeAuth()));
+      $$('.auth-tab').forEach(tab => tab.addEventListener('click', () => {
+        $$('.auth-tab').forEach(t => t.classList.toggle('active', t === tab));
+        this.authMode = tab.getAttribute('data-tab');
+        $('#authSubmit').textContent = this.authMode === 'register' ? '注册' : '登录';
+      }));
+      this.authMode = 'login';
+      $('#authForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const name = $('#authName').value.trim();
+        const pass = $('#authPass').value;
+        if (!name || !pass) return;
+        const res = this.authMode === 'register' ? S.register(name, pass) : S.login(name, pass);
+        if (!res.ok) { this.showToast(res.msg, 'warn'); return; }
+        this.closeAuth();
+        this.refreshAuthUI();
+        this.showToast((this.authMode === 'register' ? '注册成功，欢迎 ' : '欢迎回来，') + name, 'success');
+        // 登录后尝试恢复已有计划
+        const saved = S.getPlan();
+        if (saved) { currentProfile = saved.profile; this.renderPlan(saved); $('#recipeKcal').value = saved.target.kcal; }
+      });
+    },
+    openAuth() { $('#authModal').hidden = false; $('#authName').focus(); },
+    closeAuth() { $('#authModal').hidden = true; },
+    refreshAuthUI() {
+      const user = S.currentUser();
+      const btn = $('#authBtn');
+      if (user) {
+        btn.outerHTML = `<div class="user-chip"><div class="post-avatar">${esc(user.charAt(0).toUpperCase())}</div><span>${esc(user)}</span><button class="link-btn" id="logoutBtn" style="margin-left:4px">退出</button></div>`;
+        $('#logoutBtn').addEventListener('click', () => {
+          S.logout(); this.showToast('已退出登录'); this.refreshAuthUI();
+        });
+      }
+    },
+
+    /* ---------- 专属计划 ---------- */
+    bindPlan() {
+      $$('#genderSeg .seg-opt').forEach(btn => btn.addEventListener('click', () => {
+        $$('#genderSeg .seg-opt').forEach(b => b.classList.toggle('active', b === btn));
+      }));
+      $('#planForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const profile = this.readProfile();
+        const err = this.validateProfile(profile);
+        if (err) { this.showToast(err, 'warn'); return; }
+        currentProfile = profile;
+        const plan = E.buildPlan(profile);
+        S.savePlan(plan);
+        this.renderPlan(plan);
+        $('#recipeKcal').value = plan.target.kcal;
+        this.showToast('专属计划已生成', 'success');
+        $('#planResult').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      // 恢复上次计划
+      const saved = S.getPlan();
+      if (saved) { currentProfile = saved.profile; this.renderPlan(saved); $('#recipeKcal').value = saved.target.kcal; }
+    },
+    readProfile() {
+      return {
+        gender: $('#genderSeg .seg-opt.active').getAttribute('data-val'),
+        age: +$('#age').value, height: +$('#height').value, weight: +$('#weight').value,
+        goal: $('#goal').value, activity: $('#activity').value, diet: $('#diet').value
+      };
+    },
+    validateProfile(p) {
+      if (p.age < 10 || p.age > 100) return '请输入合理年龄（10-100）';
+      if (p.height < 120 || p.height > 230) return '请输入合理身高（120-230cm）';
+      if (p.weight < 30 || p.weight > 250) return '请输入合理体重（30-250kg）';
+      return null;
+    },
+    renderPlan(plan) {
+      const t = plan.target;
+      const weeks = plan.weekly.map(w => `<div class="week-item"><b>${w.day}</b><span>${w.focus}</span></div>`).join('');
+      const tips = plan.tips.map(x => `<li>${esc(x)}</li>`).join('');
+      $('#planResult').innerHTML = `
+        <div class="result-card">
+          <div class="result-top">
+            <div><h3>你的${plan.summary.goal}方案</h3><p style="color:var(--ink-3);font-size:13px">BMI ${plan.summary.bmi} · 基础代谢 ${t.bmr} kcal</p></div>
+            <span class="result-badge">每日 ${t.kcal} kcal</span>
+          </div>
+          <div class="macro-grid">
+            <div class="macro hl"><strong>${t.kcal}</strong><span>目标热量 kcal</span></div>
+            <div class="macro"><strong>${t.protein}</strong><span>蛋白质 g</span></div>
+            <div class="macro"><strong>${t.carbs}</strong><span>碳水 g</span></div>
+            <div class="macro"><strong>${t.fat}</strong><span>脂肪 g</span></div>
+          </div>
+          <div class="result-section-title">🍽️ 营养目标（每日消耗 ${t.tdee} kcal）</div>
+          <div class="tips-list" style="margin-bottom:8px"><li>蛋白质按每公斤体重 ${plan.profile.goal === 'maintain' ? 1.4 : 1.8}g 配置，脂肪占热量的 28%。</li></div>
+          <div class="result-section-title">📅 一周训练安排</div>
+          <div class="week-list">${weeks}</div>
+          <div class="result-section-title">💡 给你的建议</div>
+          <ul class="tips-list">${tips}</ul>
+        </div>`;
+    },
+
+    /* ---------- AI 菜谱 ---------- */
+    bindRecipes() {
+      $('#genMenuBtn').addEventListener('click', () => {
+        const kcal = +$('#recipeKcal').value || 2000;
+        const profile = currentProfile || { goal: 'maintain', diet: 'normal', weight: 65 };
+        const menu = E.generateDayMenu(profile, kcal);
+        S.saveMenu(menu);
+        this.renderRecipes(menu);
+        this.showToast('今日菜谱已生成', 'success');
+      });
+      $('#usePlanKcal').addEventListener('click', () => {
+        const plan = S.getPlan();
+        if (!plan) { this.showToast('请先生成专属计划', 'warn'); return; }
+        $('#recipeKcal').value = plan.target.kcal;
+        this.showToast('已应用计划目标 ' + plan.target.kcal + ' kcal');
+      });
+      const saved = S.getMenu();
+      if (saved) this.renderRecipes(saved);
+    },
+    renderRecipes(menu) {
+      $('#recipeGrid').innerHTML = menu.map((r, i) => `
+        <article class="recipe-card" data-i="${i}">
+          <div class="recipe-head">
+            <div><div class="recipe-meal">${r.meal}</div><h3>${esc(r.name)}</h3></div>
+            <div class="recipe-kcal-badge">${r.kcal}<br><small>kcal</small></div>
+          </div>
+          <div class="recipe-tags">${r.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+          <div class="recipe-body">
+            <button class="recipe-toggle">查看食材与做法 <span class="chev">⌄</span></button>
+            <div class="recipe-detail"><div class="recipe-detail-inner">
+              <div class="ingredients">${r.items.map(it => `<span class="ingredient">${esc(it.food)} ${it.grams}g</span>`).join('')}</div>
+              <ol class="steps">${r.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
+            </div></div>
+          </div>
+        </article>`).join('');
+      $$('.recipe-toggle').forEach(btn => btn.addEventListener('click', () => {
+        btn.closest('.recipe-card').classList.toggle('open');
+      }));
+    },
+
+    /* ---------- 社区 ---------- */
+    bindCommunity() {
+      const postFile = $('#postImage');
+      $('#postUploadZone').addEventListener('click', () => postFile.click());
+      let postDataUrl = null;
+      postFile.addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) { this.showToast('请上传图片文件', 'warn'); return; }
+        const reader = new FileReader();
+        reader.onload = ev => {
+          postDataUrl = ev.target.result;
+          $('#postPreview').src = postDataUrl;
+          $('#postPreview').hidden = false;
+          $('#postUploadText').textContent = '已选择照片，点击可更换';
+        };
+        reader.readAsDataURL(file);
+      });
+      $('#postForm').addEventListener('submit', e => {
+        e.preventDefault();
+        if (!S.requireAuth()) return;
+        const text = $('#postText').value.trim();
+        if (!text && !postDataUrl) { this.showToast('写点什么或上传一张照片吧', 'warn'); return; }
+        const user = S.currentUser();
+        S.addPost({
+          id: 'p' + Date.now(), author: user, avatar: user.charAt(0).toUpperCase(),
+          goal: $('#postGoal').value, text: text || '分享我的健康一餐 📷',
+          image: postDataUrl, emoji: postDataUrl ? null : '🍽️',
+          likes: 0, time: '刚刚', kcal: null, liked: false
+        });
+        $('#postText').value = '';
+        postDataUrl = null;
+        $('#postPreview').hidden = true;
+        $('#postUploadText').textContent = '点击上传你的餐食照片（可选）';
+        postFile.value = '';
+        this.renderFeed();
+        this.showToast('发布成功', 'success');
+      });
+    },
+    renderFeed() {
+      const posts = S.getPosts();
+      $('#feed').innerHTML = posts.map(p => `
+        <article class="post-card" data-id="${p.id}">
+          <div class="post-head">
+            <div class="post-avatar">${esc(p.avatar)}</div>
+            <div class="post-meta"><b>${esc(p.author)}</b><span>${esc(p.time)}${p.kcal ? ' · ' + p.kcal + ' kcal' : ''}</span></div>
+            <span class="post-goal">${esc(p.goal)}</span>
+          </div>
+          ${p.text ? `<p class="post-text">${esc(p.text)}</p>` : ''}
+          ${p.image ? `<img class="post-image" src="${p.image}" alt="餐食照片" />` : (p.emoji ? `<div class="post-emoji">${p.emoji}</div>` : '')}
+          <div class="post-actions">
+            <button class="post-action like ${p.liked ? 'liked' : ''}">${p.liked ? '♥' : '♡'} ${p.likes} 赞</button>
+            <span class="post-action">💬 健康每一天</span>
+          </div>
+        </article>`).join('');
+      $$('.post-action.like').forEach(btn => btn.addEventListener('click', () => {
+        const id = btn.closest('.post-card').getAttribute('data-id');
+        S.toggleLike(id);
+        const posts = S.getPosts();
+        const p = posts.find(x => x.id === id);
+        if (p) p.liked = true;
+        try { localStorage.setItem('balance_posts', JSON.stringify(posts)); } catch (e) {}
+        this.renderFeed();
+      }));
+    },
+
+    /* ---------- 工具 ---------- */
+    bindTools() {
+      // 拍照估算热量
+      const kcalFile = $('#kcalImage');
+      $('#kcalUploadZone').addEventListener('click', () => kcalFile.click());
+      kcalFile.addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) { this.showToast('请上传图片文件', 'warn'); return; }
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const dataUrl = ev.target.result;
+          const img = new Image();
+          img.onload = () => {
+            const stats = E.analyzeImage(img);
+            $('#kcalResult').innerHTML = `<p style="text-align:center;color:var(--ink-3)">🔍 正在分析照片…</p>`;
+            setTimeout(() => this.renderKcalResult(dataUrl, stats), 700);
+          };
+          img.src = dataUrl;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      // 运动方案
+      $('#exerciseForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const profile = currentProfile || { weight: 65, goal: 'maintain' };
+        const days = +$('#exDays').value, minutes = +$('#exMinutes').value, equip = $('#exEquip').value;
+        if (days < 1 || days > 7) { this.showToast('训练天数 1-7 之间', 'warn'); return; }
+        const plan = E.buildExercise(profile, days, minutes, equip);
+        S.saveExercise(plan);
+        this.renderExercise(plan);
+      });
+      const saved = S.getExercise();
+      if (saved) this.renderExercise(saved);
+    },
+    renderKcalResult(dataUrl, stats) {
+      const picks = E.detectFoodsFromImage(stats);
+      const draw = () => {
+        const est = E.estimateMeal(picks);
+        $('#kcalResult').innerHTML = `
+          <img class="preview-img" src="${dataUrl}" alt="餐食照片" />
+          <div class="kcal-total"><strong>${est.kcal}</strong><span>kcal 估算总量</span></div>
+          <div class="kcal-macros">
+            <div><b>${est.p}g</b><span>蛋白质</span></div>
+            <div><b>${est.c}g</b><span>碳水</span></div>
+            <div><b>${est.f}g</b><span>脂肪</span></div>
+          </div>
+          <div class="result-section-title">识别到的食物（可调整克数）</div>
+          <div class="food-chips">
+            ${picks.map((p, i) => `<div class="food-chip"><b>${esc(p.name)}</b><input type="number" class="food-g" data-i="${i}" value="${p.g}" min="0" /><small>g</small></div>`).join('')}
+          </div>
+          <p class="kcal-note">⚠️ 本地智能引擎基于照片色调的启发式估算，仅供粗略参考。真实图像识别需接入 AI 视觉模型。调整克数可获得更贴近的结果。</p>`;
+        $$('.food-g').forEach(inp => inp.addEventListener('change', () => {
+          const i = +inp.getAttribute('data-i');
+          picks[i].g = Math.max(0, +inp.value || 0);
+          // 局部更新数字，避免重新加载图片闪烁
+          const est = E.estimateMeal(picks);
+          const totalEl = $('#kcalResult .kcal-total strong');
+          if (totalEl) totalEl.textContent = est.kcal;
+          const macros = $('#kcalResult .kcal-macros').querySelectorAll('b');
+          if (macros.length === 3) { macros[0].textContent = est.p + 'g'; macros[1].textContent = est.c + 'g'; macros[2].textContent = est.f + 'g'; }
+        }));
+      };
+      draw();
+    },
+    renderExercise(plan) {
+      const list = plan.schedule.map(x => `
+        <div class="ex-item"><span class="ex-day">${x.day}</span><div><b>${esc(x.name)}</b><small>${esc(x.desc)} · ${x.minutes} 分钟</small></div><span class="ex-type">${esc(x.type)} · 约${x.burn}kcal</span></div>
+      `).join('');
+      $('#exerciseResult').innerHTML = `
+        <div class="ex-summary">
+          <div><span>每周训练</span><strong>${plan.days} 天</strong></div>
+          <div><span>单次时长</span><strong>${plan.minutes} 分</strong></div>
+          <div class="ex-burn"><span>预计周消耗</span><strong>${plan.totalBurn} kcal</strong></div>
+        </div>
+        <div class="ex-list">${list}</div>`;
+    },
+
+    /* ---------- 其他 ---------- */
+    bindMisc() {
+      $('#resetBtn').addEventListener('click', () => {
+        if (!confirm('确定要清除本地的所有数据吗？此操作不可恢复。')) return;
+        S.resetAll();
+        this.showToast('本地数据已清除');
+        location.reload();
+      });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') this.closeAuth(); });
+    }
+  };
+
+  global.BalanceApp = App;
+  document.addEventListener('DOMContentLoaded', () => App.init());
+})(window);

@@ -1,0 +1,121 @@
+/**
+ * balance · 本地存储 + 用户体系
+ * 使用 localStorage 持久化。本地版为演示用的账号系统（密码仅做前端哈希，不作为真实安全凭据）。
+ */
+(function (global) {
+  'use strict';
+
+  const KEY = {
+    USERS: 'balance_users',
+    SESSION: 'balance_session',
+    PLAN: 'balance_plan',
+    MENU: 'balance_menu',
+    EXERCISE: 'balance_exercise',
+    POSTS: 'balance_posts',
+    LOG: 'balance_log'
+  };
+
+  function read(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) { return fallback; }
+  }
+  function write(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+    catch (e) { return false; }
+  }
+  function remove(key) { try { localStorage.removeItem(key); } catch (e) {} }
+
+  // 简单字符串哈希（仅用于本地演示，非安全凭据）
+  function hash(str) {
+    let h = 0;
+    for (let i = 0; i < str.length; i++) { h = (h << 5) - h + str.charCodeAt(i); h |= 0; }
+    return 'h' + Math.abs(h).toString(36);
+  }
+
+  const Store = {
+    // ---- 用户 ----
+    getUsers() { return read(KEY.USERS, {}); },
+    register(name, password) {
+      const users = this.getUsers();
+      if (users[name]) return { ok: false, msg: '该用户名已存在' };
+      users[name] = { name, pass: hash(password), createdAt: Date.now() };
+      write(KEY.USERS, users);
+      this.setSession(name);
+      return { ok: true, user: { name } };
+    },
+    login(name, password) {
+      const users = this.getUsers();
+      if (!users[name]) return { ok: false, msg: '用户不存在' };
+      if (users[name].pass !== hash(password)) return { ok: false, msg: '密码错误' };
+      this.setSession(name);
+      return { ok: true, user: { name } };
+    },
+    setSession(name) { write(KEY.SESSION, { name, at: Date.now() }); },
+    logout() { remove(KEY.SESSION); },
+    currentUser() { const s = read(KEY.SESSION, null); return s ? s.name : null; },
+    requireAuth() {
+      const u = this.currentUser();
+      if (!u) { global.BalanceApp && global.BalanceApp.showToast('请先登录', 'warn'); global.BalanceApp && global.BalanceApp.openAuth(); return false; }
+      return true;
+    },
+
+    // ---- 分用户数据 ----
+    _userKey(base) { return base + '::' + (this.currentUser() || 'guest'); },
+    savePlan(plan) { return write(this._userKey(KEY.PLAN), plan); },
+    getPlan() { return read(this._userKey(KEY.PLAN), null); },
+    saveMenu(menu) { return write(this._userKey(KEY.MENU), menu); },
+    getMenu() { return read(this._userKey(KEY.MENU), null); },
+    saveExercise(ex) { return write(this._userKey(KEY.EXERCISE), ex); },
+    getExercise() { return read(this._userKey(KEY.EXERCISE), null); },
+
+    // ---- 社区（全局共享，本地版）----
+    getPosts() {
+      let posts = read(KEY.POSTS, null);
+      if (!posts) {
+        posts = global.BalanceData.SEED_POSTS.map(p => ({ ...p }));
+        write(KEY.POSTS, posts);
+      }
+      return posts;
+    },
+    addPost(post) {
+      const posts = this.getPosts();
+      posts.unshift(post);
+      write(KEY.POSTS, posts);
+      return posts;
+    },
+    toggleLike(postId) {
+      const posts = this.getPosts();
+      const p = posts.find(x => x.id === postId);
+      if (p) { p.likes += 1; write(KEY.POSTS, posts); }
+      return posts;
+    },
+
+    // ---- 打卡日志 ----
+    getLog() { return read(this._userKey(KEY.LOG), []); },
+    addLog(entry) {
+      const log = this.getLog();
+      log.unshift(entry);
+      write(this._userKey(KEY.LOG), log.slice(0, 60));
+      return log;
+    },
+    getTodayLog() {
+      const today = new Date().toISOString().slice(0, 10);
+      return this.getLog().find(e => e.date === today) || null;
+    },
+
+    resetAll() {
+      Object.values(KEY).forEach(k => {
+        if (k === KEY.POSTS) return;
+        remove(k);
+        // 清除所有用户的分用户数据
+        try {
+          Object.keys(localStorage).forEach(lk => { if (lk.indexOf(k + '::') === 0) localStorage.removeItem(lk); });
+        } catch (e) {}
+      });
+    }
+  };
+
+  global.BalanceStore = Store;
+})(window);
