@@ -154,6 +154,38 @@
               </select>
             </label>
           </div>
+          <div class="form-row">
+            <label>你的身份 <span class="unit">影响菜谱丰富度</span>
+              <div class="seg" id="roleSeg">
+                <button type="button" class="seg-opt active" data-val="office">上班族</button>
+                <button type="button" class="seg-opt" data-val="student">学生党</button>
+                <button type="button" class="seg-opt" data-val="home">居家</button>
+              </div>
+            </label>
+          </div>
+          <div class="form-row">
+            <label>健康状况 <span class="unit">可多选，没有可不选</span>
+              <div class="chip-group" id="conditionChips">
+                <button type="button" class="chip-opt" data-val="diabetes">高血糖</button>
+                <button type="button" class="chip-opt" data-val="hypertension">高血压</button>
+                <button type="button" class="chip-opt" data-val="hyperlipidemia">高血脂</button>
+                <button type="button" class="chip-opt" data-val="gout">痛风/高尿酸</button>
+                <button type="button" class="chip-opt" data-val="celiac">麸质不耐</button>
+              </div>
+            </label>
+          </div>
+          <div class="form-row">
+            <label>食物过敏原 <span class="unit">可多选</span>
+              <div class="chip-group" id="allergyChips">
+                <button type="button" class="chip-opt" data-val="peanut">花生/坚果</button>
+                <button type="button" class="chip-opt" data-val="seafood">海鲜/鱼</button>
+                <button type="button" class="chip-opt" data-val="dairy">乳制品</button>
+                <button type="button" class="chip-opt" data-val="egg">鸡蛋</button>
+                <button type="button" class="chip-opt" data-val="soy">大豆</button>
+                <button type="button" class="chip-opt" data-val="gluten">麸质</button>
+              </div>
+            </label>
+          </div>
           <button type="submit" class="btn-primary btn-block">生成我的专属计划 <span>→</span></button>
           <p class="form-note">🔒 数据仅保存在你自己的浏览器，不会上传。</p>
         </form>

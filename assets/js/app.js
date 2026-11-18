@@ -103,6 +103,15 @@
       $$('#genderSeg .seg-opt').forEach(btn => btn.addEventListener('click', () => {
         $$('#genderSeg .seg-opt').forEach(b => b.classList.toggle('active', b === btn));
       }));
+      $$('#roleSeg .seg-opt').forEach(btn => btn.addEventListener('click', () => {
+        $$('#roleSeg .seg-opt').forEach(b => b.classList.toggle('active', b === btn));
+      }));
+      // 多选标签（健康状况 / 过敏原）
+      ['conditionChips', 'allergyChips'].forEach(id => {
+        $$('#' + id + ' .chip-opt').forEach(btn => btn.addEventListener('click', () => {
+          btn.classList.toggle('active');
+        }));
+      });
       $('#planForm').addEventListener('submit', e => {
         e.preventDefault();
         const profile = this.readProfile();
@@ -118,14 +127,29 @@
       });
       // 恢复上次计划
       const saved = S.getPlan();
-      if (saved) { currentProfile = saved.profile; this.renderPlan(saved); $('#recipeKcal').value = saved.target.kcal; }
+      if (saved) {
+        currentProfile = saved.profile;
+        this.renderPlan(saved);
+        $('#recipeKcal').value = saved.target.kcal;
+        this.fillProfileForm(saved.profile);
+      }
     },
     readProfile() {
       return {
         gender: $('#genderSeg .seg-opt.active').getAttribute('data-val'),
         age: +$('#age').value, height: +$('#height').value, weight: +$('#weight').value,
-        goal: $('#goal').value, activity: $('#activity').value, diet: $('#diet').value
+        goal: $('#goal').value, activity: $('#activity').value, diet: $('#diet').value,
+        role: $('#roleSeg .seg-opt.active').getAttribute('data-val'),
+        conditions: $$('#conditionChips .chip-opt.active').map(b => b.getAttribute('data-val')),
+        allergies: $$('#allergyChips .chip-opt.active').map(b => b.getAttribute('data-val'))
       };
+    },
+    fillProfileForm(p) {
+      if (!p) return;
+      if (p.role) $$('#roleSeg .seg-opt').forEach(b => b.classList.toggle('active', b.getAttribute('data-val') === p.role));
+      const activeVals = (arr, sel) => $$('#' + sel + ' .chip-opt').forEach(b => b.classList.toggle('active', (arr || []).includes(b.getAttribute('data-val'))));
+      activeVals(p.conditions, 'conditionChips');
+      activeVals(p.allergies, 'allergyChips');
     },
     validateProfile(p) {
       if (p.age < 10 || p.age > 100) return '请输入合理年龄（10-100）';
@@ -137,12 +161,19 @@
       const t = plan.target;
       const weeks = plan.weekly.map(w => `<div class="week-item"><b>${w.day}</b><span>${w.focus}</span></div>`).join('');
       const tips = plan.tips.map(x => `<li>${esc(x)}</li>`).join('');
+      const s = plan.summary || {};
+      const profileTags = [];
+      if (s.role) profileTags.push(`<span class="tag">👤 ${esc(s.role)}</span>`);
+      (s.conditions || []).forEach(c => profileTags.push(`<span class="tag warn">⚠ ${esc(c)}</span>`));
+      (s.allergies || []).forEach(a => profileTags.push(`<span class="tag warn">🚫 ${esc(a)}过敏</span>`));
+      if (!profileTags.length) profileTags.push('<span class="tag">✓ 无特殊忌口</span>');
       $('#planResult').innerHTML = `
         <div class="result-card">
           <div class="result-top">
             <div><h3>你的${plan.summary.goal}方案</h3><p style="color:var(--ink-3);font-size:13px">BMI ${plan.summary.bmi} · 基础代谢 ${t.bmr} kcal</p></div>
             <span class="result-badge">每日 ${t.kcal} kcal</span>
           </div>
+          <div class="profile-tags">${profileTags.join('')}${(s.avoidCount ? `<span class="tag">已规避 ${s.avoidCount} 类食材</span>` : '')}</div>
           <div class="macro-grid">
             <div class="macro hl"><strong>${t.kcal}</strong><span>目标热量 kcal</span></div>
             <div class="macro"><strong>${t.protein}</strong><span>蛋白质 g</span></div>
@@ -162,7 +193,7 @@
     bindRecipes() {
       $('#genMenuBtn').addEventListener('click', () => {
         const kcal = +$('#recipeKcal').value || 2000;
-        const profile = currentProfile || { goal: 'maintain', diet: 'normal', weight: 65 };
+        const profile = currentProfile || { goal: 'maintain', diet: 'normal', weight: 65, role: 'office', conditions: [], allergies: [] };
         const menu = E.generateDayMenu(profile, kcal);
         S.saveMenu(menu);
         this.renderRecipes(menu);

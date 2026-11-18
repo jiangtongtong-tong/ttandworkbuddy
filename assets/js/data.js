@@ -180,5 +180,58 @@
     { id: 'p4', author: 'Nina', avatar: 'N', goal: '塑形', text: '牛油果全麦吐司，优质脂肪真的会让皮肤变好～', emoji: '🥑', likes: 74, time: '昨天', kcal: 380 }
   ];
 
-  global.BalanceData = { FOODS, RECIPE_TEMPLATES, EXERCISES, SEED_POSTS };
+  // ---------- 健康状况规则 ----------
+  // 每种状况列出：应规避的食物 id、说明、以及给用户的饮食提醒。
+  // 注意：这是通用营养提醒，不能替代医生/营养师的个体化指导。
+  const HEALTH_RULES = {
+    diabetes: {
+      label: '高血糖 / 糖尿病',
+      avoid: ['rice', 'noodles', 'banana', 'corn', 'sweet_potato', 'whole_bread'],
+      prefer: ['brown_rice', 'quinoa', 'oats', 'broccoli', 'spinach', 'tofu'],
+      tip: '优先低升糖（低 GI）主食如糙米、藜麦、燕麦；避免白米饭、白面条与高糖水果，水果放在两餐之间少量食用。'
+    },
+    hypertension: {
+      label: '高血压',
+      avoid: ['cheese', 'peanut_butter', 'beef_lean'],
+      prefer: ['spinach', 'banana', 'oats', 'salmon', 'avocado'],
+      tip: '控制钠盐摄入，少吃腌制与加工肉类；增加富钾蔬果（香蕉、菠菜）与全谷物，有助于血压管理。'
+    },
+    hyperlipidemia: {
+      label: '高血脂',
+      avoid: ['cheese', 'beef_lean', 'pork_lean', 'egg'],
+      prefer: ['salmon', 'oats', 'chia', 'tofu', 'broccoli'],
+      tip: '减少饱和脂肪与胆固醇来源（肥肉、奶酪、过量蛋黄）；多选深海鱼、燕麦、豆制品等有助调节血脂的食物。'
+    },
+    gout: {
+      label: '痛风 / 高尿酸',
+      avoid: ['shrimp', 'salmon', 'tuna', 'beef_lean', 'pork_lean', 'mushroom'],
+      prefer: ['egg', 'tofu', 'greek_yogurt', 'spinach', 'cucumber'],
+      tip: '限制高嘌呤食物（部分海鲜、浓肉汤、动物内脏），多喝水促进尿酸排出；蛋类与低脂奶是优质低嘌呤蛋白。'
+    },
+    celiac: {
+      label: '乳糜泻 / 麸质不耐',
+      avoid: ['whole_bread', 'noodles', 'oats'],
+      prefer: ['rice', 'brown_rice', 'quinoa', 'corn', 'sweet_potato'],
+      tip: '严格避免含麸质谷物（小麦、大麦、黑麦）；主食可选大米、藜麦、玉米、红薯等天然无麸质食物。'
+    }
+  };
+
+  // ---------- 过敏原规则 ----------
+  const ALLERGEN_RULES = {
+    peanut: { label: '花生 / 坚果', avoid: ['peanut_butter', 'almond', 'walnut'] },
+    seafood: { label: '海鲜 / 鱼类', avoid: ['shrimp', 'salmon', 'tuna'] },
+    dairy: { label: '乳制品', avoid: ['milk', 'greek_yogurt', 'cheese'] },
+    egg: { label: '鸡蛋', avoid: ['egg'] },
+    soy: { label: '大豆', avoid: ['tofu'] },
+    gluten: { label: '麸质', avoid: ['whole_bread', 'noodles', 'oats'] }
+  };
+
+  // ---------- 身份 / 做饭条件 ----------
+  const ROLES = {
+    office: { label: '上班族', canCook: true, desc: '时间相对规律、有条件自己做饭，菜谱可以做得更丰盛。' },
+    student: { label: '学生党', canCook: false, desc: '以食堂/外卖为主，优先快手、易获取的搭配。' },
+    home: { label: '居家 / 自由职业', canCook: true, desc: '时间灵活、方便开火，菜谱可以更讲究。' }
+  };
+
+  global.BalanceData = { FOODS, RECIPE_TEMPLATES, EXERCISES, SEED_POSTS, HEALTH_RULES, ALLERGEN_RULES, ROLES };
 })(window);
