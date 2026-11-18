@@ -334,6 +334,16 @@ textarea { resize: vertical; }
 .kcal-note { font-size: 11px; color: var(--ink-3); line-height: 1.5; margin-top: 14px; }
 .preview-img { width: 100%; border-radius: 14px; margin-bottom: 16px; max-height: 220px; object-fit: cover; }
 
+/* AI 识别加载态与标识 */
+.kcal-loading { text-align: center; padding: 32px 12px; }
+.kcal-loading p { font-size: 15px; font-weight: 600; margin: 14px 0 4px; }
+.kcal-loading small { font-size: 12px; color: var(--ink-3); }
+.kcal-spinner { width: 34px; height: 34px; margin: 0 auto; border: 3px solid var(--line-2); border-top-color: var(--ink); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.ai-badge { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 600; color: var(--ink-2); background: var(--bg-alt); border: 1px solid var(--line-2); padding: 5px 11px; border-radius: 999px; margin-bottom: 14px; letter-spacing: .02em; }
+.ai-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(48,178,110,.15); }
+.ai-note { font-size: 12px; line-height: 1.6; color: var(--ink-2); background: var(--bg-alt); border-left: 2px solid var(--green); padding: 10px 12px; border-radius: 0 8px 8px 0; margin-bottom: 16px; }
+
 /* 运动结果 */
 .exercise-result:not(:empty) { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 20px; animation: fadeUp .4s ease; }
 .ex-summary { display: flex; justify-content: space-between; align-items: center; background: var(--ink); color: #fff; border-radius: 14px; padding: 16px 20px; margin-bottom: 16px; }

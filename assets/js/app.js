@@ -14,6 +14,108 @@
 
   let currentProfile = null; // 当前填的身体数据
 
+  /* ---------- 云服务（AI 视觉识别） ---------- */
+  let cloudClient = null;
+  let cloudInitTried = false;
+  function getCloud() {
+    if (cloudClient) return cloudClient;
+    if (cloudInitTried) return null;
+    cloudInitTried = true;
+    try {
+      const C = global.BalanceCloudConfig;
+      const SDK = global.WorkBuddyCloud;
+      if (!C || !SDK || typeof SDK.createWorkBuddyCloud !== 'function') return null;
+      cloudClient = SDK.createWorkBuddyCloud({
+        endpoint: C.endpoint,
+        oauthRelayBaseUrl: C.oauthRelayBaseUrl,
+        publishableKey: C.publishableKey
+      });
+      return cloudClient;
+    } catch (e) {
+      console.warn('云服务初始化失败', e);
+      return null;
+    }
+  }
+
+  const VISION_SYSTEM_PROMPT = '你是一个专业的食物营养识别助手。分析用户上传的餐食照片，识别其中每一种食物，并估算其份量与对应营养。严格只输出 JSON，不要输出任何解释文字、也不要使用 markdown 代码块。输出格式：{"foods":[{"name":"食物中文名","grams":整数克数,"kcal":整数千卡,"p":蛋白质克数,"c":碳水克数,"f":脂肪克数}],"note":"一句简短的识别说明"}。要求：foods 最多 6 项，只列照片中能明确看到的食物；kcal/p/c/f 为该 grams 份量下的估值（数字，不要单位）；grams 为正整数。';
+
+  /** 把图片缩放到合适尺寸并转 JPEG base64，降低 token 消耗 */
+  function compressImage(img, maxSide, quality) {
+    maxSide = maxSide || 1024; quality = quality || 0.82;
+    const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    const scale = Math.min(1, maxSide / Math.max(w, h));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(w * scale));
+    canvas.height = Math.max(1, Math.round(h * scale));
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', quality);
+  }
+
+  /** 清洗模型输出，提取 JSON 对象 */
+  function parseModelJSON(text) {
+    let s = String(text || '').trim();
+    s = s.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+    const a = s.indexOf('{'), b = s.lastIndexOf('}');
+    if (a < 0 || b <= a) throw new SyntaxError('no json object');
+    return JSON.parse(s.slice(a, b + 1));
+  }
+
+  /** 调用视觉大模型识别餐食，返回标准化 foods 列表 */
+  async function recognizeWithAI(dataUrl) {
+    const cloud = getCloud();
+    if (!cloud) throw new Error('SDK_UNAVAILABLE');
+    const model = (global.BalanceCloudConfig && global.BalanceCloudConfig.visionModel) || 'auto';
+    let answer = '';
+    for await (const chunk of cloud.llm.chat.completions.create({
+      model: model,
+      messages: [
+        { role: 'system', content: VISION_SYSTEM_PROMPT },
+        { role: 'user', content: [
+          { type: 'text', text: '请识别这张餐食照片中的食物，估算每样的份量（克）与热量营养。' },
+          { type: 'image_url', image_url: { url: dataUrl } }
+        ]}
+      ],
+      stream: true,
+      response_format: { type: 'json_object' }
+    })) {
+      const delta = chunk.choices && chunk.choices[0] && chunk.choices[0].delta;
+      if (delta && delta.content) answer += delta.content;
+    }
+    const result = parseModelJSON(answer);
+    if (!result.foods || !Array.isArray(result.foods) || !result.foods.length) throw new Error('EMPTY_RESULT');
+    const foods = result.foods.slice(0, 6).map(f => {
+      const grams = Math.max(1, Math.round(Number(f.grams) || 100));
+      return {
+        name: String(f.name || '未知食物').slice(0, 24),
+        grams: grams, baseGrams: grams,
+        kcal: Math.max(0, Math.round(Number(f.kcal) || 0)),
+        p: Math.max(0, Math.round(Number(f.p) || 0)),
+        c: Math.max(0, Math.round(Number(f.c) || 0)),
+        f: Math.max(0, Math.round(Number(f.f) || 0))
+      };
+    });
+    return { foods, note: String(result.note || '').slice(0, 120) };
+  }
+
+  /** 按克数缩放汇总 AI 识别结果 */
+  function sumAIFoods(foods) {
+    return foods.reduce((s, x) => {
+      const r = x.grams / (x.baseGrams || x.grams || 1);
+      return { kcal: s.kcal + x.kcal * r, p: s.p + x.p * r, c: s.c + x.c * r, f: s.f + x.f * r };
+    }, { kcal: 0, p: 0, c: 0, f: 0 });
+  }
+
+  /** 把模型错误映射为面向用户的降级提示 */
+  function aiErrorMessage(err) {
+    const code = (err && err.error && err.error.code) || (err && err.code) || '';
+    if (err && err.message === 'SDK_UNAVAILABLE') return 'AI 组件未就绪，已用本地估算';
+    if (String(code).indexOf('quota_') === 0) return 'AI 识别额度已用完，已用本地估算';
+    if (String(code).indexOf('auth_') === 0) return 'AI 识别暂不可用，已用本地估算';
+    if (String(code).indexOf('gateway_') === 0 || String(code).indexOf('model_') === 0) return 'AI 服务繁忙，已用本地估算';
+    if (err instanceof SyntaxError || (err && (err.message === 'EMPTY_RESULT' || err.message === 'no json object'))) return 'AI 返回结果异常，已用本地估算';
+    return 'AI 识别暂不可用，已用本地估算';
+  }
+
   const App = {
     init() {
       this.bindNav();
@@ -297,25 +399,41 @@
 
     /* ---------- 工具 ---------- */
     bindTools() {
-      // 拍照估算热量
+      // 拍照估算热量（AI 视觉识别，失败时降级到本地启发式）
       const kcalFile = $('#kcalImage');
       $('#kcalUploadZone').addEventListener('click', () => kcalFile.click());
-      kcalFile.addEventListener('change', e => {
+      kcalFile.addEventListener('change', async e => {
         const file = e.target.files[0];
         if (!file) return;
         if (!file.type.startsWith('image/')) { this.showToast('请上传图片文件', 'warn'); return; }
         const reader = new FileReader();
-        reader.onload = ev => {
+        reader.onload = async ev => {
           const dataUrl = ev.target.result;
           const img = new Image();
-          img.onload = () => {
-            const stats = E.analyzeImage(img);
-            $('#kcalResult').innerHTML = `<p style="text-align:center;color:var(--ink-3)">🔍 正在分析照片…</p>`;
-            setTimeout(() => this.renderKcalResult(dataUrl, stats), 700);
+          img.onload = async () => {
+            $('#kcalUploadText').textContent = '已选择照片，点击可更换';
+            $('#kcalResult').innerHTML = `
+              <div class="kcal-loading">
+                <div class="kcal-spinner"></div>
+                <p>AI 正在识别食物…</p>
+                <small>首次调用可能需要几秒</small>
+              </div>`;
+            try {
+              const small = compressImage(img, 1024, 0.82);
+              const result = await recognizeWithAI(small);
+              this.renderAIKcalResult(dataUrl, result.foods, result.note);
+            } catch (err) {
+              console.warn('AI 识别失败，降级到本地估算：', err);
+              const stats = E.analyzeImage(img);
+              this.renderKcalResult(dataUrl, stats);
+              this.showToast(aiErrorMessage(err), 'warn');
+            }
           };
+          img.onerror = () => this.showToast('图片读取失败，请换一张试试', 'warn');
           img.src = dataUrl;
         };
         reader.readAsDataURL(file);
+        e.target.value = ''; // 允许重复上传同一张图
       });
 
       // 运动方案
@@ -360,6 +478,41 @@
         }));
       };
       draw();
+    },
+    /** 渲染 AI 视觉识别结果（支持克数微调，实时重算营养） */
+    renderAIKcalResult(dataUrl, foods, note) {
+      const paint = () => {
+        const t = sumAIFoods(foods);
+        $('#kcalResult').innerHTML = `
+          <div class="ai-badge"><span class="ai-dot"></span>AI 视觉识别</div>
+          <img class="preview-img" src="${dataUrl}" alt="餐食照片" />
+          <div class="kcal-total"><strong>${Math.round(t.kcal)}</strong><span>kcal 估算总量</span></div>
+          <div class="kcal-macros">
+            <div><b>${Math.round(t.p)}g</b><span>蛋白质</span></div>
+            <div><b>${Math.round(t.c)}g</b><span>碳水</span></div>
+            <div><b>${Math.round(t.f)}g</b><span>脂肪</span></div>
+          </div>
+          ${note ? `<p class="ai-note">${esc(note)}</p>` : ''}
+          <div class="result-section-title">识别到的食物（可调整克数）</div>
+          <div class="food-chips">
+            ${foods.map((p, i) => `<div class="food-chip"><b>${esc(p.name)}</b><input type="number" class="food-g" data-i="${i}" value="${p.grams}" min="0" /><small>g</small></div>`).join('')}
+          </div>
+          <p class="kcal-note">AI 视觉模型的估算仅供参考，实际热量因烹饪方式、食材差异会有浮动。调整克数可获得更贴近的结果。</p>`;
+        $$('#kcalResult .food-g').forEach(inp => inp.addEventListener('change', () => {
+          const i = +inp.getAttribute('data-i');
+          foods[i].grams = Math.max(1, +inp.value || 0);
+          const s = sumAIFoods(foods);
+          const totalEl = $('#kcalResult .kcal-total strong');
+          if (totalEl) totalEl.textContent = Math.round(s.kcal);
+          const macros = $('#kcalResult .kcal-macros').querySelectorAll('b');
+          if (macros.length === 3) {
+            macros[0].textContent = Math.round(s.p) + 'g';
+            macros[1].textContent = Math.round(s.c) + 'g';
+            macros[2].textContent = Math.round(s.f) + 'g';
+          }
+        }));
+      };
+      paint();
     },
     renderExercise(plan) {
       const list = plan.schedule.map(x => `

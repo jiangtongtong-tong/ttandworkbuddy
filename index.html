@@ -269,7 +269,7 @@
         <div class="tool-card reveal">
           <div class="tool-badge">工具 A</div>
           <h3>拍照估算热量</h3>
-          <p>上传一餐的照片，智能分析并估算热量与营养，可手动微调更准确。</p>
+          <p>上传一餐的照片，AI 视觉模型自动识别食物、估算份量与营养，可手动微调克数更精准。</p>
           <label class="upload-zone big" id="kcalUploadZone">
             <input type="file" id="kcalImage" accept="image/*" hidden />
             <span class="upload-icon">▣</span>
@@ -346,9 +346,12 @@
   <!-- Toast -->
   <div class="toast-wrap" id="toastWrap"></div>
 
+  <!-- 云服务 SDK（本地打包，免密钥大模型调用，用于拍照 AI 识别） -->
+  <script src="assets/js/workbuddy-cloud-sdk.js"></script>
   <script src="assets/js/data.js"></script>
   <script src="assets/js/engine.js"></script>
   <script src="assets/js/store.js"></script>
+  <script src="assets/js/cloud-config.js"></script>
   <script src="assets/js/app.js"></script>
 </body>
 </html>
