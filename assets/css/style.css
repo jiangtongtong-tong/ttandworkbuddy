@@ -649,3 +649,119 @@ textarea { resize: vertical; }
   .user-chip .link-btn { font-size: 11px; }
   .track-actions button { flex: 1 1 100%; }
 }
+
+/* ============================================================
+   首页 · 玻璃拟态改版（Glassmorphism · 薄荷青单色系）
+   仅作用于 .page-home，其余页面保持原有 Apple 风格
+   ============================================================ */
+.page-home { position: relative; isolation: isolate; overflow: hidden; }
+.page-home::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(780px 540px at 12% 6%,  rgba(52, 199, 168, .11), transparent 64%),
+    radial-gradient(720px 520px at 90% 14%, rgba(86, 190, 205, .10), transparent 64%),
+    radial-gradient(740px 560px at 82% 62%, rgba(60, 185, 180, .09), transparent 64%),
+    radial-gradient(700px 520px at 8% 82%,  rgba(120, 205, 190, .09), transparent 64%),
+    linear-gradient(180deg, #f6fcfa 0%, #ffffff 44%, #f5fcfb 100%);
+}
+
+/* 首屏：加大呼吸感，标题 / 说明 / 按钮分层更清晰 */
+.page-home .home-top { padding: 196px 24px 104px; }
+.page-home .home-top .section-head { margin-bottom: 46px; }
+.page-home .home-top h1 { font-size: clamp(42px, 5.4vw, 68px); line-height: 1.22; letter-spacing: -.04em; }
+.page-home .home-top .section-desc { margin-top: 30px; font-size: 17px; line-height: 1.8; }
+.page-home .home-quick { gap: 18px; margin-top: 12px; }
+.page-home .grad-text {
+  background: linear-gradient(100deg, #2aa889 0%, #38b2a8 50%, #4aa8bf 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.page-home .tool-badge { background: rgba(42,168,137,.10); color: #2aa889; }
+
+/* 玻璃卡片：拍照测热量（更薄更透、模糊更强、高光更明显） */
+.page-home .home-kcal { margin: 0 auto 148px; }
+.page-home .home-kcal-head { gap: 32px; margin-bottom: 38px; }
+.page-home .home-kcal-head h2 { line-height: 1.28; }
+.page-home .home-kcal-body {
+  background: rgba(255,255,255,.38);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+  border: 1px solid rgba(255,255,255,.9);
+  box-shadow: 0 20px 60px rgba(40,110,100,.10), inset 0 1px 1px rgba(255,255,255,.98), inset 0 -1px 0 rgba(160,220,205,.25);
+  padding: 38px;
+  gap: 32px;
+}
+.page-home .home-kcal-icon {
+  background: linear-gradient(135deg, #4ac3a6, #3fa9bf);
+  box-shadow: 0 10px 26px rgba(58,175,160,.28);
+}
+.page-home .upload-zone.big {
+  background: rgba(255,255,255,.3);
+  border-color: rgba(70,175,155,.38);
+  padding: 48px 16px;
+}
+.page-home .upload-zone.big:hover { background: rgba(244,253,250,.7); border-color: #2aa889; color: #2aa889; }
+.page-home .kcal-placeholder {
+  background: rgba(255,255,255,.28);
+  border-color: rgba(70,175,155,.36);
+  min-height: 260px;
+}
+
+/* 功能入口：统一薄荷青单色系玻璃卡 · 单列竖排 */
+.page-home .home-features-head { margin-bottom: 60px; }
+.page-home .feature-grid-5 { grid-template-columns: 1fr; gap: 18px; max-width: 960px; margin: 0 auto; }
+.page-home .feature-card {
+  display: grid;
+  grid-template-columns: 60px 1fr auto;
+  grid-template-areas:
+    "icon title link"
+    "icon desc  link";
+  align-items: center;
+  column-gap: 24px;
+  row-gap: 4px;
+  background: rgba(255,255,255,.4);
+  -webkit-backdrop-filter: blur(28px) saturate(175%);
+  backdrop-filter: blur(28px) saturate(175%);
+  border: 1px solid rgba(255,255,255,.9);
+  box-shadow: 0 16px 48px rgba(40,110,100,.09), inset 0 1px 1px rgba(255,255,255,.98), inset 0 -1px 0 rgba(160,220,205,.22);
+  padding: 26px 32px;
+}
+.page-home .feature-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 22px 56px rgba(40,110,100,.14), inset 0 1px 1px rgba(255,255,255,1);
+  border-color: rgba(255,255,255,1);
+}
+.page-home .feature-card .f-icon { grid-area: icon; width: 56px; height: 56px; margin-bottom: 0; background: rgba(42,168,137,.13); color: #2aa889; font-size: 24px; }
+.page-home .feature-card h3 { grid-area: title; margin-bottom: 0; }
+.page-home .feature-card p { grid-area: desc; margin-bottom: 0; line-height: 1.7; }
+.page-home .feature-card .f-link { grid-area: link; color: #2aa889; white-space: nowrap; }
+
+/* 主按钮：薄荷青渐变 */
+.page-home .home-quick .btn-primary {
+  background: linear-gradient(100deg, #2aa889, #3fa9bf);
+  box-shadow: 0 10px 26px rgba(42,168,137,.26);
+}
+
+@media (max-width: 640px) {
+  .page-home .home-top { padding: 144px 20px 64px; }
+  .page-home .home-top h1 { font-size: 42px; }
+  .page-home .home-top .section-head { margin-bottom: 36px; }
+  .page-home .home-top .section-desc { margin-top: 24px; }
+  .page-home .home-kcal { margin-bottom: 100px; }
+  .page-home .home-kcal-body { padding: 22px; gap: 22px; }
+  .page-home .feature-grid-5 { gap: 14px; }
+  .page-home .feature-card {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "icon"
+      "title"
+      "desc"
+      "link";
+    justify-items: start;
+    row-gap: 8px;
+    padding: 28px 24px;
+  }
+  .page-home .feature-card .f-icon { margin-bottom: 4px; }
+  .page-home .feature-card p { margin-bottom: 6px; }
+  .page-home .home-kcal-body,
+  .page-home .feature-card { -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+}
