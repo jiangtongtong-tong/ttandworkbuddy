@@ -12,6 +12,7 @@
     MENU: 'balance_menu',
     EXERCISE: 'balance_exercise',
     POSTS: 'balance_posts',
+    SPORT_POSTS: 'balance_sport_posts',
     LOG: 'balance_log'
   };
 
@@ -26,6 +27,18 @@
     catch (e) { return false; }
   }
   function remove(key) { try { localStorage.removeItem(key); } catch (e) {} }
+
+  /** 本地日期/时间：避免用 toISOString() 的 UTC 日期导致中国用户在早上看到“昨天” */
+  function localDate(d) {
+    d = d || new Date();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return d.getFullYear() + '-' + m + '-' + day;
+  }
+  function localTime(d) {
+    d = d || new Date();
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
 
   // 简单字符串哈希（仅用于本地演示，非安全凭据）
   function hash(str) {
@@ -70,11 +83,11 @@
     saveExercise(ex) { return write(this._userKey(KEY.EXERCISE), ex); },
     getExercise() { return read(this._userKey(KEY.EXERCISE), null); },
 
-    // ---- 社区（全局共享，本地版）----
+    // ---- 饮食社区（全局共享，本地版）----
     getPosts() {
       let posts = read(KEY.POSTS, null);
       if (!posts) {
-        posts = global.BalanceData.SEED_POSTS.map(p => ({ ...p }));
+        posts = (global.BalanceData.SEED_POSTS || []).map(p => ({ ...p }));
         write(KEY.POSTS, posts);
       }
       return posts;
@@ -85,31 +98,77 @@
       write(KEY.POSTS, posts);
       return posts;
     },
+    /** 点赞可切换，避免只能加不能取消 */
     toggleLike(postId) {
       const posts = this.getPosts();
       const p = posts.find(x => x.id === postId);
-      if (p) { p.likes += 1; write(KEY.POSTS, posts); }
+      if (!p) return posts;
+      p.liked = !p.liked;
+      p.likes = Math.max(0, (Number(p.likes) || 0) + (p.liked ? 1 : -1));
+      write(KEY.POSTS, posts);
       return posts;
     },
 
-    // ---- 打卡日志 ----
+    // ---- 运动分享社区 ----
+    getSportPosts() {
+      let posts = read(KEY.SPORT_POSTS, null);
+      if (!posts) {
+        posts = (global.BalanceData.SEED_SPORT_POSTS || []).map(p => ({
+          ...p, comments: (p.comments || []).map(c => ({ ...c })), liked: false
+        }));
+        write(KEY.SPORT_POSTS, posts);
+      }
+      return posts;
+    },
+    addSportPost(post) {
+      const posts = this.getSportPosts();
+      posts.unshift(post);
+      write(KEY.SPORT_POSTS, posts.slice(0, 100));
+      return posts;
+    },
+    toggleSportLike(postId) {
+      const posts = this.getSportPosts();
+      const p = posts.find(x => x.id === postId);
+      if (!p) return posts;
+      p.liked = !p.liked;
+      p.likes = Math.max(0, (Number(p.likes) || 0) + (p.liked ? 1 : -1));
+      write(KEY.SPORT_POSTS, posts);
+      return posts;
+    },
+    addSportComment(postId, comment) {
+      const posts = this.getSportPosts();
+      const p = posts.find(x => x.id === postId);
+      if (!p) return posts;
+      p.comments = p.comments || [];
+      p.comments.push(comment);
+      write(KEY.SPORT_POSTS, posts);
+      return posts;
+    },
+
+    // ---- 运动打卡日志（个人，按用户隔离，仅本地）----
     getLog() { return read(this._userKey(KEY.LOG), []); },
     addLog(entry) {
       const log = this.getLog();
       log.unshift(entry);
-      write(this._userKey(KEY.LOG), log.slice(0, 60));
+      write(this._userKey(KEY.LOG), log.slice(0, 120));
       return log;
     },
-    getTodayLog() {
-      const today = new Date().toISOString().slice(0, 10);
-      return this.getLog().find(e => e.date === today) || null;
+    deleteLog(id) {
+      const log = this.getLog().filter(e => e.id !== id);
+      write(this._userKey(KEY.LOG), log);
+      return log;
     },
+    getTodayLogs() {
+      const today = localDate();
+      return this.getLog().filter(e => e.date === today);
+    },
+    getTodayLog() { return this.getTodayLogs()[0] || null; },
 
     resetAll() {
       Object.values(KEY).forEach(k => {
-        if (k === KEY.POSTS) return;
+        // 社区内容是共享示例数据，重置个人数据时保留
+        if (k === KEY.POSTS || k === KEY.SPORT_POSTS) return;
         remove(k);
-        // 清除所有用户的分用户数据
         try {
           Object.keys(localStorage).forEach(lk => { if (lk.indexOf(k + '::') === 0) localStorage.removeItem(lk); });
         } catch (e) {}

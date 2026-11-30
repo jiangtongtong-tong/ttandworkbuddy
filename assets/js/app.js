@@ -1,6 +1,6 @@
 /**
  * balance · 应用主控
- * 负责：导航、滚动动画、认证、计划、菜谱、社区、工具（拍照热量/运动）的交互与渲染。
+ * 负责：轻路由、首页拍照热量、认证、计划、菜谱、饮食社区、运动打卡与地图轨迹、运动社区。
  */
 (function (global) {
   'use strict';
@@ -8,33 +8,30 @@
   const E = global.BalanceEngine;
   const S = global.BalanceStore;
   const D = global.BalanceData;
+  const T = global.BalanceMapTracker;
+  const C = global.BalanceCommunityCloud;
   const $ = sel => document.querySelector(sel);
   const $$ = sel => Array.from(document.querySelectorAll(sel));
-  const esc = str => String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = str => String(str == null ? '' : str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /** iOS 相册选出的 HEIC 照片有时 type 为空，用扩展名兜底，避免误判为“非图片” */
+  const isImageFile = file => !!file && (
+    (file.type && String(file.type).startsWith('image/')) ||
+    /\.(heic|heif|jpe?g|png|gif|webp|bmp)$/i.test(file.name || '')
+  );
 
   let currentProfile = null; // 当前填的身体数据
+  let pendingShare = null;   // 地图打卡后带到运动社区的内容
 
-  /* ---------- 云服务（AI 视觉识别） ---------- */
-  let cloudClient = null;
-  let cloudInitTried = false;
+  /* ---------- 本地日期工具 ---------- */
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function dateStr(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function todayStr() { return dateStr(new Date()); }
+  function nowTime() { const d = new Date(); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+
+  /* ---------- 云服务（AI 视觉识别）：复用社区数据层的同一个客户端实例 ---------- */
   function getCloud() {
-    if (cloudClient) return cloudClient;
-    if (cloudInitTried) return null;
-    cloudInitTried = true;
-    try {
-      const C = global.BalanceCloudConfig;
-      const SDK = global.WorkBuddyCloud;
-      if (!C || !SDK || typeof SDK.createWorkBuddyCloud !== 'function') return null;
-      cloudClient = SDK.createWorkBuddyCloud({
-        endpoint: C.endpoint,
-        oauthRelayBaseUrl: C.oauthRelayBaseUrl,
-        publishableKey: C.publishableKey
-      });
-      return cloudClient;
-    } catch (e) {
-      console.warn('云服务初始化失败', e);
-      return null;
-    }
+    return C ? C.client() : null;
   }
 
   const VISION_SYSTEM_PROMPT = '你是一个专业的食物营养识别助手。分析用户上传的餐食照片，识别其中每一种食物，并估算其份量与对应营养。严格只输出 JSON，不要输出任何解释文字、也不要使用 markdown 代码块。输出格式：{"foods":[{"name":"食物中文名","grams":整数克数,"kcal":整数千卡,"p":蛋白质克数,"c":碳水克数,"f":脂肪克数}],"note":"一句简短的识别说明"}。要求：foods 最多 6 项，只列照片中能明确看到的食物；kcal/p/c/f 为该 grams 份量下的估值（数字，不要单位）；grams 为正整数。';
@@ -43,15 +40,18 @@
   function compressImage(img, maxSide, quality) {
     maxSide = maxSide || 1024; quality = quality || 0.82;
     const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    if (!w || !h) throw new Error('IMAGE_DECODE_FAILED');
     const scale = Math.min(1, maxSide / Math.max(w, h));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(w * scale));
     canvas.height = Math.max(1, Math.round(h * scale));
-    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('IMAGE_DECODE_FAILED');
+    try { ctx.drawImage(img, 0, 0, canvas.width, canvas.height); }
+    catch (e) { throw new Error('IMAGE_DECODE_FAILED'); }
     return canvas.toDataURL('image/jpeg', quality);
   }
 
-  /** 清洗模型输出，提取 JSON 对象 */
   function parseModelJSON(text) {
     let s = String(text || '').trim();
     s = s.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
@@ -60,28 +60,8 @@
     return JSON.parse(s.slice(a, b + 1));
   }
 
-  /** 调用视觉大模型识别餐食，返回标准化 foods 列表 */
-  async function recognizeWithAI(dataUrl) {
-    const cloud = getCloud();
-    if (!cloud) throw new Error('SDK_UNAVAILABLE');
-    const model = (global.BalanceCloudConfig && global.BalanceCloudConfig.visionModel) || 'auto';
-    let answer = '';
-    for await (const chunk of cloud.llm.chat.completions.create({
-      model: model,
-      messages: [
-        { role: 'system', content: VISION_SYSTEM_PROMPT },
-        { role: 'user', content: [
-          { type: 'text', text: '请识别这张餐食照片中的食物，估算每样的份量（克）与热量营养。' },
-          { type: 'image_url', image_url: { url: dataUrl } }
-        ]}
-      ],
-      stream: true,
-      response_format: { type: 'json_object' }
-    })) {
-      const delta = chunk.choices && chunk.choices[0] && chunk.choices[0].delta;
-      if (delta && delta.content) answer += delta.content;
-    }
-    const result = parseModelJSON(answer);
+  function normalizeAIResult(text) {
+    const result = parseModelJSON(text);
     if (!result.foods || !Array.isArray(result.foods) || !result.foods.length) throw new Error('EMPTY_RESULT');
     const foods = result.foods.slice(0, 6).map(f => {
       const grams = Math.max(1, Math.round(Number(f.grams) || 100));
@@ -97,7 +77,66 @@
     return { foods, note: String(result.note || '').slice(0, 120) };
   }
 
-  /** 按克数缩放汇总 AI 识别结果 */
+  /** 兼容 ReadableStream / async iterable / Promise 三种返回形态 */
+  async function collectAnswer(stream) {
+    if (!stream) throw new Error('EMPTY_RESULT');
+    if (typeof stream.getReader === 'function') {
+      const reader = stream.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let text = '';
+      try {
+        for (;;) {
+          const step = await reader.read();
+          if (step.done) break;
+          text += decoder.decode(step.value, { stream: true });
+        }
+        text += decoder.decode();
+      } finally {
+        try { reader.releaseLock(); } catch (e) {}
+      }
+      return text;
+    }
+    if (typeof stream[Symbol.asyncIterator] === 'function') {
+      let answer = '';
+      for await (const chunk of stream) {
+        const delta = chunk.choices && chunk.choices[0] && chunk.choices[0].delta;
+        if (delta && delta.content) answer += delta.content;
+      }
+      return answer;
+    }
+    if (typeof stream.then === 'function') {
+      const res = await stream;
+      return (res && res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content) || '';
+    }
+    throw new Error('UNSUPPORTED_STREAM');
+  }
+
+  async function recognizeWithAI(dataUrl) {
+    const cloud = getCloud();
+    if (!cloud) throw new Error('SDK_UNAVAILABLE');
+    const model = (global.BalanceCloudConfig && global.BalanceCloudConfig.visionModel) || 'auto';
+    const base = {
+      model: model,
+      messages: [
+        { role: 'system', content: VISION_SYSTEM_PROMPT },
+        { role: 'user', content: [
+          { type: 'text', text: '请识别这张餐食照片中的食物，估算每样的份量（克）与热量营养。' },
+          { type: 'image_url', image_url: { url: dataUrl } }
+        ]}
+      ],
+      response_format: { type: 'json_object' }
+    };
+    let answer = '';
+    try {
+      answer = await collectAnswer(cloud.llm.chat.completions.create(Object.assign({ stream: true }, base)));
+    } catch (err) {
+      console.warn('流式识别失败，改用非流式请求：', err);
+      const res = await cloud.llm.chat.completions.create(Object.assign({ stream: false }, base));
+      answer = (res && res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content) || '';
+    }
+    return normalizeAIResult(answer);
+  }
+
   function sumAIFoods(foods) {
     return foods.reduce((s, x) => {
       const r = x.grams / (x.baseGrams || x.grams || 1);
@@ -105,7 +144,78 @@
     }, { kcal: 0, p: 0, c: 0, f: 0 });
   }
 
-  /** 把模型错误映射为面向用户的降级提示 */
+  /* ---------- AI 定制菜谱（按现有食材 / 按想吃的） ---------- */
+  const RECIPE_SYSTEM_PROMPT =
+    '你是一位专业的中文减脂营养师与厨师。根据用户的要求搭配「早餐、午餐、晚餐、加餐」共 4 餐，' +
+    '每餐总热量要贴合给定的全天目标热量，且符合用户的健康状况与忌口。' +
+    '严格只输出 JSON，不要输出解释文字、不要 markdown 代码块。' +
+    '输出格式：{"meals":[{"meal":"早餐","name":"菜名","kcal":整数,"tags":["标签1","标签2"],' +
+    '"items":[{"food":"食材中文名","grams":整数克数}],"steps":["做法步骤1","做法步骤2"]}]}。' +
+    '硬性要求：meals 恰好 4 项，meal 依次为 早餐/午餐/晚餐/加餐；每餐 kcal 为正整数且四餐之和约等于目标热量（误差 ±10%）；' +
+    'tags 1-3 个中文短标签（如 高蛋白、低脂、快手）；每餐 items 2-6 项、grams 为正整数；' +
+    'steps 为 2-4 条简短中文做法。不要使用用户明确列出的过敏/忌口食材，也不要安排用户要求避免的食物。';
+
+  /** 把模型输出规整为 renderRecipes 需要的菜单结构 */
+  function normalizeMenuResult(text, targetKcal) {
+    const result = parseModelJSON(text);
+    const meals = result.meals;
+    if (!meals || !Array.isArray(meals) || meals.length < 1) throw new Error('EMPTY_RESULT');
+    const slotNames = ['早餐', '午餐', '晚餐', '加餐'];
+    const list = meals.slice(0, 4).map((m, i) => {
+      const items = Array.isArray(m.items) ? m.items.slice(0, 6).map(it => ({
+        food: String(it.food || '食材').slice(0, 16),
+        grams: Math.max(1, Math.min(2000, Math.round(Number(it.grams) || 100)))
+      })) : [];
+      const steps = Array.isArray(m.steps) ? m.steps.slice(0, 4).map(s => String(s).slice(0, 80)) : [];
+      const tags = Array.isArray(m.tags) ? m.tags.slice(0, 3).map(t => String(t).slice(0, 10)) : [];
+      return {
+        meal: slotNames[i] || '加餐',
+        name: String(m.name || '营养配餐').slice(0, 30),
+        kcal: Math.max(50, Math.min(3000, Math.round(Number(m.kcal) || Math.round(targetKcal / 4)))),
+        tags: tags.length ? tags : ['均衡'],
+        items: items.length ? items : [{ food: '当季蔬菜', grams: 150 }],
+        steps: steps.length ? steps : ['清洗并备好食材', '清淡烹调，少油少盐']
+      };
+    });
+    // 不足 4 餐时用本地引擎补齐，保证界面结构稳定
+    if (list.length < 4) {
+      const profile = currentProfile || { goal: 'maintain', diet: 'normal', weight: 65, role: 'office', conditions: [], allergies: [] };
+      const extra = E.generateDayMenu(profile, targetKcal);
+      for (let i = list.length; i < 4; i++) list.push(extra[i]);
+    }
+    return list;
+  }
+
+  /** 调用云 LLM 按用户输入生成菜谱；模式：ingredient（按现有食材）/ craving（按想吃的） */
+  async function generateRecipesWithAI(input, mode, kcal) {
+    const cloud = getCloud();
+    if (!cloud) throw new Error('SDK_UNAVAILABLE');
+    const model = (global.BalanceCloudConfig && global.BalanceCloudConfig.visionModel) || 'auto';
+    const p = currentProfile || {};
+    const context = [
+      '全天目标热量：' + kcal + ' kcal。',
+      p.goal ? '目标：' + p.goal + '。' : '',
+      p.weight ? '体重：' + p.weight + ' kg。' : '',
+      p.conditions && p.conditions.length ? '健康状况需避开：' + p.conditions.join('、') + '。' : '',
+      p.allergies && p.allergies.length ? '过敏/忌口：' + p.allergies.join('、') + '，绝对不要使用。' : '',
+      p.diet && p.diet !== 'normal' ? '饮食偏好：' + p.diet + '。' : ''
+    ].filter(Boolean).join(' ');
+    const userText = mode === 'craving'
+      ? '用户的想法：' + input + '。请在不违背上述热量与忌口的前提下，尽量满足这个口味/愿望来设计四餐。'
+      : '用户手头现有的食材：' + input + '。请优先用这些食材设计四餐，允许补充少量油盐酱醋等基础调味料和主食，但不要大量引入用户没提到的昂贵食材。';
+    const base = {
+      model: model,
+      messages: [
+        { role: 'system', content: RECIPE_SYSTEM_PROMPT + ' ' + context },
+        { role: 'user', content: userText }
+      ],
+      response_format: { type: 'json_object' }
+    };
+    // SDK 强制 stream:true；沿用识别模块的流式聚合，兼容三种返回形态
+    const answer = await collectAnswer(cloud.llm.chat.completions.create(Object.assign({ stream: true }, base)));
+    return normalizeMenuResult(answer, kcal);
+  }
+
   function aiErrorMessage(err) {
     const code = (err && err.error && err.error.code) || (err && err.code) || '';
     if (err && err.message === 'SDK_UNAVAILABLE') return 'AI 组件未就绪，已用本地估算';
@@ -113,36 +223,158 @@
     if (String(code).indexOf('auth_') === 0) return 'AI 识别暂不可用，已用本地估算';
     if (String(code).indexOf('gateway_') === 0 || String(code).indexOf('model_') === 0) return 'AI 服务繁忙，已用本地估算';
     if (err instanceof SyntaxError || (err && (err.message === 'EMPTY_RESULT' || err.message === 'no json object'))) return 'AI 返回结果异常，已用本地估算';
+    if (err && err.message === 'IMAGE_DECODE_FAILED') return '照片格式无法解析，请改用 JPEG 图片或截图重试';
     return 'AI 识别暂不可用，已用本地估算';
   }
 
+  function calcStreak(logs) {
+    const days = new Set(logs.map(e => e.date).filter(Boolean));
+    let n = 0;
+    const d = new Date();
+    if (!days.has(dateStr(d))) d.setDate(d.getDate() - 1);
+    while (days.has(dateStr(d))) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+
+  function metFor(typeId) {
+    if (T && T.MODES[typeId]) return T.MODES[typeId].met;
+    const ex = (D.EXERCISES || []).find(x => x.id === typeId);
+    return ex ? ex.met : 5.0;
+  }
+  function labelFor(typeId, select) {
+    if (T && T.MODES[typeId]) return T.MODES[typeId].label;
+    const opt = select && select.querySelector('option[value="' + typeId + '"]');
+    if (opt) return opt.textContent;
+    return '运动';
+  }
+
   const App = {
-    init() {
+    async init() {
+      // 先恢复云会话（含 OAuth 回调），再渲染，避免登录态闪烁
+      if (C) await C.restore();
+      this.cloudCache = [];        // 云端社区原始行
+      this.imageUrls = {};         // image_path -> 临时签名 URL
       this.bindNav();
       this.bindReveal();
       this.bindAuth();
       this.bindPlan();
       this.bindRecipes();
       this.bindCommunity();
-      this.bindTools();
+      this.bindKcal();
+      this.bindExercise();
+      this.bindFitness();
+      this.bindSportCommunity();
       this.bindMisc();
+      this.bindNoteEntries();
       this.refreshAuthUI();
-      this.renderFeed();
+      this.goPage((location.hash || '').slice(1) || 'home', false);
+      this.loadCloudFeed();
     },
 
-    /* ---------- 导航 ---------- */
+    /* ---------- 云端社区数据 ---------- */
+    async loadCloudFeed() {
+      if (!C) return;
+      try {
+        this.cloudCache = await C.loadAll();
+        // local: 前缀为站点内置示例图（静态资源），无需签名；其余为用户上传的云存储图
+        const paths = this.cloudCache.filter(r => r.kind === 'post' && r.image_path && r.image_path.indexOf('local:') !== 0)
+          .map(r => r.image_path);
+        this.imageUrls = await C.signImages(paths);
+      } catch (e) {
+        this.showToast('社区加载失败，请稍后刷新重试', 'warn');
+        this.cloudCache = [];
+      }
+      this.renderFeed();
+      this.renderSportFeed(this.sportFilter || 'all');
+    },
+
+    /** 组装某板块的帖子：附加评论、互动计数与当前用户是否已互动 */
+    feedRows(board) {
+      const rows = this.cloudCache || [];
+      const me = C && C.user();
+      const uid = me ? me.id : '';
+      const posts = rows.filter(r => r.kind === 'post' && r.board === board)
+        .slice(0, (C && C.MAX_POSTS) || 120);
+      const reactions = rows.filter(r => r.kind === 'reaction');
+      const comments = rows.filter(r => r.kind === 'comment');
+      return posts.map(p => ({
+        id: p.id,
+        author: p.owner_name || 'balance 用户',
+        own: uid && p.owner_id === uid,
+        category: p.category || '',
+        sport: p.sport || '',
+        text: p.text || '',
+        imagePath: p.image_path || '',
+        imageUrl: !p.image_path ? '' : (p.image_path.indexOf('local:') === 0
+          ? 'assets/images/' + p.image_path.slice(6)
+          : (this.imageUrls[p.image_path] || '')),
+        emoji: p.emoji || '',
+        stats: p.stats || null,
+        time: this.timeAgo(p.created_at),
+        comments: comments.filter(c => c.parent_id === p.id).map(c => ({
+          id: c.id, author: c.owner_name || 'balance 用户', text: c.text || '', time: this.timeAgo(c.created_at)
+        })),
+        likes: reactions.filter(r => r.parent_id === p.id && r.category === 'like').length,
+        saves: reactions.filter(r => r.parent_id === p.id && r.category === 'save').length,
+        shares: reactions.filter(r => r.parent_id === p.id && r.category === 'share').length,
+        liked: reactions.some(r => r.parent_id === p.id && r.category === 'like' && r.owner_id === uid),
+        saved: reactions.some(r => r.parent_id === p.id && r.category === 'save' && r.owner_id === uid),
+        shared: reactions.some(r => r.parent_id === p.id && r.category === 'share' && r.owner_id === uid)
+      }));
+    },
+
+    timeAgo(iso) {
+      if (!iso) return '';
+      const t = new Date(iso).getTime();
+      if (!isFinite(t)) return '';
+      const diff = Date.now() - t;
+      if (diff < 60000) return '刚刚';
+      if (diff < 3600000) return Math.floor(diff / 60000) + ' 分钟前';
+      if (diff < 86400000) return Math.floor(diff / 3600000) + ' 小时前';
+      if (diff < 604800000) return Math.floor(diff / 86400000) + ' 天前';
+      return dateStr(new Date(t));
+    },
+
+    bindNoteEntries() {
+      $$('[data-focus]').forEach(btn => btn.addEventListener('click', () => {
+        if (!C || !C.isLoggedIn()) { this.showToast('请先登录再写笔记', 'warn'); this.openAuth(); return; }
+        const target = $('#' + btn.getAttribute('data-focus'));
+        if (!target) return;
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => target.focus(), 320);
+      }));
+    },
+
+    /* ---------- 轻路由 ---------- */
     bindNav() {
       const onScroll = () => $('#nav').classList.toggle('scrolled', window.scrollY > 10);
       window.addEventListener('scroll', onScroll, { passive: true });
       onScroll();
 
-      $$('[data-nav]').forEach(el => el.addEventListener('click', e => {
-        e.preventDefault();
-        const id = el.getAttribute('data-nav');
-        const target = document.getElementById(id);
-        if (target) target.scrollIntoView({ behavior: 'smooth' });
-        $$('.nav-links a').forEach(a => a.classList.toggle('active', a.getAttribute('data-nav') === id));
-      }));
+      $$('[data-nav]').forEach(el => {
+        el.addEventListener('click', e => { e.preventDefault(); this.goPage(el.getAttribute('data-nav'), true); });
+        if (el.getAttribute('role') === 'button') {
+          el.addEventListener('keydown', e => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault(); this.goPage(el.getAttribute('data-nav'), true);
+            }
+          });
+        }
+      });
+      window.addEventListener('hashchange', () => this.goPage((location.hash || '').slice(1) || 'home', false));
+      window.addEventListener('popstate', () => this.goPage((location.hash || '').slice(1) || 'home', false));
+    },
+
+    goPage(id, push) {
+      id = id || 'home';
+      if (!document.getElementById(id)) id = 'home';
+      $$('.page').forEach(p => p.classList.toggle('active', p.id === id));
+      $$('[data-nav]').forEach(el => el.classList.toggle('active', el.getAttribute('data-nav') === id));
+      $$('#' + id + ' .reveal').forEach(el => el.classList.add('visible'));
+      if (push && (location.hash || '').slice(1) !== id) history.pushState(null, '', '#' + id);
+      window.scrollTo(0, 0);
+      if (id === 'fitness') this.onFitnessShown();
+      if (id === 'sport-community') this.renderSportFeed(this.sportFilter || 'all');
     },
 
     bindReveal() {
@@ -162,41 +394,49 @@
       setTimeout(() => t.remove(), 2600);
     },
 
-    /* ---------- 认证 ---------- */
+    /* ---------- 认证（WorkBuddy 云账号） ---------- */
     bindAuth() {
-      $('#authBtn').addEventListener('click', () => this.openAuth());
-      $$('[data-close]').forEach(el => el.addEventListener('click', () => this.closeAuth()));
-      $$('.auth-tab').forEach(tab => tab.addEventListener('click', () => {
-        $$('.auth-tab').forEach(t => t.classList.toggle('active', t === tab));
-        this.authMode = tab.getAttribute('data-tab');
-        $('#authSubmit').textContent = this.authMode === 'register' ? '注册' : '登录';
-      }));
-      this.authMode = 'login';
-      $('#authForm').addEventListener('submit', e => {
-        e.preventDefault();
-        const name = $('#authName').value.trim();
-        const pass = $('#authPass').value;
-        if (!name || !pass) return;
-        const res = this.authMode === 'register' ? S.register(name, pass) : S.login(name, pass);
-        if (!res.ok) { this.showToast(res.msg, 'warn'); return; }
-        this.closeAuth();
-        this.refreshAuthUI();
-        this.showToast((this.authMode === 'register' ? '注册成功，欢迎 ' : '欢迎回来，') + name, 'success');
-        // 登录后尝试恢复已有计划
-        const saved = S.getPlan();
-        if (saved) { currentProfile = saved.profile; this.renderPlan(saved); $('#recipeKcal').value = saved.target.kcal; }
-      });
-    },
-    openAuth() { $('#authModal').hidden = false; $('#authName').focus(); },
-    closeAuth() { $('#authModal').hidden = true; },
-    refreshAuthUI() {
-      const user = S.currentUser();
       const btn = $('#authBtn');
+      if (btn) btn.addEventListener('click', () => this.openAuth());
+      $$('[data-close]').forEach(el => el.addEventListener('click', () => this.closeAuth()));
+      const wb = $('#wbLoginBtn');
+      if (wb) wb.addEventListener('click', async () => {
+        if (!C) { this.showToast('登录组件未就绪', 'warn'); return; }
+        wb.disabled = true; wb.textContent = '正在跳转登录…';
+        const res = await C.signIn();
+        if (!res.ok) { wb.disabled = false; wb.textContent = '使用 WorkBuddy 账号登录 →'; this.showToast(res.msg, 'warn'); }
+      });
+      if (C) C.onAuthChange(() => this.refreshAuthUI());
+    },
+    openAuth() { $('#authModal').hidden = false; },
+    closeAuth() { $('#authModal').hidden = true; },
+    requireLogin() {
+      if (C && C.isLoggedIn()) return true;
+      this.showToast('请先登录后再操作', 'warn');
+      this.openAuth();
+      return false;
+    },
+    refreshAuthUI() {
+      const user = C && C.isLoggedIn() ? C.user() : null;
+      const btn = $('#authBtn');
+      if (!btn) return;
       if (user) {
-        btn.outerHTML = `<div class="user-chip"><div class="post-avatar">${esc(user.charAt(0).toUpperCase())}</div><span>${esc(user)}</span><button class="link-btn" id="logoutBtn" style="margin-left:4px">退出</button></div>`;
-        $('#logoutBtn').addEventListener('click', () => {
-          S.logout(); this.showToast('已退出登录'); this.refreshAuthUI();
+        const initial = (user.name || 'B').charAt(0).toUpperCase();
+        const avatar = user.avatarUrl
+          ? `<img class="post-avatar" src="${esc(user.avatarUrl)}" alt="" />`
+          : `<div class="post-avatar">${esc(initial)}</div>`;
+        btn.outerHTML = `<div class="user-chip" id="authBtn">${avatar}<span>${esc(user.name)}</span><button class="link-btn" id="logoutBtn" style="margin-left:4px">退出</button></div>`;
+        const lb = $('#logoutBtn');
+        if (lb) lb.addEventListener('click', async () => {
+          await C.signOut();
+          this.showToast('已退出登录');
+          this.refreshAuthUI();
+          this.renderFeed();
+          this.renderSportFeed(this.sportFilter || 'all');
         });
+      } else if (btn.tagName === 'DIV') {
+        btn.outerHTML = '<button class="btn-ghost" id="authBtn">登录</button>';
+        $('#authBtn').addEventListener('click', () => this.openAuth());
       }
     },
 
@@ -208,11 +448,8 @@
       $$('#roleSeg .seg-opt').forEach(btn => btn.addEventListener('click', () => {
         $$('#roleSeg .seg-opt').forEach(b => b.classList.toggle('active', b === btn));
       }));
-      // 多选标签（健康状况 / 过敏原）
       ['conditionChips', 'allergyChips'].forEach(id => {
-        $$('#' + id + ' .chip-opt').forEach(btn => btn.addEventListener('click', () => {
-          btn.classList.toggle('active');
-        }));
+        $$('#' + id + ' .chip-opt').forEach(btn => btn.addEventListener('click', () => btn.classList.toggle('active')));
       });
       $('#planForm').addEventListener('submit', e => {
         e.preventDefault();
@@ -227,7 +464,6 @@
         this.showToast('专属计划已生成', 'success');
         $('#planResult').scrollIntoView({ behavior: 'smooth', block: 'center' });
       });
-      // 恢复上次计划
       const saved = S.getPlan();
       if (saved) {
         currentProfile = saved.profile;
@@ -307,6 +543,61 @@
         $('#recipeKcal').value = plan.target.kcal;
         this.showToast('已应用计划目标 ' + plan.target.kcal + ' kcal');
       });
+
+      // AI 定制输入栏：模式切换 / 示例填充 / 生成
+      this.recipeMode = 'ingredient';
+      const input = $('#recipeInput');
+      $$('#recipeModeSeg .seg-opt').forEach(btn => btn.addEventListener('click', () => {
+        $$('#recipeModeSeg .seg-opt').forEach(b => b.classList.toggle('active', b === btn));
+        this.recipeMode = btn.getAttribute('data-mode');
+        input.placeholder = this.recipeMode === 'craving'
+          ? '例如：想吃辣一点，但正在减脂' : '例如：家里有鸡胸肉、鸡蛋、西兰花和米饭';
+      }));
+      $$('#recipeExamples .chip-example').forEach(chip => chip.addEventListener('click', () => {
+        const mode = chip.getAttribute('data-mode');
+        const segBtn = $('#recipeModeSeg .seg-opt[data-mode="' + mode + '"]');
+        if (segBtn) segBtn.click();
+        input.value = chip.getAttribute('data-text') || '';
+        input.focus();
+      }));
+
+      const genBtn = $('#aiRecipeBtn');
+      const runGenerate = async () => {
+        const text = input.value.trim();
+        if (!text) {
+          this.showToast(this.recipeMode === 'craving' ? '说说你想吃什么吧' : '先告诉我你有哪些食材', 'warn');
+          input.focus();
+          return;
+        }
+        const kcal = Math.max(1000, Math.min(5000, +$('#recipeKcal').value || 2000));
+        const bar = $('.recipe-ai-bar');
+        genBtn.disabled = true;
+        bar.classList.add('is-loading');
+        genBtn.textContent = 'AI 思考中…';
+        $('#recipeAiNote').textContent = '正在为你搭配四餐，通常需要几秒钟…';
+        try {
+          const menu = await generateRecipesWithAI(text.slice(0, 160), this.recipeMode, kcal);
+          S.saveMenu(menu);
+          this.renderRecipes(menu);
+          this.showToast(this.recipeMode === 'craving' ? '已按你的口味生成菜谱' : '已用你的食材生成菜谱', 'success');
+          $('#recipeAiNote').textContent = '✓ 已根据' + (this.recipeMode === 'craving' ? '你的口味' : '你的食材') + '生成，点开卡片查看做法。';
+        } catch (err) {
+          console.warn('AI 生成菜谱失败，回退本地推荐：', err);
+          const profile = currentProfile || { goal: 'maintain', diet: 'normal', weight: 65, role: 'office', conditions: [], allergies: [] };
+          const menu = E.generateDayMenu(profile, kcal);
+          S.saveMenu(menu);
+          this.renderRecipes(menu);
+          this.showToast('AI 暂不可用，已用本地推荐', 'warn');
+          $('#recipeAiNote').textContent = 'AI 服务暂不可用，已回退到本地智能推荐，稍后可重试。';
+        } finally {
+          genBtn.disabled = false;
+          bar.classList.remove('is-loading');
+          genBtn.textContent = '✦ AI 生成';
+        }
+      };
+      genBtn.addEventListener('click', runGenerate);
+      input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); runGenerate(); } });
+
       const saved = S.getMenu();
       if (saved) this.renderRecipes(saved);
     },
@@ -326,89 +617,188 @@
             </div></div>
           </div>
         </article>`).join('');
-      $$('.recipe-toggle').forEach(btn => btn.addEventListener('click', () => {
-        btn.closest('.recipe-card').classList.toggle('open');
-      }));
+      $$('.recipe-toggle').forEach(btn => btn.addEventListener('click', () => btn.closest('.recipe-card').classList.toggle('open')));
     },
 
-    /* ---------- 社区 ---------- */
+    /* ---------- 饮食社区（云端） ---------- */
     bindCommunity() {
       const postFile = $('#postImage');
-      $('#postUploadZone').addEventListener('click', () => postFile.click());
       let postDataUrl = null;
       postFile.addEventListener('change', e => {
-        const file = e.target.files[0];
+        const input = e.target;
+        const file = input.files && input.files[0];
         if (!file) return;
-        if (!file.type.startsWith('image/')) { this.showToast('请上传图片文件', 'warn'); return; }
+        if (!isImageFile(file)) { this.showToast('请上传图片文件', 'warn'); input.value = ''; return; }
         const reader = new FileReader();
         reader.onload = ev => {
           postDataUrl = ev.target.result;
           $('#postPreview').src = postDataUrl;
           $('#postPreview').hidden = false;
           $('#postUploadText').textContent = '已选择照片，点击可更换';
+          input.value = '';
         };
+        reader.onerror = () => { input.value = ''; this.showToast('照片读取失败，请重试', 'warn'); };
+        reader.onabort = () => { input.value = ''; };
         reader.readAsDataURL(file);
       });
-      $('#postForm').addEventListener('submit', e => {
+      $('#postForm').addEventListener('submit', async e => {
         e.preventDefault();
-        if (!S.requireAuth()) return;
+        if (!this.requireLogin()) return;
         const text = $('#postText').value.trim();
         if (!text && !postDataUrl) { this.showToast('写点什么或上传一张照片吧', 'warn'); return; }
-        const user = S.currentUser();
-        S.addPost({
-          id: 'p' + Date.now(), author: user, avatar: user.charAt(0).toUpperCase(),
-          goal: $('#postGoal').value, text: text || '分享我的健康一餐 📷',
-          image: postDataUrl, emoji: postDataUrl ? null : '🍽️',
-          likes: 0, time: '刚刚', kcal: null, liked: false
-        });
-        $('#postText').value = '';
-        postDataUrl = null;
-        $('#postPreview').hidden = true;
-        $('#postUploadText').textContent = '点击上传你的餐食照片（可选）';
-        postFile.value = '';
-        this.renderFeed();
-        this.showToast('发布成功', 'success');
+        const submit = e.target.querySelector('button[type="submit"]');
+        submit.disabled = true; submit.textContent = '发布中…';
+        try {
+          let imagePath = null;
+          if (postDataUrl) {
+            this.showToast('正在上传照片…');
+            imagePath = await C.uploadImage(postDataUrl);
+          }
+          await C.addPost('food', {
+            category: $('#postGoal').value,
+            text: text || '分享我的健康一餐 📷',
+            imagePath: imagePath,
+            emoji: imagePath ? null : '🍽️'
+          });
+          $('#postText').value = '';
+          postDataUrl = null;
+          $('#postPreview').hidden = true;
+          $('#postUploadText').textContent = '点击上传你的餐食照片（可选）';
+          postFile.value = '';
+          await this.loadCloudFeed();
+          this.showToast('发布成功，已同步到社区', 'success');
+        } catch (err) {
+          this.showToast(this.cloudErrorMessage(err), 'warn');
+        } finally {
+          submit.disabled = false; submit.textContent = '发布动态';
+        }
       });
-    },
-    renderFeed() {
-      const posts = S.getPosts();
-      $('#feed').innerHTML = posts.map(p => `
-        <article class="post-card" data-id="${p.id}">
-          <div class="post-head">
-            <div class="post-avatar">${esc(p.avatar)}</div>
-            <div class="post-meta"><b>${esc(p.author)}</b><span>${esc(p.time)}${p.kcal ? ' · ' + p.kcal + ' kcal' : ''}</span></div>
-            <span class="post-goal">${esc(p.goal)}</span>
-          </div>
-          ${p.text ? `<p class="post-text">${esc(p.text)}</p>` : ''}
-          ${p.image ? `<img class="post-image" src="${p.image}" alt="餐食照片" />` : (p.emoji ? `<div class="post-emoji">${p.emoji}</div>` : '')}
-          <div class="post-actions">
-            <button class="post-action like ${p.liked ? 'liked' : ''}">${p.liked ? '♥' : '♡'} ${p.likes} 赞</button>
-            <span class="post-action">💬 健康每一天</span>
-          </div>
-        </article>`).join('');
-      $$('.post-action.like').forEach(btn => btn.addEventListener('click', () => {
-        const id = btn.closest('.post-card').getAttribute('data-id');
-        S.toggleLike(id);
-        const posts = S.getPosts();
-        const p = posts.find(x => x.id === id);
-        if (p) p.liked = true;
-        try { localStorage.setItem('balance_posts', JSON.stringify(posts)); } catch (e) {}
-        this.renderFeed();
-      }));
+      // 事件委托：点赞 / 收藏 / 转发 / 评论
+      $('#feed').addEventListener('click', e => this.onFeedAction(e, 'food', '#feed'));
+      $('#feed').addEventListener('submit', e => this.onCommentSubmit(e, 'food', '#feed'));
     },
 
-    /* ---------- 工具 ---------- */
-    bindTools() {
-      // 拍照估算热量（AI 视觉识别，失败时降级到本地启发式）
+    cloudErrorMessage(err) {
+      if (!err) return '操作失败，请重试';
+      if (err.message === '请先登录') return '请先登录后再操作';
+      if (err.kind === 'unauthenticated' || err.status === 401) return '登录已过期，请重新登录';
+      if (err.message && err.message.indexOf('quota') >= 0) return '云存储额度不足，请稍后重试';
+      return err.message || '操作失败，请重试';
+    },
+
+    postCardHTML(p, board) {
+      const isFood = board === 'food';
+      const cat = isFood
+        ? `<span class="post-goal">${esc(p.category || '饮食')}</span>`
+        : (() => {
+            const c = (D.SPORT_CATEGORIES && D.SPORT_CATEGORIES[p.category]) || { label: '分享', icon: '🏃' };
+            return `<span class="sport-cat ${esc(p.category)}">${c.icon} ${c.label}</span>`;
+          })();
+      const stats = (!isFood && p.stats)
+        ? `<div class="sport-stats"><span>⏱ <b>${esc(p.stats.minutes)}</b> 分钟</span><span>📏 <b>${esc(p.stats.distance)}</b> km</span><span>🔥 <b>${esc(p.stats.kcal)}</b> kcal</span></div>`
+        : '';
+      // 中文占位符（如种子数据的“跑步”）不是 emoji，且运动项目已在标题栏显示，跳过
+      const emojiOk = p.emoji && !/[\u4e00-\u9fa5]/.test(p.emoji);
+      const media = p.imageUrl
+        ? `<img class="post-image" src="${esc(p.imageUrl)}" alt="动态照片" />`
+        : (emojiOk ? `<div class="post-emoji">${esc(p.emoji)}</div>` : '');
+      const comments = (p.comments || []).map(c =>
+        `<div class="comment-item"><b>${esc(c.author)}</b>${esc(c.text)}<small>${esc(c.time)}</small></div>`
+      ).join('');
+      return `<article class="post-card" data-id="${p.id}">
+        ${p.own ? '<span class="post-own-badge">我的</span>' : ''}
+        <div class="post-head">
+          <div class="post-avatar">${esc((p.author || 'B').charAt(0).toUpperCase())}</div>
+          <div class="post-meta"><b>${esc(p.author)}</b><span>${esc(p.time)}${!isFood && p.sport ? ' · ' + esc(p.sport) : ''}</span></div>
+          ${cat}
+        </div>
+        ${p.text ? `<p class="post-text">${esc(p.text)}</p>` : ''}
+        ${stats}
+        ${media}
+        <div class="post-actions">
+          <button type="button" class="post-action like ${p.liked ? 'liked' : ''}" data-act="like">${p.liked ? '♥' : '♡'} ${p.likes} 赞</button>
+          <button type="button" class="post-action comment-toggle" data-act="comment">💬 ${(p.comments || []).length} 条回复</button>
+          <button type="button" class="post-action save ${p.saved ? 'saved' : ''}" data-act="save">${p.saved ? '★' : '☆'} ${p.saves} 收藏</button>
+          <button type="button" class="post-action share ${p.shared ? 'shared' : ''}" data-act="share">↗ ${p.shares} 转发</button>
+        </div>
+        <div class="comment-box" hidden>
+          ${comments ? `<div class="comment-list">${comments}</div>` : ''}
+          <form class="comment-form"><input type="text" placeholder="写下你的回复…" maxlength="200" required /><button type="submit">回复</button></form>
+        </div>
+      </article>`;
+    },
+
+    async onFeedAction(e, board, selector) {
+      const btn = e.target.closest('.post-action');
+      if (!btn) return;
+      const act = btn.getAttribute('data-act');
+      const card = btn.closest('.post-card');
+      const id = card.getAttribute('data-id');
+      if (act === 'comment') {
+        const box = card.querySelector('.comment-box');
+        if (box) box.hidden = !box.hidden;
+        return;
+      }
+      if (!this.requireLogin()) return;
+      btn.disabled = true;
+      try {
+        await C.toggleReaction(board, id, act);
+        await this.loadCloudFeed();
+        if (act === 'share') this.showToast('已转发，感谢分享', 'success');
+      } catch (err) {
+        this.showToast(this.cloudErrorMessage(err), 'warn');
+        btn.disabled = false;
+      }
+    },
+
+    async onCommentSubmit(e, board, selector) {
+      const form = e.target.closest('.comment-form');
+      if (!form) return;
+      e.preventDefault();
+      if (!this.requireLogin()) return;
+      const input = form.querySelector('input');
+      const text = input.value.trim();
+      if (!text) return;
+      if (!C.isLoggedIn()) return;
+      const id = form.closest('.post-card').getAttribute('data-id');
+      const btn = form.querySelector('button');
+      btn.disabled = true;
+      try {
+        await C.addComment(board, id, text);
+        input.value = '';
+        await this.loadCloudFeed();
+        this.showToast('回复已发布', 'success');
+      } catch (err) {
+        this.showToast(this.cloudErrorMessage(err), 'warn');
+        btn.disabled = false;
+      }
+    },
+
+    renderFeed() {
+      const container = $('#feed');
+      if (!container) return;
+      if (!this.cloudCache || !this.cloudCache.length) {
+        container.innerHTML = '<div class="feed-empty-inline">还没有动态，登录后来发第一条吧。</div>';
+        return;
+      }
+      const posts = this.feedRows('food');
+      container.innerHTML = posts.length
+        ? posts.map(p => this.postCardHTML(p, 'food')).join('')
+        : '<div class="feed-empty-inline">饮食社区还没有动态，来发第一条吧。</div>';
+    },
+
+    /* ---------- 首页拍照测热量 ---------- */
+    bindKcal() {
       const kcalFile = $('#kcalImage');
-      $('#kcalUploadZone').addEventListener('click', () => kcalFile.click());
       kcalFile.addEventListener('change', async e => {
-        const file = e.target.files[0];
+        const input = e.target;
+        const file = input.files && input.files[0];
         if (!file) return;
-        if (!file.type.startsWith('image/')) { this.showToast('请上传图片文件', 'warn'); return; }
+        if (!isImageFile(file)) { this.showToast('请上传图片文件', 'warn'); input.value = ''; return; }
         const reader = new FileReader();
         reader.onload = async ev => {
           const dataUrl = ev.target.result;
+          input.value = '';
           const img = new Image();
           img.onload = async () => {
             $('#kcalUploadText').textContent = '已选择照片，点击可更换';
@@ -429,25 +819,13 @@
               this.showToast(aiErrorMessage(err), 'warn');
             }
           };
-          img.onerror = () => this.showToast('图片读取失败，请换一张试试', 'warn');
+          img.onerror = () => this.showToast('照片无法解析，请改用 JPEG 图片或截图', 'warn');
           img.src = dataUrl;
         };
+        reader.onerror = () => { input.value = ''; this.showToast('照片读取失败，请重试', 'warn'); };
+        reader.onabort = () => { input.value = ''; };
         reader.readAsDataURL(file);
-        e.target.value = ''; // 允许重复上传同一张图
       });
-
-      // 运动方案
-      $('#exerciseForm').addEventListener('submit', e => {
-        e.preventDefault();
-        const profile = currentProfile || { weight: 65, goal: 'maintain' };
-        const days = +$('#exDays').value, minutes = +$('#exMinutes').value, equip = $('#exEquip').value;
-        if (days < 1 || days > 7) { this.showToast('训练天数 1-7 之间', 'warn'); return; }
-        const plan = E.buildExercise(profile, days, minutes, equip);
-        S.saveExercise(plan);
-        this.renderExercise(plan);
-      });
-      const saved = S.getExercise();
-      if (saved) this.renderExercise(saved);
     },
     renderKcalResult(dataUrl, stats) {
       const picks = E.detectFoodsFromImage(stats);
@@ -465,11 +843,10 @@
           <div class="food-chips">
             ${picks.map((p, i) => `<div class="food-chip"><b>${esc(p.name)}</b><input type="number" class="food-g" data-i="${i}" value="${p.g}" min="0" /><small>g</small></div>`).join('')}
           </div>
-          <p class="kcal-note">⚠️ 本地智能引擎基于照片色调的启发式估算，仅供粗略参考。真实图像识别需接入 AI 视觉模型。调整克数可获得更贴近的结果。</p>`;
-        $$('.food-g').forEach(inp => inp.addEventListener('change', () => {
+          <p class="kcal-note">⚠️ 本地智能引擎基于照片色调的启发式估算，仅供粗略参考。调整克数可获得更贴近的结果。</p>`;
+        $$('#kcalResult .food-g').forEach(inp => inp.addEventListener('change', () => {
           const i = +inp.getAttribute('data-i');
           picks[i].g = Math.max(0, +inp.value || 0);
-          // 局部更新数字，避免重新加载图片闪烁
           const est = E.estimateMeal(picks);
           const totalEl = $('#kcalResult .kcal-total strong');
           if (totalEl) totalEl.textContent = est.kcal;
@@ -479,7 +856,6 @@
       };
       draw();
     },
-    /** 渲染 AI 视觉识别结果（支持克数微调，实时重算营养） */
     renderAIKcalResult(dataUrl, foods, note) {
       const paint = () => {
         const t = sumAIFoods(foods);
@@ -514,6 +890,21 @@
       };
       paint();
     },
+
+    /* ---------- 运动方案 ---------- */
+    bindExercise() {
+      $('#exerciseForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const profile = currentProfile || { weight: 65, goal: 'maintain' };
+        const days = +$('#exDays').value, minutes = +$('#exMinutes').value, equip = $('#exEquip').value;
+        if (days < 1 || days > 7) { this.showToast('训练天数 1-7 之间', 'warn'); return; }
+        const plan = E.buildExercise(profile, days, minutes, equip);
+        S.saveExercise(plan);
+        this.renderExercise(plan);
+      });
+      const saved = S.getExercise();
+      if (saved) this.renderExercise(saved);
+    },
     renderExercise(plan) {
       const list = plan.schedule.map(x => `
         <div class="ex-item"><span class="ex-day">${x.day}</span><div><b>${esc(x.name)}</b><small>${esc(x.desc)} · ${x.minutes} 分钟</small></div><span class="ex-type">${esc(x.type)} · 约${x.burn}kcal</span></div>
@@ -527,12 +918,244 @@
         <div class="ex-list">${list}</div>`;
     },
 
+    /* ---------- 运动打卡 + 地图轨迹 ---------- */
+    bindFitness() {
+      $('#checkinForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const typeId = $('#checkinType').value;
+        const minutes = +$('#checkinMinutes').value;
+        const distance = parseFloat($('#checkinDistance').value) || 0;
+        if (!isFinite(minutes) || minutes < 1 || minutes > 600) { this.showToast('时长请填 1-600 分钟', 'warn'); return; }
+        if (distance < 0 || distance > 500) { this.showToast('距离数值不合理', 'warn'); return; }
+        const weight = (currentProfile && currentProfile.weight) || 65;
+        const mult = { easy: .85, normal: 1, hard: 1.2 }[$('#checkinIntensity').value] || 1;
+        const kcal = Math.round(metFor(typeId) * mult * weight * minutes / 60);
+        S.addLog({
+          id: 'c' + Date.now(), date: todayStr(), time: nowTime(),
+          typeId: typeId, typeLabel: labelFor(typeId, $('#checkinType')),
+          minutes: minutes, kcal: kcal,
+          distance: +distance.toFixed(2),
+          avgSpeed: distance > 0 ? +(distance / (minutes / 60)).toFixed(1) : 0,
+          note: $('#checkinNote').value.trim().slice(0, 200), source: 'manual'
+        });
+        $('#checkinNote').value = '';
+        this.renderFitness();
+        this.showToast('打卡成功，继续保持！', 'success');
+      });
+
+      $$('#sportMode .seg-opt').forEach(btn => btn.addEventListener('click', () => {
+        $$('#sportMode .seg-opt').forEach(b => b.classList.toggle('active', b === btn));
+        if (T && this.mapReady) T.setMode(btn.getAttribute('data-mode'));
+      }));
+
+      $('#trackStart').addEventListener('click', () => {
+        if (!T || !this.mapReady) { this.showToast('地图组件未就绪', 'warn'); return; }
+        if (T.start()) this.showToast('开始记录，请保持移动', 'success');
+        else this.showToast('无法启动定位', 'warn');
+      });
+      $('#trackPause').addEventListener('click', () => { if (T && T.pause()) this.showToast('已暂停，可继续记录'); });
+      $('#trackStop').addEventListener('click', () => this.finishTrack());
+
+      this.renderFitness();
+    },
+
+    onFitnessShown() {
+      if (this.mapReady || !T || !$('#map')) return;
+      this.mapReady = true;
+      const saved = S.getPlan();
+      const weight = (currentProfile && currentProfile.weight) ||
+        (saved && saved.profile && saved.profile.weight) || 65;
+      const self = this;
+      T.init($('#map'), {
+        mode: 'run',
+        weight: weight,
+        onUpdate: (s, msg) => self.mapUpdate(s, msg)
+      });
+    },
+
+    mapUpdate(s, msg) {
+      if (!$('#tkDistance')) return;
+      $('#tkDistance').textContent = s.distanceKm.toFixed(2);
+      $('#tkSpeed').textContent = s.avgSpeed.toFixed(1);
+      $('#tkDuration').textContent = s.duration;
+      $('#tkKcal').textContent = s.kcal;
+      const status = $('#mapStatus');
+      status.textContent = s.status === 'running' ? '记录中 · GPS' : s.status === 'paused' ? '已暂停' : s.status === 'finished' ? '已完成' : '未开始';
+      status.className = 'map-status' + (s.status === 'running' ? ' running' : s.status === 'paused' ? ' paused' : '');
+      $('#trackStart').textContent = s.status === 'paused' ? '继续记录' : '开始记录';
+      $('#trackStart').disabled = s.status === 'running';
+      $('#trackPause').disabled = s.status !== 'running';
+      $('#trackStop').disabled = !(s.status === 'running' || s.status === 'paused') || s.points < 2;
+      if (msg && msg.indexOf('已就绪') !== -1) this.showToast(msg, 'success');
+      else if (msg) this.showToast(msg, 'warn');
+    },
+
+    finishTrack() {
+      if (!T) return;
+      const s = T.stop();
+      if (!s) return;
+      if (s.points < 2 || s.distanceKm < .01) { this.showToast('轨迹太短，未生成打卡', 'warn'); return; }
+      const entry = {
+        id: 'c' + Date.now(), date: todayStr(), time: nowTime(),
+        typeId: T.mode, typeLabel: s.modeLabel,
+        minutes: Math.max(1, Math.round(s.minutes)),
+        kcal: s.kcal, distance: +s.distanceKm.toFixed(2),
+        avgSpeed: +s.avgSpeed.toFixed(1), note: '', source: 'map'
+      };
+      S.addLog(entry);
+      this.renderFitness();
+      const box = $('#trackFinish');
+      box.hidden = false;
+      box.innerHTML = `
+        <b>✓ 本次${esc(entry.typeLabel)}已记录</b><br />
+        ${entry.distance} km · ${entry.minutes} 分钟 · 平均 ${entry.avgSpeed} km/h · 约 ${entry.kcal} kcal<br />
+        <button type="button" class="link-btn" id="shareTrackBtn" style="margin-top:8px">分享到运动社区 →</button>`;
+      $('#shareTrackBtn').addEventListener('click', () => this.shareTrack(entry));
+      this.showToast('运动已打卡', 'success');
+    },
+
+    shareTrack(entry) {
+      pendingShare = { text: `刚完成${entry.typeLabel} ${entry.distance} km，用时 ${entry.minutes} 分钟，平均 ${entry.avgSpeed} km/h，消耗约 ${entry.kcal} kcal。`, type: entry.typeLabel };
+      this.goPage('sport-community');
+      $('#sportPostText').value = pendingShare.text;
+      $('#sportPostType').value = pendingShare.type;
+      $$('#sportCategorySeg .seg-opt').forEach(b => b.classList.toggle('active', b.getAttribute('data-val') === 'share'));
+      pendingShare = null;
+    },
+
+    renderFitness() {
+      const logs = S.getLog();
+      const today = logs.filter(e => e.date === todayStr());
+      const since = new Date(); since.setDate(since.getDate() - 6);
+      const weekStart = dateStr(since);
+      const week = logs.filter(e => e.date && e.date >= weekStart);
+      const sumMin = arr => arr.reduce((a, b) => a + (Number(b.minutes) || 0), 0);
+      const sumKcal = arr => arr.reduce((a, b) => a + (Number(b.kcal) || 0), 0);
+      $('#fitStats').innerHTML = `
+        <div class="fit-stat"><strong>${sumMin(today)}</strong><span>今日运动（分钟）</span></div>
+        <div class="fit-stat"><strong>${sumKcal(today)}</strong><span>今日消耗（kcal）</span></div>
+        <div class="fit-stat"><strong>${calcStreak(logs)}</strong><span>连续打卡（天）</span></div>
+        <div class="fit-stat"><strong>${sumKcal(week)}</strong><span>近 7 天消耗（kcal）</span></div>`;
+
+      $('#checkinHistory').innerHTML = logs.length ? logs.slice(0, 8).map(e => `
+        <div class="checkin-item" data-id="${esc(e.id)}">
+          <div class="checkin-icon">${e.source === 'map' ? '⌁' : '✓'}</div>
+          <div class="checkin-info">
+            <b>${esc(e.typeLabel || '运动')} · ${esc(e.minutes || 0)} 分钟</b>
+            <small>${esc(e.date || '')} ${esc(e.time || '')}${e.distance ? ' · ' + e.distance + ' km' : ''}${e.avgSpeed ? ' · ' + e.avgSpeed + ' km/h' : ''}${e.note ? ' · ' + esc(e.note) : ''}</small>
+          </div>
+          <span class="checkin-kcal">${esc(e.kcal || 0)} kcal</span>
+          <button type="button" class="checkin-del" title="删除这条记录">删除</button>
+        </div>`).join('') : '<div class="checkin-empty">还没有打卡记录，今天就开始吧。</div>';
+      $$('#checkinHistory .checkin-del').forEach(btn => btn.addEventListener('click', () => {
+        const id = btn.closest('.checkin-item').getAttribute('data-id');
+        if (!confirm('删除这条打卡记录？')) return;
+        S.deleteLog(id);
+        this.renderFitness();
+        this.showToast('已删除');
+      }));
+
+      const sel = $('#sportPostLog');
+      if (sel) {
+        sel.innerHTML = '<option value="">不关联</option>' + logs.slice(0, 10).map(e =>
+          `<option value="${esc(e.id)}">${esc(e.date)} ${esc(e.typeLabel || '运动')} ${esc(e.minutes || 0)} 分钟</option>`
+        ).join('');
+      }
+    },
+
+    /* ---------- 运动分享社区（云端） ---------- */
+    bindSportCommunity() {
+      this.sportFilter = 'all';
+      $$('#sportCategorySeg .seg-opt').forEach(btn => btn.addEventListener('click', () => {
+        $$('#sportCategorySeg .seg-opt').forEach(b => b.classList.toggle('active', b === btn));
+      }));
+      $$('#sportFeedTabs .feed-tab').forEach(btn => btn.addEventListener('click', () => {
+        $$('#sportFeedTabs .feed-tab').forEach(b => b.classList.toggle('active', b === btn));
+        this.sportFilter = btn.getAttribute('data-filter');
+        this.renderSportFeed(this.sportFilter);
+      }));
+
+      const sportFile = $('#sportPostImage');
+      let sportDataUrl = null;
+      sportFile.addEventListener('change', e => {
+        const input = e.target;
+        const file = input.files && input.files[0];
+        if (!file) return;
+        if (!isImageFile(file)) { this.showToast('请上传图片文件', 'warn'); input.value = ''; return; }
+        const reader = new FileReader();
+        reader.onload = ev => {
+          sportDataUrl = ev.target.result;
+          $('#sportPostPreview').src = sportDataUrl;
+          $('#sportPostPreview').hidden = false;
+          $('#sportPostUploadText').textContent = '已选择照片，点击可更换';
+          input.value = '';
+        };
+        reader.onerror = () => { input.value = ''; this.showToast('照片读取失败，请重试', 'warn'); };
+        reader.onabort = () => { input.value = ''; };
+        reader.readAsDataURL(file);
+      });
+
+      $('#sportPostForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        if (!this.requireLogin()) return;
+        const text = $('#sportPostText').value.trim();
+        if (!text && !sportDataUrl) { this.showToast('写点内容再发布吧', 'warn'); return; }
+        const submit = e.target.querySelector('button[type="submit"]');
+        submit.disabled = true; submit.textContent = '发布中…';
+        try {
+          let imagePath = null;
+          if (sportDataUrl) {
+            this.showToast('正在上传照片…');
+            imagePath = await C.uploadImage(sportDataUrl);
+          }
+          const cat = $('#sportCategorySeg .seg-opt.active').getAttribute('data-val');
+          const logId = $('#sportPostLog').value;
+          const log = logId ? S.getLog().find(x => x.id === logId) : null;
+          await C.addPost('sport', {
+            category: cat,
+            sport: $('#sportPostType').value,
+            text: text || '分享我的运动瞬间 📷',
+            imagePath: imagePath,
+            emoji: imagePath ? null : '🏃',
+            stats: log ? { minutes: log.minutes || 0, distance: log.distance || 0, kcal: log.kcal || 0 } : null
+          });
+          $('#sportPostText').value = '';
+          sportDataUrl = null;
+          $('#sportPostPreview').hidden = true;
+          $('#sportPostUploadText').textContent = '点击上传运动照片（可选）';
+          sportFile.value = '';
+          $$('#sportFeedTabs .feed-tab').forEach(b => b.classList.toggle('active', b.getAttribute('data-filter') === 'all'));
+          this.sportFilter = 'all';
+          await this.loadCloudFeed();
+          this.showToast('发布成功，已同步到社区', 'success');
+        } catch (err) {
+          this.showToast(this.cloudErrorMessage(err), 'warn');
+        } finally {
+          submit.disabled = false; submit.textContent = '发布到运动社区';
+        }
+      });
+
+      $('#sportFeed').addEventListener('click', e => this.onFeedAction(e, 'sport', '#sportFeed'));
+      $('#sportFeed').addEventListener('submit', e => this.onCommentSubmit(e, 'sport', '#sportFeed'));
+    },
+
+    renderSportFeed(filter) {
+      const container = $('#sportFeed');
+      if (!container) return;
+      let posts = this.feedRows('sport');
+      if (filter && filter !== 'all') posts = posts.filter(p => p.category === filter);
+      container.innerHTML = posts.length
+        ? posts.map(p => this.postCardHTML(p, 'sport')).join('')
+        : '<div class="empty-state wide"><div class="empty-icon">🏃</div><h3>这个分类还没有动态</h3><p>来发第一条吧。</p></div>';
+    },
+
     /* ---------- 其他 ---------- */
     bindMisc() {
       $('#resetBtn').addEventListener('click', () => {
-        if (!confirm('确定要清除本地的所有数据吗？此操作不可恢复。')) return;
+        if (!confirm('确定要清除本地的个人数据吗？此操作不可恢复。')) return;
         S.resetAll();
-        this.showToast('本地数据已清除');
+        this.showToast('本地个人数据已清除');
+        location.hash = 'home';
         location.reload();
       });
       document.addEventListener('keydown', e => { if (e.key === 'Escape') this.closeAuth(); });

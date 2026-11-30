@@ -1,0 +1,385 @@
+/**
+ * balance · 运动轨迹记录（腾讯地图 GL JS）
+ *
+ * 合规要点：
+ *  - 只使用腾讯地图；Key 由使用者自行申请，前端只保留显式占位符（index.html 的 BALANCE_TMAP_KEY）。
+ *  - 浏览器定位为 WGS-84，绘制到腾讯地图前转换为 GCJ-02。
+ *  - 个人定位坐标仅存于本机 localStorage，不上传、不公开到社区。
+ *  - 未替换 Key 占位符时自动降级为「轨迹示意图」，仍可记录距离/速度/热量。
+ */
+(function (global) {
+  'use strict';
+
+  const PI = Math.PI;
+  const A = 6378245.0;
+  const EE = 0.00669342162296594323;
+
+  const MODES = {
+    run: { label: '跑步', met: 7.0 },
+    walk: { label: '慢走', met: 4.3 },
+    ride: { label: '骑行', met: 7.5 }
+  };
+
+  function outOfChina(lng, lat) {
+    return !(lng > 73.66 && lng < 135.05 && lat > 3.86 && lat < 53.55);
+  }
+  function transformLat(x, y) {
+    let ret = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
+    ret += (20.0 * Math.sin(6.0 * x * PI) + 20.0 * Math.sin(2.0 * x * PI)) * 2.0 / 3.0;
+    ret += (20.0 * Math.sin(y * PI) + 40.0 * Math.sin(y / 3.0 * PI)) * 2.0 / 3.0;
+    ret += (160.0 * Math.sin(y / 12.0 * PI) + 320 * Math.sin(y * PI / 30.0)) * 2.0 / 3.0;
+    return ret;
+  }
+  function transformLng(x, y) {
+    let ret = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x));
+    ret += (20.0 * Math.sin(6.0 * x * PI) + 20.0 * Math.sin(2.0 * x * PI)) * 2.0 / 3.0;
+    ret += (20.0 * Math.sin(x * PI) + 40.0 * Math.sin(x / 3.0 * PI)) * 2.0 / 3.0;
+    ret += (150.0 * Math.sin(x / 12.0 * PI) + 300.0 * Math.sin(x / 30.0 * PI)) * 2.0 / 3.0;
+    return ret;
+  }
+  /** WGS-84 → GCJ-02（火星坐标） */
+  function wgs84ToGcj02(lat, lng) {
+    if (outOfChina(lng, lat)) return { lat: lat, lng: lng };
+    let dLat = transformLat(lng - 105.0, lat - 35.0);
+    let dLng = transformLng(lng - 105.0, lat - 35.0);
+    const radLat = lat / 180.0 * PI;
+    let magic = Math.sin(radLat);
+    magic = 1 - EE * magic * magic;
+    const sqrtMagic = Math.sqrt(magic);
+    dLat = (dLat * 180.0) / ((A * (1 - EE)) / (magic * sqrtMagic) * PI);
+    dLng = (dLng * 180.0) / (A / sqrtMagic * Math.cos(radLat) * PI);
+    return { lat: lat + dLat, lng: lng + dLng };
+  }
+  /** 两点球面距离（米），使用原始 WGS-84 坐标即可 */
+  function distanceMeters(a, b) {
+    const R = 6371000;
+    const toRad = d => d * PI / 180;
+    const dLat = toRad(b.lat - a.lat);
+    const dLng = toRad(b.lng - a.lng);
+    const la1 = toRad(a.lat), la2 = toRad(b.lat);
+    const h = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(la1) * Math.cos(la2) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  function formatDuration(ms) {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
+    const pad = n => String(n).padStart(2, '0');
+    return h ? h + ':' + pad(m) + ':' + pad(s) : pad(m) + ':' + pad(s);
+  }
+
+  const Tracker = {
+    map: null,
+    polyline: null,
+    fallback: null,
+    container: null,
+    watchId: null,
+    points: [],
+    distance: 0,
+    movingMs: 0,
+    lastPoint: null,
+    status: 'idle', // idle | running | paused | finished
+    mode: 'run',
+    weight: 65,
+    onUpdate: null,
+    onGeoError: null,
+    useMap: false,
+
+    config() {
+      const key = String(global.BALANCE_TMAP_KEY || '').trim();
+      const placeholder = !key || /请到|申请|_KEY|YOUR_KEY|请替换|placeholder/i.test(key);
+      return {
+        sdk: typeof global.TMap !== 'undefined',
+        key: key,
+        keyReady: !placeholder,
+        reason: !key ? 'no-key' : (placeholder ? 'placeholder' : '')
+      };
+    },
+
+    /**
+     * 按需加载腾讯地图 GL JS。
+     * 合规：只有用户填入自己的 Key 后才加载带 key 参数的官方 SDK；占位符状态不发任何地图请求。
+     * 这样默认场景零 Key 暴露，用户自申请 Key 时才走非默认模式。
+     */
+    loadSDK(key) {
+      if (typeof global.TMap !== 'undefined') return Promise.resolve(true);
+      if (this._sdkPromise) return this._sdkPromise;
+      this._sdkPromise = new Promise(resolve => {
+        try {
+          const s = document.createElement('script');
+          s.src = 'https://map.qq.com/api/gljs?v=1.exp&key=' + encodeURIComponent(key);
+          s.async = true;
+          s.onload = () => resolve(typeof global.TMap !== 'undefined');
+          s.onerror = () => resolve(false);
+          document.head.appendChild(s);
+          setTimeout(() => resolve(typeof global.TMap !== 'undefined'), 12000); // 超时兜底
+        } catch (e) {
+          resolve(false);
+        }
+      });
+      return this._sdkPromise;
+    },
+
+    /** container: DOM 元素；opts: { mode, weight, onUpdate, onGeoError } */
+    init(container, opts) {
+      opts = opts || {};
+      this.container = container;
+      this.onUpdate = opts.onUpdate || null;
+      this.onGeoError = opts.onGeoError || null;
+      this.weight = Math.max(20, Math.min(250, Number(opts.weight) || 65));
+      this.setMode(opts.mode || 'run');
+
+      const cfg = this.config();
+      if (!cfg.keyReady) { // 占位符：直接示意图，不加载任何地图资源
+        this.initFallback();
+        this.emit();
+        return false;
+      }
+      // 已填 Key：先给示意图骨架，SDK 加载完成后无缝切换真实底图
+      this.initFallback(true);
+      const self = this;
+      this.loadSDK(cfg.key).then(ok => {
+        if (!ok || self.container !== container) { self.initFallback(); self.emit(); return; }
+        try {
+          self.map = new global.TMap.Map(container, {
+            zoom: 15,
+            center: new global.TMap.LatLng(31.2304, 121.4737), // 默认中心：上海人民广场
+            pitch: 0
+          });
+          self.polyline = new global.TMap.MultiPolyline({
+            map: self.map,
+            styles: {
+              track: new global.TMap.PolylineStyle({
+                color: '#30b26eff', width: 6, borderWidth: 1, borderColor: '#1d1d1fff', lineCap: 'round'
+              })
+            },
+            geometries: []
+          });
+          self.markers = new global.TMap.MultiMarker({
+            map: self.map,
+            styles: {
+              start: new global.TMap.MarkerStyle({ width: 24, height: 24, anchor: { x: 12, y: 12 }, src: self.markerDataUrl('#30b26e', '起') }),
+              end: new global.TMap.MarkerStyle({ width: 24, height: 24, anchor: { x: 12, y: 12 }, src: self.markerDataUrl('#1d1d1f', '终') })
+            },
+            geometries: []
+          });
+          self.useMap = true;
+          self.fallback = null;
+          self.renderTrack();
+          self.emit('真实地图已就绪');
+        } catch (e) {
+          console.warn('腾讯地图初始化失败，改用轨迹示意图：', e);
+          self.useMap = false;
+          self.initFallback();
+          self.emit('地图加载失败，已切换为示意图');
+        }
+      });
+      this.emit();
+      return false; // 真实地图就绪后通过 onUpdate 消息通知
+    },
+
+    /** 内联 SVG 起终点图标（不引用官方 demo 图片，符合合规要求） */
+    markerDataUrl(color, text) {
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">' +
+        '<circle cx="12" cy="12" r="11" fill="' + color + '" stroke="#fff" stroke-width="2.5"/>' +
+        '<text x="12" y="16.5" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" font-family="sans-serif">' + text + '</text>' +
+        '</svg>';
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    },
+
+    initFallback(loading) {
+      if (!this.container) return;
+      const cfg = this.config();
+      const tag = loading ? '正在加载真实地图…'
+        : (cfg.reason === 'no-key' || cfg.reason === 'placeholder'
+          ? '轨迹示意图 · 配置 Key 后显示真实底图'
+          : '轨迹示意图 · 底图暂不可用');
+      this.container.innerHTML =
+        '<div class="map-fallback">' +
+        '<svg class="map-grid" viewBox="0 0 600 360" preserveAspectRatio="none" aria-hidden="true"></svg>' +
+        '<span class="map-fallback-tag">' + tag + '</span>' +
+        '<span class="map-fallback-hint">' +
+        (loading ? '已填入 Key，正在连接腾讯地图…'
+          : '开始记录后运动轨迹会显示在这里，距离 / 速度 / 热量照常统计') + '</span>' +
+        '<svg class="track-svg" viewBox="0 0 600 360" preserveAspectRatio="xMidYMid meet"></svg>' +
+        '</div>';
+      this.fallback = this.container.querySelector('.track-svg');
+      this.hint = this.container.querySelector('.map-fallback-hint');
+      const grid = this.container.querySelector('.map-grid');
+      if (grid) {
+        let g = '';
+        for (let x = 40; x < 600; x += 40) g += '<line x1="' + x + '" y1="0" x2="' + x + '" y2="360"/>';
+        for (let y = 40; y < 360; y += 40) g += '<line x1="0" y1="' + y + '" x2="600" y2="' + y + '"/>';
+        grid.innerHTML = '<g stroke="rgba(48,178,110,.12)" stroke-width="1">' + g + '</g>';
+      }
+    },
+
+    setMode(mode) {
+      if (MODES[mode]) this.mode = mode;
+    },
+
+    /** 根据当前轨迹点重绘 */
+    renderTrack() {
+      if (this.useMap && this.polyline) {
+        const paths = this.points.map(p => {
+          const g = wgs84ToGcj02(p.lat, p.lng);
+          return new global.TMap.LatLng(g.lat, g.lng);
+        });
+        try {
+          this.polyline.setGeometries(paths.length ? [{ id: 'track', styleId: 'track', paths: paths }] : []);
+          if (this.markers) {
+            const geos = [];
+            if (paths.length) {
+              geos.push({ id: 'start', styleId: 'start', position: paths[0] });
+              if (paths.length > 1) geos.push({ id: 'end', styleId: 'end', position: paths[paths.length - 1] });
+            }
+            this.markers.setGeometries(geos);
+          }
+          // 记录过程中地图平滑跟随最新位置
+          if (this.map && paths.length) {
+            try { this.map.panTo(paths[paths.length - 1]); } catch (e) {}
+          }
+        } catch (e) { console.warn('轨迹绘制失败', e); }
+        return;
+      }
+      if (!this.fallback) return;
+      if (this.hint && this.hint.style) this.hint.style.display = this.points.length ? 'none' : '';
+      if (!this.points.length) { this.fallback.innerHTML = ''; return; }
+      const pts = this.points.map(p => wgs84ToGcj02(p.lat, p.lng));
+      let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
+      pts.forEach(p => {
+        minLat = Math.min(minLat, p.lat); maxLat = Math.max(maxLat, p.lat);
+        minLng = Math.min(minLng, p.lng); maxLng = Math.max(maxLng, p.lng);
+      });
+      // 给很小的移动也留出可视化空间
+      const spanLng = Math.max(maxLng - minLng, 0.0006);
+      const spanLat = Math.max(maxLat - minLat, 0.0006);
+      const pad = 44;
+      const scale = Math.min((600 - 2 * pad) / spanLng, (360 - 2 * pad) / spanLat);
+      const cx = (minLng + maxLng) / 2, cy = (minLat + maxLat) / 2;
+      const mapped = pts.map(p => ({
+        x: 300 + (p.lng - cx) * scale,
+        y: 180 - (p.lat - cy) * scale
+      }));
+      const path = mapped.map((p, i) => (i ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(' ');
+      const first = mapped[0], last = mapped[mapped.length - 1];
+      this.fallback.innerHTML =
+        '<path d="' + path + '" fill="none" stroke="#30b26e" stroke-width="5" ' +
+        'stroke-linecap="round" stroke-linejoin="round" opacity=".95"/>' +
+        '<circle cx="' + first.x.toFixed(1) + '" cy="' + first.y.toFixed(1) + '" r="7" fill="#fff" stroke="#1d1d1f" stroke-width="3"/>' +
+        '<circle cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="7" fill="#30b26e" stroke="#fff" stroke-width="3"/>';
+    },
+
+    emit(extra) {
+      if (typeof this.onUpdate === 'function') this.onUpdate(this.snapshot(), extra || '');
+    },
+
+    snapshot() {
+      const hours = this.movingMs / 3600000;
+      const distanceKm = this.distance / 1000;
+      const met = (MODES[this.mode] || MODES.run).met;
+      return {
+        status: this.status,
+        mode: this.mode,
+        modeLabel: (MODES[this.mode] || MODES.run).label,
+        distanceKm: distanceKm,
+        minutes: this.movingMs / 60000,
+        duration: formatDuration(this.movingMs),
+        avgSpeed: hours > 0 ? distanceKm / hours : 0,
+        kcal: Math.round(met * this.weight * hours),
+        points: this.points.length,
+        usingMap: this.useMap
+      };
+    },
+
+    reset() {
+      this.points = [];
+      this.distance = 0;
+      this.movingMs = 0;
+      this.lastPoint = null;
+      this.status = 'idle';
+      this.renderTrack();
+    },
+
+    /** 开始 / 继续记录 */
+    start() {
+      if (this.status === 'running') return true;
+      if (!global.navigator || !navigator.geolocation) {
+        this.emit('当前浏览器不支持定位');
+        return false;
+      }
+      if (this.status === 'idle' || this.status === 'finished') this.reset();
+      const self = this;
+      this.status = 'running';
+      try {
+        this.watchId = navigator.geolocation.watchPosition(
+          pos => self.onPosition(pos),
+          err => {
+            const msg = err && err.code === 1 ? '定位权限被拒绝，请在浏览器设置中允许位置访问' : '定位失败，请到室外或检查网络后重试';
+            if (typeof self.onGeoError === 'function') self.onGeoError(msg);
+            self.emit(msg);
+          },
+          { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
+        );
+      } catch (e) {
+        this.emit('无法启动定位');
+        return false;
+      }
+      this.emit();
+      return true;
+    },
+
+    onPosition(pos) {
+      if (this.status !== 'running' || !pos || !pos.coords) return;
+      const p = { lat: pos.coords.latitude, lng: pos.coords.longitude, t: Date.now() };
+      if (!isFinite(p.lat) || !isFinite(p.lng)) return;
+      const prev = this.lastPoint;
+      if (prev) {
+        const d = distanceMeters(prev, p);
+        const dt = (p.t - prev.t) / 1000;
+        // 过滤 GPS 漂移与异常跳点；息屏后单段时长最多计 10 秒，避免虚高
+        if (d < 1.5 || d > 200 || dt <= 0 || d / dt > 30) return;
+        this.distance += d;
+        this.movingMs += Math.min(dt, 10) * 1000;
+      }
+      this.points.push(p);
+      this.lastPoint = p;
+      this.renderTrack();
+      this.emit();
+    },
+
+    pause() {
+      if (this.status !== 'running') return false;
+      if (this.watchId !== null) { try { navigator.geolocation.clearWatch(this.watchId); } catch (e) {} }
+      this.watchId = null;
+      this.status = 'paused';
+      this.emit();
+      return true;
+    },
+
+    stop() {
+      if (this.status === 'idle' || this.status === 'finished') return null;
+      if (this.watchId !== null) { try { navigator.geolocation.clearWatch(this.watchId); } catch (e) {} }
+      this.watchId = null;
+      this.status = 'finished';
+      const summary = this.snapshot();
+      this.emit();
+      return summary;
+    },
+
+    destroy() {
+      if (this.watchId !== null) { try { navigator.geolocation.clearWatch(this.watchId); } catch (e) {} }
+      this.watchId = null;
+      try { if (this.markers && typeof this.markers.setMap === 'function') this.markers.setMap(null); } catch (e) {}
+      try { if (this.polyline && typeof this.polyline.setMap === 'function') this.polyline.setMap(null); } catch (e) {}
+      try { if (this.map && typeof this.map.destroy === 'function') this.map.destroy(); } catch (e) {}
+      this.map = null;
+      this.polyline = null;
+      this.markers = null;
+    }
+  };
+
+  global.BalanceMapTracker = Tracker;
+  global.BalanceMapTracker.MODES = MODES;
+  global.BalanceMapTracker.formatDuration = formatDuration;
+})(window);

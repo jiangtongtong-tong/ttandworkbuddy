@@ -250,6 +250,33 @@ textarea { resize: vertical; }
 .tips-list li::before { content: '✓'; position: absolute; left: 0; color: var(--green); font-weight: 700; }
 
 /* ---------- 菜谱 ---------- */
+.recipe-ai-bar {
+  background: linear-gradient(135deg, #f7fbf8, #f2f6f3); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 22px 24px; margin-bottom: 32px;
+}
+.recipe-ai-head { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.recipe-ai-head h3 { font-size: 16px; font-weight: 700; margin: 0 0 4px; }
+.recipe-ai-head p { font-size: 13px; color: var(--ink-3); margin: 0; }
+.recipe-mode-seg { display: inline-flex; gap: 4px; background: #e8ece9; border-radius: 999px; padding: 4px; }
+.recipe-mode-seg .seg-opt {
+  border: 0; background: transparent; border-radius: 999px; padding: 7px 14px;
+  font-size: 12.5px; font-weight: 600; color: var(--ink-2); cursor: pointer; white-space: nowrap;
+}
+.recipe-mode-seg .seg-opt.active { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.recipe-ai-input-row { display: flex; gap: 10px; }
+.recipe-ai-input-row input {
+  flex: 1; min-width: 0; padding: 13px 16px; border: 1px solid var(--line-2); border-radius: 12px;
+  font-size: 14px; font-family: var(--font); background: #fff; color: var(--ink);
+}
+.recipe-ai-input-row input:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(48,178,110,.12); }
+.recipe-ai-examples { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin-top: 12px; }
+.recipe-ai-label { font-size: 12px; color: var(--ink-3); }
+.chip-example {
+  border: 1px solid var(--line-2); background: #fff; border-radius: 999px; padding: 5px 11px;
+  font-size: 12px; color: var(--ink-2); cursor: pointer; transition: all .18s;
+}
+.chip-example:hover { border-color: var(--green); color: var(--green); }
+.recipe-ai-bar.is-loading .recipe-ai-input-row input { opacity: .7; }
 .recipe-toolbar { display: flex; gap: 14px; align-items: flex-end; justify-content: center; flex-wrap: wrap; margin-bottom: 44px; }
 .recipe-kcal label { margin-bottom: 0; }
 .recipe-kcal input { width: 160px; }
@@ -283,12 +310,22 @@ textarea { resize: vertical; }
 .post-composer { background: #fff; border-radius: var(--radius); padding: 26px; box-shadow: var(--shadow-md); position: sticky; top: 76px; }
 .post-composer h3 { font-size: 19px; margin-bottom: 18px; font-weight: 700; }
 .post-preview { width: 100%; border-radius: 12px; margin-top: 10px; max-height: 200px; object-fit: cover; }
+.post-preview[hidden] { display: none; }
 .composer-row { display: flex; gap: 10px; margin-top: 14px; }
 .composer-row select { flex: 1; margin-top: 0; }
 .composer-row .btn-dark { padding: 12px 20px; }
 .upload-zone {
   border: 2px dashed var(--line-2); border-radius: 14px; padding: 26px 16px; text-align: center;
   color: var(--ink-3); font-size: 14px; cursor: pointer; transition: all .2s; display: block;
+  position: relative;
+}
+/* iOS Safari 不会激活 display:none / hidden 的 file input，
+   因此用透明覆盖层代替隐藏，让点击直接落在原生 input 上 */
+.file-input-native {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  opacity: 0; cursor: pointer; z-index: 2; border: 0; padding: 0;
+  font-size: 16px; /* 避免 iOS 聚焦时自动放大页面 */
+  -webkit-appearance: none; appearance: none;
 }
 .upload-zone:hover { border-color: var(--ink); color: var(--ink); background: var(--bg-alt); }
 .upload-zone.big { padding: 40px 16px; margin-bottom: 20px; }
@@ -405,26 +442,208 @@ textarea { resize: vertical; }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
+/* ============================================================
+   多页面结构 / 首页 / 运动打卡 / 运动社区
+   ============================================================ */
+
+/* ---------- 轻路由页面 ---------- */
+.page { display: none; }
+.page.active { display: block; animation: fade .3s ease; }
+
+/* ---------- 首页 ---------- */
+.page-home { padding-bottom: 120px; }
+.home-top { max-width: var(--maxw); margin: 0 auto; padding: 150px 24px 54px; text-align: center; }
+.home-top .section-head { margin-bottom: 30px; }
+.home-top h1 {
+  font-size: clamp(44px, 6vw, 76px); line-height: 1.08; font-weight: 700; letter-spacing: -.045em;
+}
+.home-top .section-desc { margin-top: 22px; }
+.home-quick { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+
+.home-kcal { max-width: var(--maxw); margin: 0 auto 110px; padding: 0 24px; }
+.home-kcal-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 26px; }
+.home-kcal-head h2 { font-size: clamp(28px, 3.4vw, 40px); font-weight: 700; letter-spacing: -.035em; }
+.home-kcal-head p { color: var(--ink-2); font-size: 15px; margin-top: 10px; max-width: 640px; line-height: 1.6; }
+.home-kcal-icon {
+  width: 76px; height: 76px; border-radius: 22px; background: var(--ink); color: #fff;
+  display: flex; align-items: center; justify-content: center; font-size: 34px; flex-shrink: 0;
+}
+.home-kcal-body {
+  display: grid; grid-template-columns: minmax(260px, .9fr) 1.1fr; gap: 24px; align-items: start;
+  background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 26px; box-shadow: var(--shadow-md);
+}
+.home-kcal-body .upload-zone.big { margin-bottom: 0; }
+.home-kcal-body .upload-zone small { display: block; margin-top: 10px; font-size: 11px; color: var(--ink-3); }
+.home-kcal-body .kcal-result:not(:empty) { margin-top: 0; border-top: 0; padding-top: 0; }
+.kcal-placeholder {
+  min-height: 300px; border: 2px dashed var(--line-2); border-radius: 16px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 30px; color: var(--ink-3);
+}
+.kcal-placeholder h3 { color: var(--ink); font-size: 18px; margin-bottom: 8px; }
+.kcal-placeholder p { font-size: 13px; max-width: 280px; line-height: 1.6; }
+
+.home-features { max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
+.home-features-head { text-align: center; margin-bottom: 44px; }
+.home-features-head h2 { font-size: clamp(30px, 4vw, 46px); font-weight: 700; letter-spacing: -.035em; }
+.feature-grid-5 { grid-template-columns: repeat(3, 1fr); }
+.feature-card:focus { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+/* ---------- 运动打卡 ---------- */
+.fit-stats {
+  max-width: var(--maxw); margin: 0 auto 40px; display: grid;
+  grid-template-columns: repeat(4, 1fr); gap: 16px; padding: 0 24px;
+}
+.fit-stat { background: #fff; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 22px; text-align: center; }
+.fit-stat strong { display: block; font-size: 30px; font-weight: 700; letter-spacing: -.03em; }
+.fit-stat span { font-size: 12px; color: var(--ink-3); }
+.fit-layout { display: grid; grid-template-columns: 1fr 1.15fr; gap: 24px; align-items: start; }
+.fit-left, .fit-right { display: flex; flex-direction: column; gap: 24px; }
+.fit-card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 28px; }
+.fit-card h3 { font-size: 20px; font-weight: 700; margin-bottom: 20px; letter-spacing: -.02em; }
+.map-card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.map-card-head h3 { margin-bottom: 0; }
+.map-status { font-size: 11px; font-weight: 700; padding: 5px 11px; border-radius: 999px; background: var(--bg-alt); color: var(--ink-2); }
+.map-status.running { background: rgba(48,178,110,.12); color: #1c8a52; }
+.map-status.paused { background: #fff4e5; color: #9a6700; }
+.map-hint { font-size: 13px; color: var(--ink-2); margin-bottom: 16px; line-height: 1.6; }
+.sport-mode { display: flex; gap: 8px; margin-bottom: 14px; }
+.sport-mode .seg-opt { font-size: 14px; }
+.map-canvas {
+  width: 100%; height: 360px; border-radius: 16px; overflow: hidden; position: relative;
+  background: var(--bg-alt); border: 1px solid var(--line);
+}
+.map-fallback {
+  width: 100%; height: 100%; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; position: relative;
+  background: linear-gradient(135deg, #f7f7f8, #eceef0); overflow: hidden;
+}
+.map-grid { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+.map-fallback::after {
+  content: ''; position: absolute; inset: 0; z-index: 0;
+  background: radial-gradient(circle at 50% 45%, rgba(48,178,110,.05), transparent 60%);
+}
+.map-fallback-tag {
+  position: absolute; top: 12px; left: 12px; z-index: 2; font-size: 11px; font-weight: 600;
+  background: rgba(255,255,255,.9); color: var(--ink-2); padding: 5px 10px; border-radius: 999px;
+}
+.map-fallback-hint {
+  font-size: 13px; color: var(--ink-3); position: relative; z-index: 1;
+  background: rgba(255,255,255,.75); padding: 4px 10px; border-radius: 8px;
+}
+.track-svg { width: 100%; height: 100%; position: relative; z-index: 1; }
+.track-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px 0; }
+.track-stats div { background: var(--bg-alt); border-radius: 12px; padding: 12px 6px; text-align: center; }
+.track-stats strong { display: block; font-size: 19px; font-weight: 700; white-space: nowrap; }
+.track-stats span { font-size: 10px; color: var(--ink-3); }
+.track-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.track-actions button { padding: 12px 18px; font-size: 14px; flex: 1; }
+.track-actions button:disabled { opacity: .4; cursor: not-allowed; transform: none; box-shadow: none; }
+.track-finish {
+  margin-top: 16px; background: rgba(48,178,110,.08); border: 1px solid rgba(48,178,110,.25);
+  border-radius: 14px; padding: 16px; font-size: 14px; line-height: 1.7;
+}
+.track-finish[hidden] { display: none; }
+.checkin-history { display: flex; flex-direction: column; gap: 10px; }
+.checkin-item { display: flex; align-items: center; gap: 12px; background: var(--bg-alt); border-radius: 12px; padding: 12px 14px; }
+.checkin-icon {
+  width: 38px; height: 38px; border-radius: 11px; background: var(--ink); color: #fff;
+  display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0;
+}
+.checkin-info { flex: 1; min-width: 0; }
+.checkin-info b { font-size: 14px; }
+.checkin-info small { display: block; font-size: 11px; color: var(--ink-3); margin-top: 2px; }
+.checkin-kcal { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.checkin-del { color: var(--ink-3); font-size: 12px; margin-left: 4px; }
+.checkin-empty { text-align: center; color: var(--ink-3); font-size: 13px; padding: 26px 0; }
+
+/* ---------- 运动社区 ---------- */
+.feed-tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+.feed-tab {
+  padding: 9px 16px; border-radius: 999px; background: #fff; border: 1px solid var(--line-2);
+  font-size: 13px; font-weight: 600; color: var(--ink-2);
+}
+.feed-tab.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+.sport-cat { margin-left: auto; font-size: 11px; font-weight: 700; padding: 5px 11px; border-radius: 999px; }
+.sport-cat.help { color: #9a6700; background: #fff4e5; }
+.sport-cat.tip { color: #1c8a52; background: rgba(48,178,110,.12); }
+.sport-cat.share { color: var(--ink-2); background: var(--bg-alt); }
+.sport-stats {
+  display: flex; gap: 16px; flex-wrap: wrap; background: var(--bg-alt); border-radius: 12px;
+  padding: 10px 14px; margin-bottom: 14px; font-size: 12px; color: var(--ink-2);
+}
+.sport-stats b { color: var(--ink); }
+.comment-list {
+  margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.comment-item { font-size: 13px; color: var(--ink-2); background: var(--bg-alt); border-radius: 10px; padding: 10px 12px; line-height: 1.6; }
+.comment-item b { color: var(--ink); margin-right: 8px; }
+.comment-item small { display: block; color: var(--ink-3); font-size: 11px; margin-top: 3px; }
+.comment-form { display: flex; gap: 8px; margin-top: 12px; }
+.comment-form input { margin: 0; flex: 1; padding: 10px 12px; font-size: 14px; }
+.comment-form button { padding: 10px 16px; border-radius: 10px; background: var(--ink); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.comment-box[hidden] { display: none; }
+.post-action.comment-toggle { background: none; padding: 0; }
+
+/* ---------- 云端社区：入口、互动与状态 ---------- */
+.note-entry-btn { margin-top: 18px; }
+.post-action { background: none; border: 0; padding: 0; cursor: pointer; font-family: inherit; }
+.post-action.saved { color: #b8860b; }
+.post-action.shared { color: #2563eb; }
+.post-action:disabled { opacity: .45; cursor: not-allowed; }
+.post-card { position: relative; }
+.post-own-badge { position: absolute; top: 14px; right: 14px; font-size: 10px; color: var(--ink-3); background: var(--bg-alt); border-radius: 999px; padding: 3px 8px; }
+.post-image { background: var(--bg-alt); }
+.feed { min-height: 120px; }
+.feed-loading, .feed-empty-inline { padding: 40px 20px; text-align: center; color: var(--ink-3); font-size: 14px; }
+.feed-loading .kcal-spinner { margin: 0 auto 14px; }
+.comment-form input:disabled, .comment-form button:disabled { opacity: .5; }
+.auth-tab, #authForm { display: none; }
+
 /* ---------- 响应式 ---------- */
 @media (max-width: 960px) {
-  .hero { grid-template-columns: 1fr; text-align: center; padding-top: 130px; }
-  .hero-inner { display: flex; flex-direction: column; align-items: center; }
-  .hero-sub { margin-left: auto; margin-right: auto; }
-  .hero-stats { justify-content: center; }
-  .hero-visual { min-height: 480px; }
+  .nav-inner { gap: 16px; }
+  .nav-links {
+    display: flex; flex: 1; min-width: 0; gap: 20px;
+    overflow-x: auto; -webkit-overflow-scrolling: touch;
+    scrollbar-width: none; white-space: nowrap;
+  }
+  .nav-links::-webkit-scrollbar { display: none; }
+  .nav-links a.active::after { display: none; }
+  .nav-actions .btn-dark { display: none; }
+  .home-top { padding-top: 130px; }
+  .home-kcal-body { grid-template-columns: 1fr; }
+  .feature-grid-5, .fit-layout { grid-template-columns: 1fr 1fr; }
   .plan-layout, .community-layout { grid-template-columns: 1fr; }
   .post-composer { position: static; }
   .tool-grid, .feature-grid, .recipe-grid { grid-template-columns: 1fr; }
-  .nav-links { display: none; }
+  .fit-stats { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 640px) {
   .section { padding: 90px 20px; }
-  .hero { padding-left: 20px; padding-right: 20px; }
-  .hero h1 { font-size: 46px; }
-  .macro-grid { grid-template-columns: repeat(2, 1fr); }
+  .home-top { padding: 120px 20px 40px; }
+  .home-top h1 { font-size: 44px; }
+  .home-kcal { padding: 0 20px; margin-bottom: 80px; }
+  .home-kcal-head { align-items: flex-start; }
+  .home-kcal-icon { display: none; }
+  .home-kcal-body { padding: 18px; }
+  .home-features { padding: 0 20px; }
+  .feature-grid-5, .fit-layout { grid-template-columns: 1fr; }
+  .macro-grid, .track-stats { grid-template-columns: repeat(2, 1fr); }
+  .track-stats strong { font-size: 22px; }
   .week-list { grid-template-columns: 1fr; }
   .form-row.two { grid-template-columns: 1fr; }
-  .hero-stats { gap: 28px; }
-  .float-card { display: none; }
-  .nav-actions .btn-ghost { display: none; }
+  .map-canvas { height: 280px; }
+  .fit-card { padding: 22px; }
+  .brand { font-size: 19px; }
+  .nav-links { gap: 16px; }
+  .nav-links a { font-size: 13px; }
+  /* 移动端保留登录入口，否则无法在社区发帖 */
+  .nav-actions .btn-ghost { padding: 8px 10px; font-size: 13px; }
+  .user-chip { padding: 4px 6px; }
+  .user-chip span { display: none; }
+  .user-chip .link-btn { font-size: 11px; }
+  .track-actions button { flex: 1 1 100%; }
 }

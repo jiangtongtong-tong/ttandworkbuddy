@@ -3,9 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="balance — 个性化健康与体重管理平台。科学定制饮食、运动计划，AI 生成菜谱，拍照估算热量，与社区一起坚持。" />
+  <meta name="description" content="balance — 个性化健康与体重管理平台。首页拍照估算热量，定制饮食与运动计划，运动打卡与地图轨迹，饮食与运动分享社区。" />
   <title>balance — 找到你的健康平衡</title>
   <link rel="stylesheet" href="assets/css/style.css" />
+
+  <!-- 腾讯地图 GL JS（自申请 Key 模式）
+       合规说明：只使用腾讯地图；Key 由使用者自行申请，前端仅保留下面的显式占位符，
+       未替换时轨迹模块自动降级为「轨迹示意图」，仍可记录距离 / 速度 / 热量，不影响打卡。
+       申请与替换步骤：
+         1) 打开 https://lbs.qq.com/ 注册开发者账号；
+         2) 控制台 → 应用管理 → 创建应用 → 添加 Key，Product 选择「WebServiceAPI / JavaScript GL」；
+         3) 配置 Referer 白名单（如 balance-health.app.workbuddy.host）；
+         4) 把下面的占位符整个替换为申请到的 Key 字符串。 -->
+  <script type="text/javascript">
+    window.BALANCE_TMAP_KEY = '请到腾讯位置服务开放平台申请自己的 Key 并替换此占位符';
+  </script>
 </head>
 <body>
 
@@ -13,97 +25,107 @@
   <header class="nav" id="nav">
     <div class="nav-inner">
       <a href="#home" class="brand" data-nav="home" aria-label="balance 首页">balance<span class="brand-dot">.</span></a>
-      <nav class="nav-links">
-        <a href="#home" data-nav="home" class="active">概览</a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="#home" data-nav="home" class="active">首页</a>
         <a href="#plan" data-nav="plan">专属计划</a>
         <a href="#recipes" data-nav="recipes">AI 菜谱</a>
-        <a href="#community" data-nav="community">社区</a>
-        <a href="#tools" data-nav="tools">工具</a>
+        <a href="#community" data-nav="community">饮食社区</a>
+        <a href="#fitness" data-nav="fitness">运动打卡</a>
+        <a href="#sport-community" data-nav="sport-community">运动社区</a>
       </nav>
       <div class="nav-actions">
         <button class="btn-ghost" id="authBtn">登录</button>
-        <a href="#plan" class="btn-dark" data-nav="plan">开始定制</a>
+        <a href="#fitness" class="btn-dark" data-nav="fitness">开始打卡</a>
       </div>
     </div>
   </header>
 
-  <main>
-    <!-- ============ HERO ============ -->
-    <section class="hero" id="home">
-      <div class="hero-glow"></div>
-      <div class="hero-inner">
-        <p class="eyebrow reveal">你的身体，值得一份专属方案</p>
-        <h1 class="reveal">找到属于你的<br /><span class="grad-text">健康平衡</span></h1>
-        <p class="hero-sub reveal">无论你想减脂、增肌还是塑形，balance 用科学算法为你定制饮食与运动计划。AI 生成菜谱、拍照估算热量，让每一次选择都更聪明。</p>
-        <div class="hero-cta reveal">
-          <a href="#plan" class="btn-primary" data-nav="plan">免费定制计划 <span>→</span></a>
-          <a href="#how" class="btn-outline" data-nav="how">了解如何运作</a>
+  <main id="app">
+
+    <!-- ==================== 首页 ==================== -->
+    <section class="page page-home active" id="home">
+      <div class="home-top">
+        <div class="section-head reveal">
+          <p class="eyebrow">balance · 你的健康平衡</p>
+          <h1>吃明白，动起来，<br /><span class="grad-text">坚持得更轻松</span></h1>
+          <p class="section-desc">定制饮食计划、拍照估算热量、记录每一次运动，和同路的人一起进步。</p>
         </div>
-        <div class="hero-stats reveal">
-          <div><strong>4</strong><span>大核心功能</span></div>
-          <div><strong>12+</strong><span>科学菜谱模板</span></div>
-          <div><strong>100%</strong><span>为你个性化</span></div>
+        <div class="home-quick reveal">
+          <a href="#plan" class="btn-primary" data-nav="plan">定制专属计划 <span>→</span></a>
+          <a href="#fitness" class="btn-outline" data-nav="fitness">记录今日运动</a>
         </div>
       </div>
-      <div class="hero-visual reveal" aria-hidden="true">
-        <div class="phone">
-          <div class="phone-notch"></div>
-          <div class="phone-screen">
-            <div class="ps-top"><span>今日摄入</span><span class="ps-date">TODAY</span></div>
-            <div class="ps-ring">
-              <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="ring-bg"/><circle cx="60" cy="60" r="52" class="ring-fg"/></svg>
-              <div class="ps-ring-label"><strong>1,480</strong><span>/ 2,100 kcal</span></div>
+
+      <!-- 首页直接测热量 -->
+      <div class="home-kcal reveal">
+        <div class="home-kcal-head">
+          <div>
+            <span class="tool-badge">首页快捷工具</span>
+            <h2>拍张照，立刻知道热量</h2>
+            <p>上传餐食照片，AI 自动识别食物、估算份量与营养；识别结果可以手动调整克数。</p>
+          </div>
+          <div class="home-kcal-icon" aria-hidden="true">▣</div>
+        </div>
+        <div class="home-kcal-body">
+          <label class="upload-zone big" id="kcalUploadZone">
+            <input type="file" id="kcalImage" class="file-input-native" accept="image/*" aria-label="选择餐食照片" />
+            <span class="upload-icon">＋</span>
+            <span id="kcalUploadText">点击上传餐食照片</span>
+            <small>拍照或从相册选择 · 图片仅在本地与 AI 识别服务之间传输</small>
+          </label>
+          <div id="kcalResult" class="kcal-result">
+            <div class="kcal-placeholder">
+              <div class="empty-icon">🍽️</div>
+              <h3>识别结果会显示在这里</h3>
+              <p>支持 JPEG / PNG / HEIC，识别后可微调每种食物的克数。</p>
             </div>
-            <div class="ps-bars">
-              <div><span>蛋白质</span><i style="--w:78%"></i></div>
-              <div><span>碳水</span><i style="--w:55%"></i></div>
-              <div><span>脂肪</span><i style="--w:42%"></i></div>
-            </div>
-            <div class="ps-meal"><span>🥗</span><div><b>香煎鸡胸藜麦碗</b><small>午餐 · 520 kcal</small></div></div>
           </div>
         </div>
-        <div class="float-card fc1">🔥 本周已燃脂 <b>2,340</b> kcal</div>
-        <div class="float-card fc2">✓ 连续打卡 <b>7</b> 天</div>
+      </div>
+
+      <!-- 功能入口 -->
+      <div class="home-features">
+        <div class="home-features-head reveal">
+          <p class="eyebrow">选择你想使用的功能</p>
+          <h2>一站式的健康管理</h2>
+        </div>
+        <div class="feature-grid feature-grid-5">
+          <article class="feature-card reveal" data-nav="plan" tabindex="0" role="button">
+            <div class="f-icon">◎</div>
+            <h3>专属计划</h3>
+            <p>按身体数据科学计算热量与营养配比，生成减脂 / 增肌 / 塑形方案。</p>
+            <span class="f-link">去定制 →</span>
+          </article>
+          <article class="feature-card reveal" data-nav="recipes" tabindex="0" role="button">
+            <div class="f-icon">✦</div>
+            <h3>AI 菜谱</h3>
+            <p>按目标热量智能搭配全天四餐，附食材用量与做法。</p>
+            <span class="f-link">去生成 →</span>
+          </article>
+          <article class="feature-card reveal" data-nav="community" tabindex="0" role="button">
+            <div class="f-icon">◉</div>
+            <h3>饮食社区</h3>
+            <p>分享健康一餐，从同伴的故事里获得坚持的力量。</p>
+            <span class="f-link">去看看 →</span>
+          </article>
+          <article class="feature-card reveal" data-nav="fitness" tabindex="0" role="button">
+            <div class="f-icon">▣</div>
+            <h3>运动打卡</h3>
+            <p>手动打卡或地图记录跑步、慢走、骑行，自动统计距离与消耗。</p>
+            <span class="f-link">去打卡 →</span>
+          </article>
+          <article class="feature-card reveal" data-nav="sport-community" tabindex="0" role="button">
+            <div class="f-icon">↗</div>
+            <h3>运动社区</h3>
+            <p>求助运动问题，分享小心得，和伙伴一起保持节奏。</p>
+            <span class="f-link">去交流 →</span>
+          </article>
+        </div>
       </div>
     </section>
 
-    <!-- ============ 功能概览 ============ -->
-    <section class="section" id="how">
-      <div class="section-head reveal">
-        <p class="eyebrow">一体化健康管理</p>
-        <h2>从目标到日常，<br />每一步都为你量身打造</h2>
-        <p class="section-desc">四个核心模块，覆盖你达成目标所需的一切。</p>
-      </div>
-      <div class="feature-grid">
-        <article class="feature-card reveal" data-nav="plan">
-          <div class="f-icon">◎</div>
-          <h3>个性化计划</h3>
-          <p>根据你的身体数据与生活方式，科学计算热量与营养配比，生成专属的减脂 / 增肌 / 塑形方案。</p>
-          <span class="f-link">立即定制 →</span>
-        </article>
-        <article class="feature-card reveal" data-nav="recipes">
-          <div class="f-icon">✦</div>
-          <h3>AI 智能菜谱</h3>
-          <p>按你的目标热量与饮食偏好，智能生成每日四餐搭配。每道菜谱都附带食材用量与做法。</p>
-          <span class="f-link">生成菜谱 →</span>
-        </article>
-        <article class="feature-card reveal" data-nav="community">
-          <div class="f-icon">◉</div>
-          <h3>健康社区</h3>
-          <p>拍照分享你的减脂餐与健康餐，记录每一天，从同伴的故事里获得坚持的力量。</p>
-          <span class="f-link">去看看 →</span>
-        </article>
-        <article class="feature-card reveal" data-nav="tools">
-          <div class="f-icon">▣</div>
-          <h3>智能工具</h3>
-          <p>上传餐食照片估算热量，定制运动种类与时长，让管理身体变得直观又轻松。</p>
-          <span class="f-link">使用工具 →</span>
-        </article>
-      </div>
-    </section>
-
-    <!-- ============ 专属计划 ============ -->
-    <section class="section section-alt" id="plan">
+    <!-- ==================== 专属计划 ==================== -->
+    <section class="page section section-alt" id="plan">
       <div class="section-head reveal">
         <p class="eyebrow">01 · 专属计划</p>
         <h2>告诉我们你的身体，<br />剩下的交给科学</h2>
@@ -200,8 +222,8 @@
       </div>
     </section>
 
-    <!-- ============ AI 菜谱 ============ -->
-    <section class="section" id="recipes">
+    <!-- ==================== AI 菜谱 ==================== -->
+    <section class="page section" id="recipes">
       <div class="section-head reveal">
         <p class="eyebrow">02 · AI 智能菜谱</p>
         <h2>吃得好，才减得好</h2>
@@ -215,6 +237,32 @@
         <button class="btn-dark" id="genMenuBtn">✦ 智能生成今日菜谱</button>
         <button class="btn-ghost" id="usePlanKcal" title="使用专属计划中的热量目标">用我的计划目标</button>
       </div>
+      <!-- AI 定制输入栏：按现有食材 / 按想吃的生成 -->
+      <div class="recipe-ai-bar reveal">
+        <div class="recipe-ai-head">
+          <div>
+            <h3>✦ 告诉我你的想法，AI 来配餐</h3>
+            <p>没有思路？直接说你手头有什么菜，或者今天想吃啥。</p>
+          </div>
+          <div class="recipe-mode-seg" id="recipeModeSeg" role="tablist" aria-label="生成模式">
+            <button type="button" class="seg-opt active" data-mode="ingredient" role="tab">🥬 用现有食材</button>
+            <button type="button" class="seg-opt" data-mode="craving" role="tab">😋 按想吃的</button>
+          </div>
+        </div>
+        <div class="recipe-ai-input-row">
+          <input type="text" id="recipeInput" maxlength="160"
+            placeholder="例如：家里有鸡胸肉、鸡蛋、西兰花和米饭" autocomplete="off" />
+          <button type="button" class="btn-primary" id="aiRecipeBtn">✦ AI 生成</button>
+        </div>
+        <div class="recipe-ai-examples" id="recipeExamples">
+          <span class="recipe-ai-label">试试：</span>
+          <button type="button" class="chip-example" data-mode="ingredient" data-text="鸡胸肉、鸡蛋、西兰花、糙米">鸡胸肉 + 鸡蛋 + 西兰花</button>
+          <button type="button" class="chip-example" data-mode="ingredient" data-text="土豆、胡萝卜、牛肉、洋葱">土豆炖牛肉食材</button>
+          <button type="button" class="chip-example" data-mode="craving" data-text="想吃辣一点，但要在减脂">想吃辣但减脂</button>
+          <button type="button" class="chip-example" data-mode="craving" data-text="想吃日料，喜欢三文鱼和米饭">想吃日料</button>
+        </div>
+        <p class="form-note" id="recipeAiNote">AI 会结合你的目标热量与身体数据配餐；服务暂不可用时自动回退到本地推荐。</p>
+      </div>
       <div class="recipe-grid" id="recipeGrid">
         <div class="empty-state wide">
           <div class="empty-icon">✦</div>
@@ -224,18 +272,19 @@
       </div>
     </section>
 
-    <!-- ============ 社区 ============ -->
-    <section class="section section-alt" id="community">
+    <!-- ==================== 饮食社区 ==================== -->
+    <section class="page section section-alt" id="community">
       <div class="section-head reveal">
-        <p class="eyebrow">03 · 健康社区</p>
+        <p class="eyebrow">03 · 饮食社区</p>
         <h2>和同路的人，<br />一起坚持得更容易</h2>
-        <p class="section-desc">分享你的健康餐与进步，给彼此一点鼓励。</p>
+        <p class="section-desc">分享你的健康餐与进步，给彼此一点鼓励。真实同步，登录后可发帖互动。</p>
+        <button type="button" class="btn-dark note-entry-btn" data-focus="postText">✎ 写一条饮食笔记</button>
       </div>
       <div class="community-layout">
         <form class="post-composer reveal" id="postForm">
           <h3>分享这一餐</h3>
           <label class="upload-zone" id="postUploadZone">
-            <input type="file" id="postImage" accept="image/*" hidden />
+            <input type="file" id="postImage" class="file-input-native" accept="image/*" aria-label="选择餐食照片" />
             <span class="upload-icon">＋</span>
             <span id="postUploadText">点击上传你的餐食照片（可选）</span>
           </label>
@@ -249,69 +298,180 @@
             </select>
             <button type="submit" class="btn-dark">发布动态</button>
           </div>
-          <p class="form-note">本地版：动态保存在当前浏览器。</p>
+          <p class="form-note">☁️ 云端共享：所有登录用户可见；照片上传到云存储，不占用你的浏览器空间。</p>
         </form>
 
         <div class="feed" id="feed"></div>
       </div>
     </section>
 
-    <!-- ============ 工具 ============ -->
-    <section class="section" id="tools">
+    <!-- ==================== 运动打卡 ==================== -->
+    <section class="page section" id="fitness">
       <div class="section-head reveal">
-        <p class="eyebrow">04 · 智能工具</p>
-        <h2>把健康，变成看得见的数字</h2>
-        <p class="section-desc">拍照估算热量，定制专属运动方案。</p>
+        <p class="eyebrow">04 · 运动打卡</p>
+        <h2>每一次动起来，<br />都值得被记录</h2>
+        <p class="section-desc">手动打卡，或用地图记录跑步、慢走、骑行的距离、速度与热量消耗。</p>
       </div>
 
-      <div class="tool-grid">
-        <!-- 拍照算热量 -->
-        <div class="tool-card reveal">
-          <div class="tool-badge">工具 A</div>
-          <h3>拍照估算热量</h3>
-          <p>上传一餐的照片，AI 视觉模型自动识别食物、估算份量与营养，可手动微调克数更精准。</p>
-          <label class="upload-zone big" id="kcalUploadZone">
-            <input type="file" id="kcalImage" accept="image/*" hidden />
-            <span class="upload-icon">▣</span>
-            <span id="kcalUploadText">点击上传餐食照片</span>
+      <div class="fit-stats reveal" id="fitStats"></div>
+
+      <div class="fit-layout">
+        <div class="fit-left">
+          <div class="fit-card reveal">
+            <h3>快速打卡</h3>
+            <form id="checkinForm">
+              <div class="form-row two">
+                <label>运动类型
+                  <select id="checkinType">
+                    <option value="run">跑步</option>
+                    <option value="walk">慢走</option>
+                    <option value="ride">骑行</option>
+                    <option value="e4">游泳</option>
+                    <option value="e5">跳绳</option>
+                    <option value="e6">HIIT 高强度间歇</option>
+                    <option value="e7">自重深蹲</option>
+                    <option value="e11">瑜伽</option>
+                    <option value="other">其他运动</option>
+                  </select>
+                </label>
+                <label>时长 <span class="unit">分钟</span><input type="number" id="checkinMinutes" value="30" min="1" max="600" required /></label>
+              </div>
+              <div class="form-row two">
+                <label>强度
+                  <select id="checkinIntensity">
+                    <option value="easy">轻松（可以聊天）</option>
+                    <option value="normal" selected>适中（微喘）</option>
+                    <option value="hard">尽力（明显吃力）</option>
+                  </select>
+                </label>
+                <label>距离 <span class="unit">km · 可选</span><input type="number" id="checkinDistance" value="" min="0" max="500" step="0.01" placeholder="不填也可以" /></label>
+              </div>
+              <div class="form-row">
+                <label>今日感受 <span class="unit">选填</span><textarea id="checkinNote" rows="2" placeholder="例如：配速比上次快了一点，膝盖状态不错"></textarea></label>
+              </div>
+              <button type="submit" class="btn-dark btn-block">✓ 完成打卡</button>
+              <p class="form-note">消耗按 MET × 体重 × 时长估算，属于参考值。</p>
+            </form>
+          </div>
+
+          <div class="fit-card reveal">
+            <h3>最近打卡</h3>
+            <div class="checkin-history" id="checkinHistory"></div>
+          </div>
+
+          <div class="fit-card reveal">
+            <h3>定制运动方案</h3>
+            <form id="exerciseForm" class="exercise-form">
+              <div class="form-row two">
+                <label>每周训练 <span class="unit">天</span><input type="number" id="exDays" value="4" min="1" max="7" /></label>
+                <label>每次时长 <span class="unit">分钟</span><input type="number" id="exMinutes" value="45" min="10" max="180" /></label>
+              </div>
+              <div class="form-row">
+                <label>可用器械
+                  <select id="exEquip">
+                    <option value="none">无器械 / 居家</option>
+                    <option value="home">简单器械（瑜伽垫等）</option>
+                    <option value="gym">健身房</option>
+                  </select>
+                </label>
+              </div>
+              <button type="submit" class="btn-dark btn-block">生成运动方案</button>
+            </form>
+            <div id="exerciseResult" class="exercise-result"></div>
+          </div>
+        </div>
+
+        <div class="fit-right">
+          <div class="fit-card map-card reveal">
+            <div class="map-card-head">
+              <h3>地图轨迹记录</h3>
+              <span class="map-status" id="mapStatus">未开始</span>
+            </div>
+            <p class="map-hint">选择运动方式后开始记录。移动距离、平均速度与热量消耗会实时更新。</p>
+            <div class="sport-mode" id="sportMode">
+              <button type="button" class="seg-opt active" data-mode="run">🏃 跑步</button>
+              <button type="button" class="seg-opt" data-mode="walk">🚶 慢走</button>
+              <button type="button" class="seg-opt" data-mode="ride">🚴 骑行</button>
+            </div>
+            <div id="map" class="map-canvas"></div>
+            <div class="track-stats">
+              <div><strong id="tkDistance">0.00</strong><span>距离 km</span></div>
+              <div><strong id="tkSpeed">0.0</strong><span>平均速度 km/h</span></div>
+              <div><strong id="tkDuration">00:00</strong><span>运动时长</span></div>
+              <div><strong id="tkKcal">0</strong><span>消耗 kcal</span></div>
+            </div>
+            <div class="track-actions">
+              <button type="button" class="btn-primary" id="trackStart">开始记录</button>
+              <button type="button" class="btn-outline" id="trackPause" disabled>暂停</button>
+              <button type="button" class="btn-dark" id="trackStop" disabled>结束并打卡</button>
+            </div>
+            <div class="track-finish" id="trackFinish" hidden></div>
+            <p class="form-note">🔒 定位坐标只保存在你的浏览器，分享到社区时只公开汇总数据，不公开轨迹。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 运动分享社区 ==================== -->
+    <section class="page section section-alt" id="sport-community">
+      <div class="section-head reveal">
+        <p class="eyebrow">05 · 运动分享社区</p>
+        <h2>一个人的坚持很难，<br />一群人的步伐更稳</h2>
+        <p class="section-desc">求助运动问题、分享小心得，或晒出刚完成的打卡记录。真实同步，登录后可发帖互动。</p>
+        <button type="button" class="btn-dark note-entry-btn" data-focus="sportPostText">✎ 写一篇运动笔记</button>
+      </div>
+      <div class="community-layout">
+        <form class="post-composer reveal" id="sportPostForm">
+          <h3>发个运动动态</h3>
+          <div class="form-row">
+            <label>分类
+              <div class="seg" id="sportCategorySeg">
+                <button type="button" class="seg-opt active" data-val="help">🙋 求助</button>
+                <button type="button" class="seg-opt" data-val="tip">💡 心得</button>
+                <button type="button" class="seg-opt" data-val="share">🏃 打卡分享</button>
+              </div>
+            </label>
+          </div>
+          <div class="form-row two">
+            <label>运动项目
+              <select id="sportPostType">
+                <option value="跑步">跑步</option>
+                <option value="慢走">慢走</option>
+                <option value="骑行">骑行</option>
+                <option value="力量训练">力量训练</option>
+                <option value="瑜伽">瑜伽</option>
+                <option value="其他">其他</option>
+              </select>
+            </label>
+            <label>关联最近打卡
+              <select id="sportPostLog"><option value="">不关联</option></select>
+            </label>
+          </div>
+          <label class="upload-zone" id="sportPostUploadZone">
+            <input type="file" id="sportPostImage" class="file-input-native" accept="image/*" aria-label="选择运动照片" />
+            <span class="upload-icon">＋</span>
+            <span id="sportPostUploadText">点击上传运动照片（可选）</span>
           </label>
-          <div id="kcalResult" class="kcal-result"></div>
-        </div>
+          <img id="sportPostPreview" class="post-preview" alt="预览" hidden />
+          <div class="form-row">
+            <label>内容 <textarea id="sportPostText" rows="4" placeholder="说说你的问题、心得，或者这次运动的感受…"></textarea></label>
+          </div>
+          <button type="submit" class="btn-dark btn-block">发布到运动社区</button>
+          <p class="form-note">☁️ 云端共享：照片上传到云存储；只分享汇总数据，不会公开你的位置轨迹。</p>
+        </form>
 
-        <!-- 运动方案 -->
-        <div class="tool-card reveal">
-          <div class="tool-badge">工具 B</div>
-          <h3>定制运动方案</h3>
-          <p>按你的目标与时间，安排一周训练并估算消耗。</p>
-          <form id="exerciseForm" class="exercise-form">
-            <div class="form-row two">
-              <label>每周训练 <span class="unit">天</span><input type="number" id="exDays" value="4" min="1" max="7" /></label>
-              <label>每次时长 <span class="unit">分钟</span><input type="number" id="exMinutes" value="45" min="10" max="180" /></label>
-            </div>
-            <div class="form-row">
-              <label>可用器械
-                <select id="exEquip">
-                  <option value="none">无器械 / 居家</option>
-                  <option value="home">简单器械（瑜伽垫等）</option>
-                  <option value="gym">健身房</option>
-                </select>
-              </label>
-            </div>
-            <button type="submit" class="btn-dark btn-block">生成运动方案</button>
-          </form>
-          <div id="exerciseResult" class="exercise-result"></div>
+        <div class="sport-feed-wrap reveal">
+          <div class="feed-tabs" id="sportFeedTabs">
+            <button type="button" class="feed-tab active" data-filter="all">全部</button>
+            <button type="button" class="feed-tab" data-filter="help">🙋 求助</button>
+            <button type="button" class="feed-tab" data-filter="tip">💡 心得</button>
+            <button type="button" class="feed-tab" data-filter="share">🏃 打卡分享</button>
+          </div>
+          <div class="feed" id="sportFeed"></div>
         </div>
       </div>
     </section>
 
-    <!-- ============ CTA ============ -->
-    <section class="cta-section">
-      <div class="cta-inner reveal">
-        <h2>今天，就是改变的开始</h2>
-        <p>花一分钟填写信息，收获一份为你而生的健康方案。</p>
-        <a href="#plan" class="btn-primary" data-nav="plan">免费定制我的计划 <span>→</span></a>
-      </div>
-    </section>
   </main>
 
   <!-- 页脚 -->
@@ -319,27 +479,21 @@
     <div class="footer-inner">
       <div class="footer-brand">balance<span class="brand-dot">.</span></div>
       <p>找到你的健康平衡。</p>
-      <p class="disclaimer">本平台提供的数据与建议基于通用营养学公式，仅供健康管理与参考，不构成医疗诊断或治疗建议。如有特殊健康状况，请咨询专业医生或营养师。</p>
+      <p class="disclaimer">本平台提供的数据与建议基于通用营养学公式与 MET 估算，仅供健康管理与参考，不构成医疗诊断或治疗建议。如有特殊健康状况，请咨询专业医生或营养师。</p>
       <div class="footer-bottom"><span>© 2026 balance</span><button class="link-btn" id="resetBtn">重置本地数据</button></div>
     </div>
   </footer>
 
-  <!-- 登录/注册弹窗 -->
+  <!-- 登录弹窗：WorkBuddy 云账号，社区真实同步的前提 -->
   <div class="modal" id="authModal" hidden>
     <div class="modal-backdrop" data-close></div>
     <div class="modal-card">
       <button class="modal-close" data-close>×</button>
       <div class="auth-brand">balance<span class="brand-dot">.</span></div>
-      <div class="auth-tabs">
-        <button class="auth-tab active" data-tab="login">登录</button>
-        <button class="auth-tab" data-tab="register">注册</button>
-      </div>
-      <form id="authForm">
-        <label>用户名<input type="text" id="authName" placeholder="输入用户名" required /></label>
-        <label>密码<input type="password" id="authPass" placeholder="输入密码" required /></label>
-        <button type="submit" class="btn-primary btn-block" id="authSubmit">登录</button>
-      </form>
-      <p class="auth-note">本地演示账号系统 · 数据仅存于此浏览器</p>
+      <h3 style="margin:8px 0 4px;font-size:20px">登录，加入真实社区</h3>
+      <p class="auth-note" style="margin:0 0 18px;line-height:1.7">发帖、评论、点赞、收藏都通过云端真实同步；你的个人计划与打卡数据仍只存在本机。</p>
+      <button type="button" class="btn-dark btn-block" id="wbLoginBtn">使用 WorkBuddy 账号登录 →</button>
+      <p class="auth-note" style="margin-top:14px">登录在同一标签页完成；无需单独注册。</p>
     </div>
   </div>
 
@@ -352,6 +506,8 @@
   <script src="assets/js/engine.js"></script>
   <script src="assets/js/store.js"></script>
   <script src="assets/js/cloud-config.js"></script>
+  <script src="assets/js/community-cloud.js"></script>
+  <script src="assets/js/map-tracker.js"></script>
   <script src="assets/js/app.js"></script>
 </body>
 </html>

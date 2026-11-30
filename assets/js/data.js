@@ -180,6 +180,38 @@
     { id: 'p4', author: 'Nina', avatar: 'N', goal: '塑形', text: '牛油果全麦吐司，优质脂肪真的会让皮肤变好～', emoji: '🥑', likes: 74, time: '昨天', kcal: 380 }
   ];
 
+  // ---------- 运动社区 ----------
+  const SPORT_CATEGORIES = {
+    help: { label: '求助', icon: '🙋', desc: '遇到运动问题？问问大家' },
+    tip: { label: '心得', icon: '💡', desc: '分享你的运动小技巧' },
+    share: { label: '打卡分享', icon: '🏃', desc: '晒出今天的运动记录' }
+  };
+
+  const SEED_SPORT_POSTS = [
+    {
+      id: 's1', author: '阿哲', avatar: '哲', category: 'help', sport: '跑步',
+      text: '刚开始慢跑两周，跑 3 公里左右膝盖外侧就会有点酸，是鞋子问题还是姿势问题？有没有类似经历的伙伴？',
+      stats: null, likes: 24, time: '1 小时前', liked: false,
+      comments: [{ author: 'Nina', text: '我以前也是，后来把步频提高、步幅缩小就缓解很多，可以试试 180 步/分左右。', time: '40 分钟前' }]
+    },
+    {
+      id: 's2', author: '小雨', avatar: '雨', category: 'tip', sport: '骑行',
+      text: '通勤骑行的小心得：把导航提前设好再出发，路上不要临时操作手机；坡度大的路段保持踏频比猛踩更省力。',
+      stats: { minutes: 45, distance: 12.6, kcal: 320 }, likes: 58, time: '3 小时前', liked: false, comments: []
+    },
+    {
+      id: 's3', author: '大熊', avatar: '熊', category: 'share', sport: '慢走',
+      text: '午休绕园区快走一圈，出点汗下午精神好多了，坚持第 12 天！',
+      stats: { minutes: 32, distance: 3.1, kcal: 146 }, likes: 91, time: '昨天', liked: false, comments: []
+    },
+    {
+      id: 's4', author: 'Amy', avatar: 'A', category: 'help', sport: '力量训练',
+      text: '想问下力量训练和有氧放同一天练，先做哪个更合理？目标是以减脂为主。',
+      stats: null, likes: 17, time: '昨天', liked: false,
+      comments: [{ author: '阿哲', text: '一般建议先力量后有氧，体力更充沛、动作质量也更好。', time: '昨天' }]
+    }
+  ];
+
   // ---------- 健康状况规则 ----------
   // 每种状况列出：应规避的食物 id、说明、以及给用户的饮食提醒。
   // 注意：这是通用营养提醒，不能替代医生/营养师的个体化指导。
@@ -233,5 +265,9 @@
     home: { label: '居家 / 自由职业', canCook: true, desc: '时间灵活、方便开火，菜谱可以更讲究。' }
   };
 
-  global.BalanceData = { FOODS, RECIPE_TEMPLATES, EXERCISES, SEED_POSTS, HEALTH_RULES, ALLERGEN_RULES, ROLES };
+  global.BalanceData = {
+    FOODS, RECIPE_TEMPLATES, EXERCISES, SEED_POSTS,
+    SPORT_CATEGORIES, SEED_SPORT_POSTS,
+    HEALTH_RULES, ALLERGEN_RULES, ROLES
+  };
 })(window);
