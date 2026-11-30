@@ -999,6 +999,7 @@
         id: 'c' + Date.now(), date: todayStr(), time: nowTime(),
         typeId: T.mode, typeLabel: s.modeLabel,
         minutes: Math.max(1, Math.round(s.minutes)),
+        duration: s.duration, seconds: Math.floor(s.minutes * 60),
         kcal: s.kcal, distance: +s.distanceKm.toFixed(2),
         avgSpeed: +s.avgSpeed.toFixed(1), note: '', source: 'map'
       };
@@ -1008,14 +1009,14 @@
       box.hidden = false;
       box.innerHTML = `
         <b>✓ 本次${esc(entry.typeLabel)}已记录</b><br />
-        ${entry.distance} km · ${entry.minutes} 分钟 · 平均 ${entry.avgSpeed} km/h · 约 ${entry.kcal} kcal<br />
+        ${entry.distance} km · ${entry.duration || entry.minutes + ' 分钟'} · 平均 ${entry.avgSpeed} km/h · 约 ${entry.kcal} kcal<br />
         <button type="button" class="link-btn" id="shareTrackBtn" style="margin-top:8px">分享到运动社区 →</button>`;
       $('#shareTrackBtn').addEventListener('click', () => this.shareTrack(entry));
       this.showToast('运动已打卡', 'success');
     },
 
     shareTrack(entry) {
-      pendingShare = { text: `刚完成${entry.typeLabel} ${entry.distance} km，用时 ${entry.minutes} 分钟，平均 ${entry.avgSpeed} km/h，消耗约 ${entry.kcal} kcal。`, type: entry.typeLabel };
+      pendingShare = { text: `刚完成${entry.typeLabel} ${entry.distance} km，用时 ${entry.duration || entry.minutes + ' 分钟'}，平均 ${entry.avgSpeed} km/h，消耗约 ${entry.kcal} kcal。`, type: entry.typeLabel };
       this.goPage('sport-community');
       $('#sportPostText').value = pendingShare.text;
       $('#sportPostType').value = pendingShare.type;
@@ -1041,7 +1042,7 @@
         <div class="checkin-item" data-id="${esc(e.id)}">
           <div class="checkin-icon">${e.source === 'map' ? '⌁' : '✓'}</div>
           <div class="checkin-info">
-            <b>${esc(e.typeLabel || '运动')} · ${esc(e.minutes || 0)} 分钟</b>
+            <b>${esc(e.typeLabel || '运动')} · ${esc(e.duration || (e.minutes || 0) + ' 分钟')}</b>
             <small>${esc(e.date || '')} ${esc(e.time || '')}${e.distance ? ' · ' + e.distance + ' km' : ''}${e.avgSpeed ? ' · ' + e.avgSpeed + ' km/h' : ''}${e.note ? ' · ' + esc(e.note) : ''}</small>
           </div>
           <span class="checkin-kcal">${esc(e.kcal || 0)} kcal</span>
