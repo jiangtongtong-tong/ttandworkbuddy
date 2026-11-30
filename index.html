@@ -262,7 +262,7 @@
           <button type="button" class="chip-example" data-mode="craving" data-text="想吃辣一点，但要在减脂">想吃辣但减脂</button>
           <button type="button" class="chip-example" data-mode="craving" data-text="想吃日料，喜欢三文鱼和米饭">想吃日料</button>
         </div>
-        <p class="form-note" id="recipeAiNote">AI 会结合你的目标热量与身体数据配餐；服务暂不可用时自动回退到本地推荐。</p>
+        <p class="form-note" id="recipeAiNote">AI 会结合你的目标热量与身体数据配餐；需在当前应用开通 AI 能力，未开通时自动回退到本地推荐。</p>
       </div>
       <div class="recipe-grid" id="recipeGrid">
         <div class="empty-state wide">
@@ -485,16 +485,25 @@
     </div>
   </footer>
 
-  <!-- 登录弹窗：WorkBuddy 云账号，社区真实同步的前提 -->
+  <!-- 登录弹窗：本地账号（用户名 + 密码）/ WorkBuddy 云账号 -->
   <div class="modal" id="authModal" hidden>
     <div class="modal-backdrop" data-close></div>
     <div class="modal-card">
       <button class="modal-close" data-close>×</button>
       <div class="auth-brand">balance<span class="brand-dot">.</span></div>
-      <h3 style="margin:8px 0 4px;font-size:20px">登录，加入真实社区</h3>
-      <p class="auth-note" style="margin:0 0 18px;line-height:1.7">发帖、评论、点赞、收藏都通过云端真实同步；你的个人计划与打卡数据仍只存在本机。</p>
+      <div class="auth-tabs">
+        <button class="auth-tab active" data-tab="login">登录</button>
+        <button class="auth-tab" data-tab="register">注册</button>
+      </div>
+      <form id="authForm">
+        <label>用户名<input type="text" id="authName" placeholder="输入用户名" required autocomplete="username" /></label>
+        <label>密码<input type="password" id="authPass" placeholder="至少 7 位（大于 6 位）" minlength="7" required autocomplete="current-password" /></label>
+        <p class="auth-pwd-hint">密码必须大于 6 位（至少 7 位）</p>
+        <button type="submit" class="btn-primary btn-block" id="authSubmit">登录</button>
+      </form>
+      <div class="auth-divider">或使用云端账号</div>
       <button type="button" class="btn-dark btn-block" id="wbLoginBtn">使用 WorkBuddy 账号登录 →</button>
-      <p class="auth-note" style="margin-top:14px">登录在同一标签页完成；无需单独注册。</p>
+      <p class="auth-note" style="margin-top:14px;line-height:1.7">本地账号的数据只保存在此浏览器；发帖、评论、点赞、收藏等社区互动需要登录 WorkBuddy 账号后才会真实同步。</p>
     </div>
   </div>
 

@@ -77,6 +77,24 @@
     return { foods, note: String(result.note || '').slice(0, 120) };
   }
 
+  /** 从原始 SSE 文本里提取 choices[].delta.content，兼容非标准返回形态 */
+  function answerFromSSE(text) {
+    const lines = String(text || '').split(/\r?\n/);
+    let answer = '';
+    for (const line of lines) {
+      const s = line.trim();
+      if (!s.startsWith('data:')) continue;
+      const data = s.slice(5).trim();
+      if (!data || data === '[DONE]') continue;
+      try {
+        const obj = JSON.parse(data);
+        const delta = obj && obj.choices && obj.choices[0] && obj.choices[0].delta;
+        if (delta && delta.content) answer += delta.content;
+      } catch (e) {}
+    }
+    return answer;
+  }
+
   /** 兼容 ReadableStream / async iterable / Promise 三种返回形态 */
   async function collectAnswer(stream) {
     if (!stream) throw new Error('EMPTY_RESULT');
@@ -94,7 +112,7 @@
       } finally {
         try { reader.releaseLock(); } catch (e) {}
       }
-      return text;
+      return text.indexOf('data:') >= 0 ? answerFromSSE(text) : text;
     }
     if (typeof stream[Symbol.asyncIterator] === 'function') {
       let answer = '';
@@ -190,7 +208,7 @@
   async function generateRecipesWithAI(input, mode, kcal) {
     const cloud = getCloud();
     if (!cloud) throw new Error('SDK_UNAVAILABLE');
-    const model = (global.BalanceCloudConfig && global.BalanceCloudConfig.visionModel) || 'auto';
+    const model = (global.BalanceCloudConfig && global.BalanceCloudConfig.recipeModel) || 'auto';
     const p = currentProfile || {};
     const context = [
       '全天目标热量：' + kcal + ' kcal。',
@@ -219,6 +237,8 @@
   function aiErrorMessage(err) {
     const code = (err && err.error && err.error.code) || (err && err.code) || '';
     if (err && err.message === 'SDK_UNAVAILABLE') return 'AI 组件未就绪，已用本地估算';
+    if (String(code) === 'capability_disabled') return '该应用尚未开通 AI 能力，请在 WorkBuddy 设置中开启后重试';
+    if (String(code).indexOf('request_') === 0) return 'AI 请求参数有误，请稍后重试';
     if (String(code).indexOf('quota_') === 0) return 'AI 识别额度已用完，已用本地估算';
     if (String(code).indexOf('auth_') === 0) return 'AI 识别暂不可用，已用本地估算';
     if (String(code).indexOf('gateway_') === 0 || String(code).indexOf('model_') === 0) return 'AI 服务繁忙，已用本地估算';
@@ -399,6 +419,33 @@
       const btn = $('#authBtn');
       if (btn) btn.addEventListener('click', () => this.openAuth());
       $$('[data-close]').forEach(el => el.addEventListener('click', () => this.closeAuth()));
+
+      // 本地账号：登录 / 注册，密码必须大于 6 位
+      this.authMode = 'login';
+      $$('.auth-tab').forEach(tab => tab.addEventListener('click', () => {
+        $$('.auth-tab').forEach(t => t.classList.toggle('active', t === tab));
+        this.authMode = tab.getAttribute('data-tab');
+        const submit = $('#authSubmit');
+        if (submit) submit.textContent = this.authMode === 'register' ? '注册' : '登录';
+        const pass = $('#authPass');
+        if (pass) pass.setAttribute('autocomplete', this.authMode === 'register' ? 'new-password' : 'current-password');
+      }));
+      const form = $('#authForm');
+      if (form) form.addEventListener('submit', e => {
+        e.preventDefault();
+        const name = $('#authName').value.trim();
+        const pass = $('#authPass').value;
+        const check = S.checkPassword(pass);
+        if (!check.ok) { this.showToast(check.msg, 'warn'); return; }
+        const mode = this.authMode;
+        const res = mode === 'register' ? S.register(name, pass) : S.login(name, pass);
+        if (!res.ok) { this.showToast(res.msg, 'warn'); return; }
+        form.reset();
+        this.closeAuth();
+        this.refreshAuthUI();
+        this.showToast(mode === 'register' ? '注册成功，已登录' : '登录成功', 'success');
+      });
+
       const wb = $('#wbLoginBtn');
       if (wb) wb.addEventListener('click', async () => {
         if (!C) { this.showToast('登录组件未就绪', 'warn'); return; }
@@ -411,13 +458,15 @@
     openAuth() { $('#authModal').hidden = false; },
     closeAuth() { $('#authModal').hidden = true; },
     requireLogin() {
-      if (C && C.isLoggedIn()) return true;
+      if ((C && C.isLoggedIn()) || S.currentUser()) return true;
       this.showToast('请先登录后再操作', 'warn');
       this.openAuth();
       return false;
     },
     refreshAuthUI() {
-      const user = C && C.isLoggedIn() ? C.user() : null;
+      const cloudUser = C && C.isLoggedIn() ? C.user() : null;
+      const localName = S.currentUser();
+      const user = cloudUser || (localName ? { name: localName } : null);
       const btn = $('#authBtn');
       if (!btn) return;
       if (user) {
@@ -428,7 +477,8 @@
         btn.outerHTML = `<div class="user-chip" id="authBtn">${avatar}<span>${esc(user.name)}</span><button class="link-btn" id="logoutBtn" style="margin-left:4px">退出</button></div>`;
         const lb = $('#logoutBtn');
         if (lb) lb.addEventListener('click', async () => {
-          await C.signOut();
+          if (C) await C.signOut();
+          S.logout();
           this.showToast('已退出登录');
           this.refreshAuthUI();
           this.renderFeed();
@@ -583,12 +633,18 @@
           $('#recipeAiNote').textContent = '✓ 已根据' + (this.recipeMode === 'craving' ? '你的口味' : '你的食材') + '生成，点开卡片查看做法。';
         } catch (err) {
           console.warn('AI 生成菜谱失败，回退本地推荐：', err);
+          const code = (err && err.error && err.error.code) || (err && err.code) || '';
           const profile = currentProfile || { goal: 'maintain', diet: 'normal', weight: 65, role: 'office', conditions: [], allergies: [] };
           const menu = E.generateDayMenu(profile, kcal);
           S.saveMenu(menu);
           this.renderRecipes(menu);
-          this.showToast('AI 暂不可用，已用本地推荐', 'warn');
-          $('#recipeAiNote').textContent = 'AI 服务暂不可用，已回退到本地智能推荐，稍后可重试。';
+          if (String(code) === 'capability_disabled') {
+            this.showToast('请先在 WorkBuddy 设置中开启该应用的 AI 能力', 'warn');
+            $('#recipeAiNote').textContent = '该应用尚未开通 AI 能力：请在 WorkBuddy 设置 → 云服务中开启后重试；当前已回退到本地智能推荐。';
+          } else {
+            this.showToast('AI 暂不可用，已用本地推荐', 'warn');
+            $('#recipeAiNote').textContent = 'AI 服务暂不可用（' + (code || '未知错误') + '），已回退到本地智能推荐，稍后可重试。';
+          }
         } finally {
           genBtn.disabled = false;
           bar.classList.remove('is-loading');
