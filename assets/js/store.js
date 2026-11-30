@@ -47,10 +47,23 @@
     return 'h' + Math.abs(h).toString(36);
   }
 
+  // 密码长度要求：必须大于 6 位（至少 7 位）
+  const MIN_PASSWORD_LEN = 7;
+  function checkPassword(password) {
+    if (typeof password !== 'string' || password.length <= 6) {
+      return { ok: false, msg: '密码必须大于 6 位（至少 7 位）' };
+    }
+    return { ok: true };
+  }
+
   const Store = {
     // ---- 用户 ----
     getUsers() { return read(KEY.USERS, {}); },
+    minPasswordLength: MIN_PASSWORD_LEN,
+    checkPassword: checkPassword,
     register(name, password) {
+      const pwdCheck = checkPassword(password);
+      if (!pwdCheck.ok) return pwdCheck;
       const users = this.getUsers();
       if (users[name]) return { ok: false, msg: '该用户名已存在' };
       users[name] = { name, pass: hash(password), createdAt: Date.now() };
@@ -59,6 +72,8 @@
       return { ok: true, user: { name } };
     },
     login(name, password) {
+      const pwdCheck = checkPassword(password);
+      if (!pwdCheck.ok) return pwdCheck;
       const users = this.getUsers();
       if (!users[name]) return { ok: false, msg: '用户不存在' };
       if (users[name].pass !== hash(password)) return { ok: false, msg: '密码错误' };

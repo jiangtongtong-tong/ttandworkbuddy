@@ -10,6 +10,8 @@
     oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',
     publishableKey: 'wbpk_Rg5V6ornaBSgVtcK5jgE7y_jiTeftElPUg5GTM3miDCkDjJnVASRe1F',
     // 视觉模型：原生多模态、支持图片、积分开销低
-    visionModel: 'glm-5.3-flash'
+    visionModel: 'glm-5.3-flash',
+    // 文本生成模型（AI 菜谱）：auto 为平台默认可用模型，避免因具体模型下线导致调用失败
+    recipeModel: 'auto'
   };
 })(window);
