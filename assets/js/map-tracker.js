@@ -79,7 +79,9 @@
     watchId: null,
     points: [],
     distance: 0,
-    movingMs: 0,
+    elapsedMs: 0,      // 累计有效运动时长（毫秒）
+    startedAt: null,   // 当前段开始时间戳
+    _tickTimer: null,  // 每秒刷新 UI 的计时器
     lastPoint: null,
     status: 'idle', // idle | running | paused | finished
     mode: 'run',
@@ -296,8 +298,30 @@
       if (typeof this.onUpdate === 'function') this.onUpdate(this.snapshot(), extra || '');
     },
 
+    /** 墙钟计时：running 时实时累加，暂停/结束时不走表 */
+    currentElapsedMs() {
+      return this.elapsedMs + (this.status === 'running' && this.startedAt ? Date.now() - this.startedAt : 0);
+    },
+
+    _accumulateElapsed() {
+      if (this.status === 'running' && this.startedAt) {
+        this.elapsedMs += Date.now() - this.startedAt;
+        this.startedAt = null;
+      }
+    },
+
+    _startTick() {
+      this._stopTick();
+      this._tickTimer = setInterval(() => this.emit(), 1000);
+    },
+
+    _stopTick() {
+      if (this._tickTimer !== null) { clearInterval(this._tickTimer); this._tickTimer = null; }
+    },
+
     snapshot() {
-      const hours = this.movingMs / 3600000;
+      const elapsedMs = this.currentElapsedMs();
+      const hours = elapsedMs / 3600000;
       const distanceKm = this.distance / 1000;
       const met = (MODES[this.mode] || MODES.run).met;
       return {
@@ -305,8 +329,8 @@
         mode: this.mode,
         modeLabel: (MODES[this.mode] || MODES.run).label,
         distanceKm: distanceKm,
-        minutes: this.movingMs / 60000,
-        duration: formatDuration(this.movingMs),
+        minutes: elapsedMs / 60000,
+        duration: formatDuration(elapsedMs),
         avgSpeed: hours > 0 ? distanceKm / hours : 0,
         kcal: Math.round(met * this.weight * hours),
         points: this.points.length,
@@ -317,7 +341,9 @@
     reset() {
       this.points = [];
       this.distance = 0;
-      this.movingMs = 0;
+      this.elapsedMs = 0;
+      this.startedAt = null;
+      this._stopTick();
       this.lastPoint = null;
       this.status = 'idle';
       this.renderTrack();
@@ -333,6 +359,8 @@
       if (this.status === 'idle' || this.status === 'finished') this.reset();
       const self = this;
       this.status = 'running';
+      this.startedAt = Date.now();
+      this._startTick();
       try {
         this.watchId = navigator.geolocation.watchPosition(
           pos => self.onPosition(pos),
@@ -341,7 +369,7 @@
             if (typeof self.onGeoError === 'function') self.onGeoError(msg);
             self.emit(msg);
           },
-          { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
+          { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
         );
       } catch (e) {
         this.emit('无法启动定位');
@@ -359,10 +387,9 @@
       if (prev) {
         const d = distanceMeters(prev, p);
         const dt = (p.t - prev.t) / 1000;
-        // 过滤 GPS 漂移与异常跳点；息屏后单段时长最多计 10 秒，避免虚高
-        if (d < 1.5 || d > 200 || dt <= 0 || d / dt > 30) return;
-        this.distance += d;
-        this.movingMs += Math.min(dt, 10) * 1000;
+        // 只丢弃明显异常：>500m 跳点、>30m/s（108km/h）不可能速度，以及 0.5m 以下的静止抖动。
+        // 时间由墙钟独立统计，不再依赖 GPS 回调，慢走的小幅移动也会计入距离。
+        if (dt > 0 && d >= 0.5 && d <= 500 && d / dt <= 30) this.distance += d;
       }
       this.points.push(p);
       this.lastPoint = p;
@@ -372,8 +399,10 @@
 
     pause() {
       if (this.status !== 'running') return false;
+      this._accumulateElapsed();
       if (this.watchId !== null) { try { navigator.geolocation.clearWatch(this.watchId); } catch (e) {} }
       this.watchId = null;
+      this._stopTick();
       this.status = 'paused';
       this.emit();
       return true;
@@ -381,8 +410,10 @@
 
     stop() {
       if (this.status === 'idle' || this.status === 'finished') return null;
+      if (this.status === 'running') this._accumulateElapsed();
       if (this.watchId !== null) { try { navigator.geolocation.clearWatch(this.watchId); } catch (e) {} }
       this.watchId = null;
+      this._stopTick();
       this.status = 'finished';
       const summary = this.snapshot();
       this.emit();
@@ -392,6 +423,7 @@
     destroy() {
       if (this.watchId !== null) { try { navigator.geolocation.clearWatch(this.watchId); } catch (e) {} }
       this.watchId = null;
+      this._stopTick();
       try {
         if (this.map) {
           if (this.polyline) this.map.remove(this.polyline);
