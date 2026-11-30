@@ -62,6 +62,12 @@
       Math.cos(la1) * Math.cos(la2) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
     return 2 * R * Math.asin(Math.sqrt(h));
   }
+  /** 取一组定位点的坐标质心，用于抵消 GPS 随机抖动 */
+  function centroid(buf) {
+    let lat = 0, lng = 0, t = 0;
+    buf.forEach(p => { lat += p.lat; lng += p.lng; t += p.t; });
+    return { lat: lat / buf.length, lng: lng / buf.length, t: t / buf.length };
+  }
   function formatDuration(ms) {
     const total = Math.max(0, Math.floor(ms / 1000));
     const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
@@ -83,6 +89,10 @@
     startedAt: null,   // 当前段开始时间戳
     _tickTimer: null,  // 每秒刷新 UI 的计时器
     lastPoint: null,
+    anchor: null,          // 距离累计锚点（兼容旧逻辑）
+    anchorCentroid: null,  // 8 秒窗口质心锚点
+    anchorTime: null,
+    _distanceBuf: [],
     status: 'idle', // idle | running | paused | finished
     mode: 'run',
     weight: 65,
@@ -345,6 +355,10 @@
       this.startedAt = null;
       this._stopTick();
       this.lastPoint = null;
+      this.anchor = null;
+      this.anchorCentroid = null;
+      this.anchorTime = null;
+      this._distanceBuf = [];
       this.status = 'idle';
       this.renderTrack();
     },
@@ -383,13 +397,26 @@
       if (this.status !== 'running' || !pos || !pos.coords) return;
       const p = { lat: pos.coords.latitude, lng: pos.coords.longitude, t: Date.now() };
       if (!isFinite(p.lat) || !isFinite(p.lng)) return;
-      const prev = this.lastPoint;
-      if (prev) {
-        const d = distanceMeters(prev, p);
-        const dt = (p.t - prev.t) / 1000;
-        // 只丢弃明显异常：>500m 跳点、>30m/s（108km/h）不可能速度，以及 0.5m 以下的静止抖动。
-        // 时间由墙钟独立统计，不再依赖 GPS 回调，慢走的小幅移动也会计入距离。
-        if (dt > 0 && d >= 0.5 && d <= 500 && d / dt <= 30) this.distance += d;
+      // 距离：每 8 秒取一次定位点质心，用质心之间的位移累计，降低 GPS 抖动带来的虚增
+      this._distanceBuf.push(p);
+      while (this._distanceBuf.length > 1 && p.t - this._distanceBuf[0].t > 8000) this._distanceBuf.shift();
+      if (!this.anchorCentroid) {
+        this.anchorCentroid = centroid(this._distanceBuf);
+        this.anchorTime = this.anchorCentroid.t;
+      } else if (p.t - this.anchorTime >= 8000) {
+        const c = centroid(this._distanceBuf);
+        const dt = (p.t - this.anchorTime) / 1000;
+        const d = distanceMeters(this.anchorCentroid, c);
+        if (d <= 30 * dt && d >= 3) { // 8 秒至少移动 3m（约 0.38m/s）才算有效位移
+          this.distance += d;
+          this.anchorCentroid = c;
+          this.anchorTime = c.t;
+        } else if (d > 30 * dt || (d > 500 && dt <= 20)) {
+          // 明显跳点：重置锚点但不计距离
+          this.anchorCentroid = c;
+          this.anchorTime = c.t;
+        }
+        // 静止抖动（不足 3m）保留旧锚点，不累计
       }
       this.points.push(p);
       this.lastPoint = p;
@@ -403,6 +430,10 @@
       if (this.watchId !== null) { try { navigator.geolocation.clearWatch(this.watchId); } catch (e) {} }
       this.watchId = null;
       this._stopTick();
+      this.anchor = null; // 暂停期间不累计位移，继续后重新设锚点
+      this.anchorCentroid = null;
+      this.anchorTime = null;
+      this._distanceBuf = [];
       this.status = 'paused';
       this.emit();
       return true;
