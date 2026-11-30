@@ -1,11 +1,12 @@
 /**
- * balance · 运动轨迹记录（腾讯地图 GL JS）
+ * balance · 运动轨迹记录（高德地图 JS API 2.0）
  *
  * 合规要点：
- *  - 只使用腾讯地图；Key 由使用者自行申请，前端只保留显式占位符（index.html 的 BALANCE_TMAP_KEY）。
- *  - 浏览器定位为 WGS-84，绘制到腾讯地图前转换为 GCJ-02。
+ *  - 只使用高德地图；Key 与安全密钥 jscode 由使用者自行申请，
+ *    前端只保留显式占位符（index.html 的 BALANCE_AMAP_KEY / BALANCE_AMAP_SECURITY_CODE）。
+ *  - 浏览器定位为 WGS-84，绘制到高德地图前转换为 GCJ-02。
  *  - 个人定位坐标仅存于本机 localStorage，不上传、不公开到社区。
- *  - 未替换 Key 占位符时自动降级为「轨迹示意图」，仍可记录距离/速度/热量。
+ *  - 未替换占位符时自动降级为「轨迹示意图」，仍可记录距离/速度/热量。
  */
 (function (global) {
   'use strict';
@@ -37,7 +38,7 @@
     ret += (150.0 * Math.sin(x / 12.0 * PI) + 300.0 * Math.sin(x / 30.0 * PI)) * 2.0 / 3.0;
     return ret;
   }
-  /** WGS-84 → GCJ-02（火星坐标） */
+  /** WGS-84 → GCJ-02（火星坐标），高德地图使用 GCJ-02 */
   function wgs84ToGcj02(lat, lng) {
     if (outOfChina(lng, lat)) return { lat: lat, lng: lng };
     let dLat = transformLat(lng - 105.0, lat - 35.0);
@@ -71,6 +72,8 @@
   const Tracker = {
     map: null,
     polyline: null,
+    startMarker: null,
+    endMarker: null,
     fallback: null,
     container: null,
     watchId: null,
@@ -86,33 +89,41 @@
     useMap: false,
 
     config() {
-      const key = String(global.BALANCE_TMAP_KEY || '').trim();
-      const placeholder = !key || /请到|申请|_KEY|YOUR_KEY|请替换|placeholder/i.test(key);
+      const key = String(global.BALANCE_AMAP_KEY || '').trim();
+      const code = String(global.BALANCE_AMAP_SECURITY_CODE || '').trim();
+      const isPlaceholder = v => !v || /请到|申请|_KEY|_CODE|YOUR_|请替换|placeholder/i.test(v);
+      const keyReady = !isPlaceholder(key);
+      const codeReady = !isPlaceholder(code);
       return {
-        sdk: typeof global.TMap !== 'undefined',
+        sdk: typeof global.AMap !== 'undefined',
         key: key,
-        keyReady: !placeholder,
-        reason: !key ? 'no-key' : (placeholder ? 'placeholder' : '')
+        code: code,
+        keyReady: keyReady,
+        codeReady: codeReady,
+        ready: keyReady && codeReady,
+        reason: !keyReady ? 'no-key' : (!codeReady ? 'no-code' : '')
       };
     },
 
     /**
-     * 按需加载腾讯地图 GL JS。
-     * 合规：只有用户填入自己的 Key 后才加载带 key 参数的官方 SDK；占位符状态不发任何地图请求。
-     * 这样默认场景零 Key 暴露，用户自申请 Key 时才走非默认模式。
+     * 按需加载高德地图 JS API 2.0。
+     * 合规：只有用户填入自己的 Key + jscode 后才加载官方 SDK；占位符状态不发任何地图请求。
+     * 安全密钥必须在脚本加载前写入 window._AMapSecurityConfig。
      */
-    loadSDK(key) {
-      if (typeof global.TMap !== 'undefined') return Promise.resolve(true);
+    loadSDK(key, code) {
+      if (typeof global.AMap !== 'undefined') return Promise.resolve(true);
       if (this._sdkPromise) return this._sdkPromise;
       this._sdkPromise = new Promise(resolve => {
         try {
+          global._AMapSecurityConfig = { securityJsCode: code };
+          const cb = '__balanceAmapReady';
+          global[cb] = function () { resolve(typeof global.AMap !== 'undefined'); };
           const s = document.createElement('script');
-          s.src = 'https://map.qq.com/api/gljs?v=1.exp&key=' + encodeURIComponent(key);
+          s.src = 'https://webapi.amap.com/maps?v=2.0&key=' + encodeURIComponent(key) + '&callback=' + cb;
           s.async = true;
-          s.onload = () => resolve(typeof global.TMap !== 'undefined');
           s.onerror = () => resolve(false);
           document.head.appendChild(s);
-          setTimeout(() => resolve(typeof global.TMap !== 'undefined'), 12000); // 超时兜底
+          setTimeout(() => resolve(typeof global.AMap !== 'undefined'), 12000); // 超时兜底
         } catch (e) {
           resolve(false);
         }
@@ -130,7 +141,7 @@
       this.setMode(opts.mode || 'run');
 
       const cfg = this.config();
-      if (!cfg.keyReady) { // 占位符：直接示意图，不加载任何地图资源
+      if (!cfg.ready) { // 占位符：直接示意图，不加载任何地图资源
         this.initFallback();
         this.emit();
         return false;
@@ -138,37 +149,30 @@
       // 已填 Key：先给示意图骨架，SDK 加载完成后无缝切换真实底图
       this.initFallback(true);
       const self = this;
-      this.loadSDK(cfg.key).then(ok => {
+      this.loadSDK(cfg.key, cfg.code).then(ok => {
         if (!ok || self.container !== container) { self.initFallback(); self.emit(); return; }
         try {
-          self.map = new global.TMap.Map(container, {
+          self.map = new global.AMap.Map(container, {
             zoom: 15,
-            center: new global.TMap.LatLng(31.2304, 121.4737), // 默认中心：上海人民广场
-            pitch: 0
+            center: [121.4737, 31.2304], // 默认中心：上海人民广场（高德为 [lng, lat]）
+            viewMode: '2D'
           });
-          self.polyline = new global.TMap.MultiPolyline({
-            map: self.map,
-            styles: {
-              track: new global.TMap.PolylineStyle({
-                color: '#30b26eff', width: 6, borderWidth: 1, borderColor: '#1d1d1fff', lineCap: 'round'
-              })
-            },
-            geometries: []
+          self.polyline = new global.AMap.Polyline({
+            path: [],
+            strokeColor: '#30b26e',
+            strokeWeight: 6,
+            strokeOpacity: 0.95,
+            lineJoin: 'round'
           });
-          self.markers = new global.TMap.MultiMarker({
-            map: self.map,
-            styles: {
-              start: new global.TMap.MarkerStyle({ width: 24, height: 24, anchor: { x: 12, y: 12 }, src: self.markerDataUrl('#30b26e', '起') }),
-              end: new global.TMap.MarkerStyle({ width: 24, height: 24, anchor: { x: 12, y: 12 }, src: self.markerDataUrl('#1d1d1f', '终') })
-            },
-            geometries: []
-          });
+          self.map.add(self.polyline);
+          self.startMarker = null;
+          self.endMarker = null;
           self.useMap = true;
           self.fallback = null;
           self.renderTrack();
           self.emit('真实地图已就绪');
         } catch (e) {
-          console.warn('腾讯地图初始化失败，改用轨迹示意图：', e);
+          console.warn('高德地图初始化失败，改用轨迹示意图：', e);
           self.useMap = false;
           self.initFallback();
           self.emit('地图加载失败，已切换为示意图');
@@ -187,19 +191,34 @@
       return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     },
 
+    makeMarker(color, text, position) {
+      const icon = new global.AMap.Icon({
+        size: new global.AMap.Size(24, 24),
+        image: this.markerDataUrl(color, text),
+        imageSize: new global.AMap.Size(24, 24)
+      });
+      const marker = new global.AMap.Marker({
+        position: position,
+        icon: icon,
+        offset: new global.AMap.Pixel(-12, -12)
+      });
+      this.map.add(marker);
+      return marker;
+    },
+
     initFallback(loading) {
       if (!this.container) return;
       const cfg = this.config();
       const tag = loading ? '正在加载真实地图…'
-        : (cfg.reason === 'no-key' || cfg.reason === 'placeholder'
-          ? '轨迹示意图 · 配置 Key 后显示真实底图'
+        : (cfg.reason === 'no-key' || cfg.reason === 'no-code'
+          ? '轨迹示意图 · 配置 Key 与安全密钥后显示真实底图'
           : '轨迹示意图 · 底图暂不可用');
       this.container.innerHTML =
         '<div class="map-fallback">' +
         '<svg class="map-grid" viewBox="0 0 600 360" preserveAspectRatio="none" aria-hidden="true"></svg>' +
         '<span class="map-fallback-tag">' + tag + '</span>' +
         '<span class="map-fallback-hint">' +
-        (loading ? '已填入 Key，正在连接腾讯地图…'
+        (loading ? '已填入 Key 与安全密钥，正在连接高德地图…'
           : '开始记录后运动轨迹会显示在这里，距离 / 速度 / 热量照常统计') + '</span>' +
         '<svg class="track-svg" viewBox="0 0 600 360" preserveAspectRatio="xMidYMid meet"></svg>' +
         '</div>';
@@ -220,24 +239,27 @@
 
     /** 根据当前轨迹点重绘 */
     renderTrack() {
-      if (this.useMap && this.polyline) {
-        const paths = this.points.map(p => {
+      if (this.useMap && this.map && this.polyline) {
+        const path = this.points.map(p => {
           const g = wgs84ToGcj02(p.lat, p.lng);
-          return new global.TMap.LatLng(g.lat, g.lng);
+          return [g.lng, g.lat]; // 高德坐标顺序为 [lng, lat]
         });
         try {
-          this.polyline.setGeometries(paths.length ? [{ id: 'track', styleId: 'track', paths: paths }] : []);
-          if (this.markers) {
-            const geos = [];
-            if (paths.length) {
-              geos.push({ id: 'start', styleId: 'start', position: paths[0] });
-              if (paths.length > 1) geos.push({ id: 'end', styleId: 'end', position: paths[paths.length - 1] });
-            }
-            this.markers.setGeometries(geos);
+          this.polyline.setPath(path);
+          if (path.length) {
+            if (!this.startMarker) this.startMarker = this.makeMarker('#30b26e', '起', path[0]);
+            else { this.startMarker.setPosition(path[0]); this.startMarker.show(); }
+            if (path.length > 1) {
+              if (!this.endMarker) this.endMarker = this.makeMarker('#1d1d1f', '终', path[path.length - 1]);
+              else { this.endMarker.setPosition(path[path.length - 1]); this.endMarker.show(); }
+            } else if (this.endMarker) this.endMarker.hide();
+          } else {
+            if (this.startMarker) this.startMarker.hide();
+            if (this.endMarker) this.endMarker.hide();
           }
           // 记录过程中地图平滑跟随最新位置
-          if (this.map && paths.length) {
-            try { this.map.panTo(paths[paths.length - 1]); } catch (e) {}
+          if (path.length) {
+            try { this.map.panTo(path[path.length - 1]); } catch (e) {}
           }
         } catch (e) { console.warn('轨迹绘制失败', e); }
         return;
@@ -370,12 +392,18 @@
     destroy() {
       if (this.watchId !== null) { try { navigator.geolocation.clearWatch(this.watchId); } catch (e) {} }
       this.watchId = null;
-      try { if (this.markers && typeof this.markers.setMap === 'function') this.markers.setMap(null); } catch (e) {}
-      try { if (this.polyline && typeof this.polyline.setMap === 'function') this.polyline.setMap(null); } catch (e) {}
-      try { if (this.map && typeof this.map.destroy === 'function') this.map.destroy(); } catch (e) {}
+      try {
+        if (this.map) {
+          if (this.polyline) this.map.remove(this.polyline);
+          if (this.startMarker) this.map.remove(this.startMarker);
+          if (this.endMarker) this.map.remove(this.endMarker);
+          this.map.destroy();
+        }
+      } catch (e) {}
       this.map = null;
       this.polyline = null;
-      this.markers = null;
+      this.startMarker = null;
+      this.endMarker = null;
     }
   };
 

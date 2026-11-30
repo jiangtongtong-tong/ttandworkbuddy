@@ -7,16 +7,17 @@
   <title>balance — 找到你的健康平衡</title>
   <link rel="stylesheet" href="assets/css/style.css" />
 
-  <!-- 腾讯地图 GL JS（自申请 Key 模式）
-       合规说明：只使用腾讯地图；Key 由使用者自行申请，前端仅保留下面的显式占位符，
+  <!-- 高德地图 JS API 2.0（自申请 Key 模式）
+       合规说明：只使用高德地图；Key 与安全密钥由使用者自行申请，前端仅保留下面的显式占位符，
        未替换时轨迹模块自动降级为「轨迹示意图」，仍可记录距离 / 速度 / 热量，不影响打卡。
        申请与替换步骤：
-         1) 打开 https://lbs.qq.com/ 注册开发者账号；
-         2) 控制台 → 应用管理 → 创建应用 → 添加 Key，Product 选择「WebServiceAPI / JavaScript GL」；
-         3) 配置 Referer 白名单（如 balance-health.app.workbuddy.host）；
-         4) 把下面的占位符整个替换为申请到的 Key 字符串。 -->
+         1) 打开 https://lbs.amap.com/ 注册开发者账号；
+         2) 控制台 → 应用管理 → 创建新应用 → 添加 Key，服务平台选择「Web端(JS API)」；
+         3) 配置域名白名单（如 balance-health.app.workbuddy.host）；
+         4) 把下面两个占位符分别替换为申请到的 Key 和安全密钥 jscode（2021-12-02 后的 Key 必须配套 jscode）。 -->
   <script type="text/javascript">
-    window.BALANCE_TMAP_KEY = '请到腾讯位置服务开放平台申请自己的 Key 并替换此占位符';
+    window.BALANCE_AMAP_KEY = '请到高德开放平台申请自己的 Key 并替换此占位符';
+    window.BALANCE_AMAP_SECURITY_CODE = '请到高德开放平台申请安全密钥 jscode 并替换此占位符';
   </script>
 </head>
 <body>
