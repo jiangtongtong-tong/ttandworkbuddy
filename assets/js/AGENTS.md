@@ -13,6 +13,7 @@
 | `store.js` | 存储与本地账号 | data（种子数据） |
 | `community-cloud.js` | 社区云同步 | SDK + config |
 | `map-tracker.js` | 高德地图轨迹 | 高德 SDK（可选） |
+| `wellness.js` | 饮水/食材/周报纯计算 | 无 DOM；数据由 app/store 传入 |
 | `app.js` | 主控与 UI | 以上全部 |
 
 所有文件都是 `(function (global) { ... })(window)` 形式的 IIFE，末尾挂 `global.BalanceXxx`。新增模块必须沿用该模式，并在 `index.html` 中按依赖顺序引入。
@@ -30,7 +31,8 @@
 - `KEY` 常量集中定义；新增键必须同步更新 `resetAll()`。
 - 个人数据一律 `this._userKey(KEY.X)`；社区数据（`POSTS` / `SPORT_POSTS`）全局共享。
 - 读写包在 `read()` / `write()` 的 try-catch 里，localStorage 不可用时静默降级。
-- 容量上限：打卡 120、日记 200、体重 180；超出从尾部截断。
+- 容量上限：打卡 120、日记 200、体重 180、饮水 500、收藏 100；超出从尾部截断。
+- 饮水撤销按记录 id 删除；收藏必须复制食材与步骤快照；购物清单重复加入时合并同名食材克数。
 - 日期用本地 `localDate()` / `localTime()`，禁止用 `toISOString()` 取日期（UTC 会让中国用户看到昨天）。
 - 版本等元数据用独立键，不要挂数组属性（JSON 序列化会丢）。
 

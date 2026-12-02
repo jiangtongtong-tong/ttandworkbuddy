@@ -26,6 +26,7 @@ const SOURCE_ORDER = [
   'store.js',
   'community-cloud.js',
   'map-tracker.js',
+  'wellness.js',
   'app.js'
 ];
 

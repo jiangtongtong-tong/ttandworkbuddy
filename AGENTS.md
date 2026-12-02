@@ -14,7 +14,7 @@
 
 ## 1. 项目定位
 
-纯静态、零依赖的减脂健康管理平台。六个功能模块：首页今日总览、专属计划、AI 菜谱、饮食社区、运动打卡（含地图轨迹）、运动社区。
+纯静态、零依赖的减脂健康管理平台。七个功能模块：首页今日总览、专属计划、AI 菜谱、健康工具（饮水/收藏/购物清单/周报）、饮食社区、运动打卡（含地图轨迹）、运动社区。
 
 技术栈：原生 HTML / CSS / JavaScript（IIFE + 全局命名空间），Node 内置测试工具，WorkBuddy 云服务（LLM / Vision / DB），高德地图 JS API 2.0。
 
@@ -43,7 +43,7 @@
 
 ```
 workbuddy-cloud-sdk.js → cloud-config.js → data.js → engine.js
-→ store.js → community-cloud.js → map-tracker.js → app.js
+→ store.js → community-cloud.js → map-tracker.js → wellness.js → app.js
 ```
 
 ### 3.3 状态与持久化

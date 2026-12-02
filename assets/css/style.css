@@ -770,6 +770,60 @@ textarea { resize: vertical; }
 .page-home .log-diary-btn { display: block; width: 100%; margin-top: 14px; padding: 12px; }
 .page-home .log-diary-btn:disabled { opacity: .6; cursor: default; }
 
+/* 饮水打卡 */
+.page-home .water-card { grid-column: 1 / -1; background: linear-gradient(120deg, rgba(235,250,255,.78), rgba(255,255,255,.56)); }
+.page-home .water-orbs { display: flex; gap: 9px; margin: 4px 0 18px; }
+.page-home .water-orbs i { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(64,166,205,.25); background: rgba(255,255,255,.7); transition: .25s; }
+.page-home .water-orbs i.filled { background: linear-gradient(145deg, #8ddcf2, #3ca7d4); border-color: #56b8da; box-shadow: 0 4px 10px rgba(49,161,203,.22); }
+.page-home .water-track { height: 8px; border-radius: 99px; background: rgba(62,157,196,.13); overflow: hidden; }
+.page-home .water-track > div { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #86d8ee, #35a5d2); transition: width .35s; }
+.page-home .water-note { font-size: 13px; color: var(--ink-2); margin: 12px 0 16px; }
+.page-home .water-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.page-home .water-cup { padding: 10px 18px; border: 1px solid rgba(53,165,210,.25); border-radius: 10px; background: rgba(255,255,255,.72); color: #237b9e; font-weight: 600; cursor: pointer; }
+.page-home .water-cup:hover { background: #fff; border-color: #51afd2; }
+.page-home .water-goal-form { display: flex; align-items: center; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-3); }
+.page-home .water-goal-form input { width: 92px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.page-home .water-goal-form .btn-dark { padding: 8px 16px; font-size: 12px; }
+
+/* 健康工具：周报、收藏与购物清单 */
+.wellness-report, .wellness-panel { background: rgba(255,255,255,.78); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px; box-shadow: 0 12px 40px rgba(40,110,100,.05); }
+.wellness-report { margin-bottom: 22px; }
+.wellness-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: start; }
+.wellness-card-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 18px; }
+.wellness-card-head h3 { font-size: 21px; margin-top: 8px; font-weight: 600; }
+.wellness-card-head > span { font-size: 12px; color: var(--ink-3); }
+.report-period { font-size: 12px; color: var(--ink-3); margin-bottom: 16px; }
+.report-metrics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.report-metric { padding: 16px 12px; background: #f6faf8; border-radius: 12px; }
+.report-metric span { display: block; font-size: 12px; color: var(--ink-3); margin-bottom: 8px; }
+.report-metric strong { font-size: 23px; font-weight: 650; }
+.report-metric small { font-size: 11px; color: var(--ink-3); margin-left: 4px; font-weight: 400; }
+.report-chart { margin: 26px 0 20px; padding: 18px 12px 8px; border-bottom: 1px solid var(--line); }
+.report-bars { height: 126px; display: flex; align-items: end; justify-content: space-around; gap: 10px; }
+.report-bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 10px; color: var(--ink-3); }
+.report-bar-col small { font-size: 10px; }
+.report-bar { width: min(34px, 70%); border-radius: 6px 6px 2px 2px; background: linear-gradient(180deg, #79cdb9, #c4e8dd); }
+.report-insights { display: grid; gap: 7px; font-size: 13px; color: var(--ink-2); line-height: 1.65; }
+.favorite-list, .shopping-list { display: grid; gap: 10px; }
+.wellness-empty { padding: 34px 12px; text-align: center; font-size: 13px; line-height: 1.8; color: var(--ink-3); background: #f8faf9; border-radius: 12px; }
+.favorite-item { padding: 15px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.favorite-info small { font-size: 11px; color: #2aa889; }
+.favorite-info h4 { font-size: 16px; margin: 5px 0; }
+.favorite-info p { font-size: 12px; color: var(--ink-3); line-height: 1.6; }
+.favorite-actions { display: flex; gap: 8px; margin-top: 12px; }
+.favorite-actions .btn-ghost { font-size: 12px; padding: 7px 12px; }
+.shopping-toolbar { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 14px; }
+.shopping-toolbar .btn-ghost { font-size: 12px; padding: 7px 10px; }
+.shopping-progress { font-size: 12px; color: var(--ink-3); margin-bottom: 6px; }
+.shopping-item { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.shopping-item label { display: flex; align-items: center; gap: 10px; flex: 1; cursor: pointer; }
+.shopping-item input { accent-color: #2aa889; width: 16px; height: 16px; }
+.shopping-item.checked .shopping-name { text-decoration: line-through; color: var(--ink-3); }
+.shopping-item.checked b { color: var(--ink-3); }
+.shopping-del { border: 0; background: transparent; color: var(--ink-3); font-size: 20px; cursor: pointer; }
+.recipe-favorite { border: 0; background: transparent; color: var(--ink-2); font-size: 12px; cursor: pointer; white-space: nowrap; }
+.recipe-favorite:hover { color: #b98316; }
+
 /* 玻璃卡片：拍照测热量（更薄更透、模糊更强、高光更明显） */
 .page-home .home-kcal { margin: 0 auto 148px; }
 .page-home .home-kcal-head { gap: 32px; margin-bottom: 38px; }
@@ -865,6 +919,11 @@ textarea { resize: vertical; }
   .page-home .energy-goal-form label { width: 100%; }
   .page-home .energy-goal-hint { width: 100%; }
   .page-home .dash-grid { grid-template-columns: 1fr; }
+  .wellness-grid { grid-template-columns: 1fr; }
+  .report-metrics { grid-template-columns: repeat(2, 1fr); }
+  .wellness-report, .wellness-panel { padding: 22px 18px; }
+  .wellness-card-head { align-items: flex-start; }
+  .wellness-card-head h3 { font-size: 18px; }
   .page-home .dash-card { padding: 22px 20px; }
   .page-home .weight-form { grid-template-columns: 1fr 1fr; }
   .page-home .weight-form .btn-dark { grid-column: span 2; }

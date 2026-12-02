@@ -32,6 +32,7 @@
         <a href="#recipes" data-nav="recipes">AI 菜谱</a>
         <a href="#community" data-nav="community">饮食社区</a>
         <a href="#fitness" data-nav="fitness">运动打卡</a>
+        <a href="#wellness" data-nav="wellness">健康工具</a>
         <a href="#sport-community" data-nav="sport-community">运动社区</a>
       </nav>
       <div class="nav-actions">
@@ -89,6 +90,22 @@
         </div>
 
         <div class="dash-grid">
+          <div class="dash-card water-card">
+            <div class="dash-card-head"><h3>今日饮水</h3><span id="waterAmount">0 / 2000 ml</span></div>
+            <div class="water-orbs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="water-track"><div id="waterFill"></div></div>
+            <p class="water-note" id="waterNote">先喝一杯，给身体补点水。</p>
+            <div class="water-actions">
+              <button type="button" class="water-cup" data-ml="250">＋250 ml</button>
+              <button type="button" class="water-cup" data-ml="500">＋500 ml</button>
+              <button type="button" class="btn-ghost" id="waterUndo">撤销</button>
+            </div>
+            <form class="water-goal-form" id="waterGoalForm">
+              <label>每日目标 <input type="number" id="waterGoalInput" min="500" max="6000" step="100" required /> ml</label>
+              <button type="submit" class="btn-dark">保存</button>
+            </form>
+          </div>
+
           <div class="dash-card">
             <div class="dash-card-head"><h3>体重趋势</h3><span id="weightDelta"></span></div>
             <form class="weight-form" id="weightForm">
@@ -343,6 +360,43 @@
       </div>
     </section>
 
+    <!-- ==================== 健康工具 ==================== -->
+    <section class="page section" id="wellness">
+      <div class="section-head reveal">
+        <p class="eyebrow">03 · 健康工具</p>
+        <h2>让坚持，有一点成就感</h2>
+        <p class="section-desc">收藏想吃的菜、备好购物清单，每周回头看看自己的变化。</p>
+      </div>
+
+      <div class="wellness-report reveal">
+        <div class="wellness-card-head">
+          <div><span class="tool-badge">每周报告</span><h3>最近 7 天，你做得怎么样</h3></div>
+          <button type="button" class="btn-ghost" id="reportRefresh">刷新报告</button>
+        </div>
+        <div class="report-period" id="reportPeriod"></div>
+        <div class="report-metrics" id="reportMetrics"></div>
+        <div class="report-chart" id="reportChart"></div>
+        <div class="report-insights" id="reportInsights"></div>
+        <p class="form-note">报告只汇总当前浏览器中的记录；体重受水分、盐分和测量时间影响，请连续观察趋势。</p>
+      </div>
+
+      <div class="wellness-grid">
+        <div class="wellness-panel reveal">
+          <div class="wellness-card-head"><div><span class="tool-badge">我的收藏</span><h3>想吃的，先存起来</h3></div><span id="favoriteCount"></span></div>
+          <div class="favorite-list" id="favoriteList"></div>
+        </div>
+        <div class="wellness-panel reveal">
+          <div class="wellness-card-head"><div><span class="tool-badge">购物清单</span><h3>照单买菜，不遗漏</h3></div><button type="button" class="btn-dark" id="shoppingFromMenu">加入当前菜单</button></div>
+          <div class="shopping-toolbar">
+            <button type="button" class="btn-ghost" id="shoppingCopy">复制清单</button>
+            <button type="button" class="btn-ghost" id="shoppingClearChecked">清除已买</button>
+            <button type="button" class="btn-ghost" id="shoppingClearAll">清空</button>
+          </div>
+          <div class="shopping-list" id="shoppingList"></div>
+        </div>
+      </div>
+    </section>
+
     <!-- ==================== 饮食社区 ==================== -->
     <section class="page section section-alt" id="community">
       <div class="section-head reveal">
@@ -589,6 +643,7 @@
   <script src="assets/js/cloud-config.js"></script>
   <script src="assets/js/community-cloud.js"></script>
   <script src="assets/js/map-tracker.js"></script>
+  <script src="assets/js/wellness.js"></script>
   <script src="assets/js/app.js"></script>
 </body>
 </html>

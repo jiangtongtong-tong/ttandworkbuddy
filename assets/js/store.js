@@ -18,7 +18,11 @@
     FOODLOG: 'balance_foodlog',
     WEIGHT: 'balance_weight',
     WEIGHT_GOAL: 'balance_weight_goal',
-    KCAL_GOAL: 'balance_kcal_goal'
+    KCAL_GOAL: 'balance_kcal_goal',
+    WATER: 'balance_water',
+    WATER_GOAL: 'balance_water_goal',
+    FAVORITES: 'balance_favorites',
+    SHOPPING: 'balance_shopping'
   };
 
   function read(key, fallback) {
@@ -222,6 +226,81 @@
     setWeightGoal(kg) { write(this._userKey(KEY.WEIGHT_GOAL), Number(kg) || null); },
     getKcalGoal() { return read(this._userKey(KEY.KCAL_GOAL), null); },
     setKcalGoal(kcal) { write(this._userKey(KEY.KCAL_GOAL), Number(kcal) || null); },
+
+    // ---- 饮水打卡（按日期保存每次饮水，可撤销）----
+    getWaterLog() { return read(this._userKey(KEY.WATER), []); },
+    addWater(amount, date) {
+      const day = date || localDate();
+      const ml = Math.max(1, Math.min(2000, Math.round(Number(amount) || 0)));
+      const log = this.getWaterLog();
+      log.push({ id: 'w' + Date.now() + Math.random().toString(36).slice(2, 6), date: day, ml, time: localTime() });
+      write(this._userKey(KEY.WATER), log.slice(-500));
+      return log;
+    },
+    deleteWater(id) {
+      const log = this.getWaterLog().filter(e => e.id !== id);
+      write(this._userKey(KEY.WATER), log);
+      return log;
+    },
+    getWaterByDate(date) {
+      const day = date || localDate();
+      return this.getWaterLog().filter(e => e.date === day);
+    },
+    getWaterGoal() { return read(this._userKey(KEY.WATER_GOAL), 2000); },
+    setWaterGoal(ml) {
+      const goal = Math.max(500, Math.min(6000, Math.round(Number(ml) || 2000)));
+      write(this._userKey(KEY.WATER_GOAL), goal);
+      return goal;
+    },
+
+    // ---- 菜谱收藏（保存完整快照，避免原菜单被换掉后丢失）----
+    getFavorites() { return read(this._userKey(KEY.FAVORITES), []); },
+    toggleFavorite(recipe) {
+      if (!recipe || !recipe.name) return this.getFavorites();
+      const list = this.getFavorites();
+      const index = list.findIndex(r => r.name === recipe.name && r.meal === recipe.meal);
+      if (index >= 0) list.splice(index, 1);
+      else list.unshift({ ...recipe, savedAt: Date.now(), items: (recipe.items || []).map(i => ({ ...i })), steps: (recipe.steps || []).slice() });
+      write(this._userKey(KEY.FAVORITES), list.slice(0, 100));
+      return list;
+    },
+    isFavorite(recipe) {
+      return this.getFavorites().some(r => r.name === recipe.name && r.meal === recipe.meal);
+    },
+    removeFavorite(name, meal) {
+      const list = this.getFavorites().filter(r => !(r.name === name && r.meal === meal));
+      write(this._userKey(KEY.FAVORITES), list);
+      return list;
+    },
+
+    // ---- 购物清单（同名食材合并克数，勾选状态单独持久化）----
+    getShoppingList() { return read(this._userKey(KEY.SHOPPING), []); },
+    saveShoppingList(items) { write(this._userKey(KEY.SHOPPING), items); return items; },
+    addShoppingItems(recipes) {
+      const list = this.getShoppingList();
+      for (const recipe of recipes || []) {
+        for (const item of recipe.items || []) {
+          const name = String(item.food || '').trim();
+          if (!name) continue;
+          const existing = list.find(i => i.name === name);
+          if (existing) existing.grams += Math.max(0, Number(item.grams) || 0);
+          else list.push({ id: 's' + Date.now() + Math.random().toString(36).slice(2, 7), name, grams: Math.max(0, Number(item.grams) || 0), checked: false });
+        }
+      }
+      return this.saveShoppingList(list);
+    },
+    toggleShopping(id) {
+      const list = this.getShoppingList().map(i => i.id === id ? { ...i, checked: !i.checked } : i);
+      return this.saveShoppingList(list);
+    },
+    deleteShopping(id) {
+      const list = this.getShoppingList().filter(i => i.id !== id);
+      return this.saveShoppingList(list);
+    },
+    clearShopping(checkedOnly) {
+      const list = checkedOnly ? this.getShoppingList().filter(i => !i.checked) : [];
+      return this.saveShoppingList(list);
+    },
 
     resetAll() {
       Object.values(KEY).forEach(k => {

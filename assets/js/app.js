@@ -10,6 +10,7 @@
   const D = global.BalanceData;
   const T = global.BalanceMapTracker;
   const C = global.BalanceCommunityCloud;
+  const W = global.BalanceWellness;
   const $ = sel => document.querySelector(sel);
   const $$ = sel => Array.from(document.querySelectorAll(sel));
   const esc = str => String(str == null ? '' : str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -565,6 +566,7 @@
       this.bindPlan();
       this.bindRecipes();
       this.bindCommunity();
+      this.bindWellness();
       this.bindDashboard();
       this.bindKcal();
       this.bindExercise();
@@ -681,6 +683,7 @@
       window.scrollTo(0, 0);
       if (id === 'fitness') this.onFitnessShown();
       if (id === 'sport-community') this.renderSportFeed(this.sportFilter || 'all');
+      if (id === 'wellness') this.renderWellness();
     },
 
     bindReveal() {
@@ -1030,6 +1033,7 @@
             <div class="recipe-actions">
               <button class="recipe-toggle">查看食材与做法 <span class="chev">⌄</span></button>
               <button class="recipe-swap" data-i="${i}" title="只重做这一餐，其余三餐不变">↻ 换这餐</button>
+              <button class="recipe-favorite" data-i="${i}" title="收藏这道菜">${S.isFavorite(r) ? '★ 已收藏' : '☆ 收藏'}</button>
             </div>
             <div class="recipe-detail"><div class="recipe-detail-inner">
               <div class="ingredients">${(r.items || []).map(it => `<span class="ingredient">${esc(it.food)} ${it.grams}g</span>`).join('')}</div>
@@ -1041,6 +1045,15 @@
       }).join('');
       $$('.recipe-toggle').forEach(btn => btn.addEventListener('click', () => btn.closest('.recipe-card').classList.toggle('open')));
       $$('.recipe-swap').forEach(btn => btn.addEventListener('click', () => this.swapMeal(+btn.getAttribute('data-i'))));
+      $$('.recipe-favorite').forEach(btn => btn.addEventListener('click', () => {
+        const recipe = this.currentMenu[+btn.getAttribute('data-i')];
+        if (!recipe) return;
+        const added = !S.isFavorite(recipe);
+        S.toggleFavorite(recipe);
+        btn.textContent = added ? '★ 已收藏' : '☆ 收藏';
+        this.renderFavorites();
+        this.showToast(added ? '已收藏，可在健康工具中查看' : '已取消收藏', 'success');
+      }));
     },
 
     /* ---------- 饮食社区（云端） ---------- */
@@ -1211,6 +1224,180 @@
     },
 
     /* ---------- 首页今日总览 ---------- */
+    /* ---------- 健康工具：饮水 / 收藏 / 购物清单 / 周报 ---------- */
+    bindWellness() {
+      $$('.water-cup').forEach(btn => btn.addEventListener('click', () => {
+        S.addWater(+btn.getAttribute('data-ml'));
+        this.renderWater();
+        this.renderDashboard();
+      }));
+      const undo = $('#waterUndo');
+      if (undo) undo.addEventListener('click', () => {
+        const entries = S.getWaterByDate(todayStr());
+        if (!entries.length) { this.showToast('今天还没有饮水记录', 'warn'); return; }
+        S.deleteWater(entries[entries.length - 1].id);
+        this.renderWater();
+        this.renderDashboard();
+        this.showToast('已撤销上一次饮水');
+      });
+      const goalForm = $('#waterGoalForm');
+      if (goalForm) {
+        $('#waterGoalInput').value = S.getWaterGoal();
+        goalForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const goal = S.setWaterGoal($('#waterGoalInput').value);
+          $('#waterGoalInput').value = goal;
+          this.renderWater();
+          this.renderDashboard();
+          this.showToast('饮水目标已保存', 'success');
+        });
+      }
+      const refresh = $('#reportRefresh');
+      if (refresh) refresh.addEventListener('click', () => this.renderWellness());
+      const addMenu = $('#shoppingFromMenu');
+      if (addMenu) addMenu.addEventListener('click', () => {
+        const menu = this.currentMenu || S.getMenu();
+        if (!menu || !menu.length) { this.showToast('请先生成或打开一份菜谱', 'warn'); return; }
+        S.addShoppingItems(menu);
+        this.renderShopping();
+        this.showToast('当前菜单食材已加入购物清单', 'success');
+      });
+      const copy = $('#shoppingCopy');
+      if (copy) copy.addEventListener('click', async () => {
+        const text = W.shoppingText(S.getShoppingList());
+        if (!text) { this.showToast('购物清单还是空的', 'warn'); return; }
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(text);
+          else {
+            const area = document.createElement('textarea');
+            area.value = text;
+            document.body.appendChild(area);
+            area.select();
+            document.execCommand('copy');
+            area.remove();
+          }
+          this.showToast('购物清单已复制', 'success');
+        } catch (e) { this.showToast('复制失败，请手动选择清单内容', 'warn'); }
+      });
+      const clearChecked = $('#shoppingClearChecked');
+      if (clearChecked) clearChecked.addEventListener('click', () => {
+        S.clearShopping(true);
+        this.renderShopping();
+      });
+      const clearAll = $('#shoppingClearAll');
+      if (clearAll) clearAll.addEventListener('click', () => {
+        if (!S.getShoppingList().length) return;
+        if (!confirm('确定清空整个购物清单？')) return;
+        S.clearShopping(false);
+        this.renderShopping();
+      });
+      this.renderWellness();
+      this.renderWater();
+    },
+
+    renderWater() {
+      const amount = $('#waterAmount');
+      if (!amount) return;
+      const summary = W.waterSummary(S.getWaterByDate(todayStr()), S.getWaterGoal());
+      amount.textContent = summary.total + ' / ' + summary.goal + ' ml';
+      $('#waterFill').style.width = summary.percent + '%';
+      $('#waterNote').textContent = summary.percent >= 100
+        ? '今日饮水目标已达成，继续保持。'
+        : summary.total ? '还需 ' + summary.remaining + ' ml，分几次慢慢喝。' : '先喝一杯，给身体补点水。';
+      $$('.water-orbs i').forEach((orb, i) => orb.classList.toggle('filled', i < Math.ceil(summary.percent / 12.5)));
+    },
+
+    renderWellness() {
+      this.renderFavorites();
+      this.renderShopping();
+      this.renderWeeklyReport();
+    },
+
+    renderFavorites() {
+      const list = $('#favoriteList');
+      if (!list) return;
+      const favorites = S.getFavorites();
+      $('#favoriteCount').textContent = favorites.length + ' 道菜';
+      if (!favorites.length) {
+        list.innerHTML = '<div class="wellness-empty">还没有收藏。去 AI 菜谱卡片点「☆ 收藏」，想吃的菜就会出现在这里。</div>';
+        return;
+      }
+      list.innerHTML = favorites.map((r, i) => `
+        <article class="favorite-item">
+          <div class="favorite-info"><small>${esc(r.meal)} · ${esc(r.kcal)} kcal</small><h4>${esc(r.name)}</h4><p>${esc((r.items || []).map(it => it.food).join('、'))}</p></div>
+          <div class="favorite-actions">
+            <button type="button" class="btn-ghost" data-shop="${i}">加入清单</button>
+            <button type="button" class="btn-ghost" data-remove="${i}">取消收藏</button>
+          </div>
+        </article>`).join('');
+      $$('#favoriteList [data-shop]').forEach(btn => btn.addEventListener('click', () => {
+        S.addShoppingItems([favorites[+btn.getAttribute('data-shop')]]);
+        this.renderShopping();
+        this.showToast('食材已加入购物清单', 'success');
+      }));
+      $$('#favoriteList [data-remove]').forEach(btn => btn.addEventListener('click', () => {
+        const r = favorites[+btn.getAttribute('data-remove')];
+        S.removeFavorite(r.name, r.meal);
+        this.renderFavorites();
+        if (this.currentMenu) this.renderRecipes(this.currentMenu);
+        this.showToast('已取消收藏');
+      }));
+    },
+
+    renderShopping() {
+      const list = $('#shoppingList');
+      if (!list) return;
+      const items = S.getShoppingList();
+      if (!items.length) {
+        list.innerHTML = '<div class="wellness-empty">清单为空。可以把当前菜单或收藏菜谱的食材加入进来。</div>';
+        return;
+      }
+      const bought = items.filter(i => i.checked).length;
+      list.innerHTML = '<div class="shopping-progress">已买 ' + bought + ' / ' + items.length + ' 项</div>' + items.map(i => `
+        <div class="shopping-item ${i.checked ? 'checked' : ''}">
+          <label><input type="checkbox" data-id="${esc(i.id)}" ${i.checked ? 'checked' : ''} /><span class="shopping-name">${esc(i.name)}</span></label>
+          <b>${W.round(i.grams, 1)}g</b>
+          <button type="button" class="shopping-del" data-id="${esc(i.id)}" title="删除">×</button>
+        </div>`).join('');
+      $$('#shoppingList input[type="checkbox"]').forEach(box => box.addEventListener('change', () => {
+        S.toggleShopping(box.getAttribute('data-id'));
+        this.renderShopping();
+      }));
+      $$('#shoppingList .shopping-del').forEach(btn => btn.addEventListener('click', () => {
+        S.deleteShopping(btn.getAttribute('data-id'));
+        this.renderShopping();
+      }));
+    },
+
+    renderWeeklyReport() {
+      const metrics = $('#reportMetrics');
+      if (!metrics) return;
+      const plan = S.getPlan();
+      const report = W.buildWeeklyReport({
+        food: S.getFoodLog(), logs: S.getLog(), weights: S.getWeights(),
+        water: S.getWaterLog(), kcalGoal: S.getKcalGoal() || (plan && plan.target && plan.target.kcal),
+        waterGoal: S.getWaterGoal()
+      }, todayStr());
+      $('#reportPeriod').textContent = report.start + ' 至 ' + report.end;
+      const s = report.summary;
+      const cards = [
+        ['日均摄入', s.avgIntake, 'kcal'],
+        ['运动消耗', s.totalBurn, 'kcal'],
+        ['日均饮水', s.avgWater, 'ml'],
+        ['热量达标', s.energyTargetDays, '/ 7 天'],
+        ['体重变化', s.weightChange == null ? '—' : (s.weightChange > 0 ? '+' : '') + s.weightChange, 'kg']
+      ];
+      metrics.innerHTML = cards.map(c => '<div class="report-metric"><span>' + c[0] + '</span><strong>' + c[1] + '<small>' + c[2] + '</small></strong></div>').join('');
+      const maxIntake = Math.max(1, ...report.days.map(d => d.intake));
+      const bars = report.days.map((d, i) => {
+        const height = d.intake ? Math.max(6, Math.round(d.intake / maxIntake * 86)) : 2;
+        const weekday = ['日', '一', '二', '三', '四', '五', '六'][new Date(d.date + 'T12:00:00').getDay()];
+        return '<div class="report-bar-col"><small>' + d.intake + '</small><div class="report-bar" style="height:' + height + 'px" title="' + d.date + '：' + d.intake + ' kcal"></div><span>周' + weekday + '</span></div>';
+      }).join('');
+      $('#reportChart').innerHTML = '<div class="report-bars">' + bars + '</div>';
+      $('#reportInsights').innerHTML = W.reportInsight(report).map(n => '<p>• ' + esc(n) + '</p>').join('');
+    },
+
     bindDashboard() {
       const dashDate = $('#dashDate');
       if (dashDate) dashDate.textContent = todayStr() + ' · ' + ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date().getDay()];
@@ -1292,6 +1479,8 @@
       this.renderEnergy();
       this.renderWeightCard();
       this.renderDiary();
+      this.renderWater();
+      this.renderWeeklyReport();
     },
 
     renderEnergy() {
