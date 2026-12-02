@@ -16,7 +16,8 @@
     LOG: 'balance_log',
     FOODLOG: 'balance_foodlog',
     WEIGHT: 'balance_weight',
-    WEIGHT_GOAL: 'balance_weight_goal'
+    WEIGHT_GOAL: 'balance_weight_goal',
+    KCAL_GOAL: 'balance_kcal_goal'
   };
 
   function read(key, fallback) {
@@ -213,6 +214,8 @@
     },
     getWeightGoal() { return read(this._userKey(KEY.WEIGHT_GOAL), null); },
     setWeightGoal(kg) { write(this._userKey(KEY.WEIGHT_GOAL), Number(kg) || null); },
+    getKcalGoal() { return read(this._userKey(KEY.KCAL_GOAL), null); },
+    setKcalGoal(kcal) { write(this._userKey(KEY.KCAL_GOAL), Number(kcal) || null); },
 
     resetAll() {
       Object.values(KEY).forEach(k => {
