@@ -879,7 +879,7 @@
     /** 保存菜单时打上结构版本号，便于识别旧版缓存 */
     persistMenu(menu) {
       menu.version = RECIPE_SCHEMA_VERSION;
-      S.saveMenu(menu);
+      S.saveMenu(menu, RECIPE_SCHEMA_VERSION);
       this.currentMenu = menu;
       return menu;
     },
@@ -967,7 +967,7 @@
       const saved = S.getMenu();
       if (saved) {
         this.renderRecipes(saved);
-        if (saved.version !== RECIPE_SCHEMA_VERSION || isTooSimilar(saved)) {
+        if ((S.getMenuVersion() || saved.version) !== RECIPE_SCHEMA_VERSION || isTooSimilar(saved)) {
           const note = $('#recipeAiNote');
           if (note) note.textContent = '你的菜谱来自旧版本或四餐比较相似，点「AI 生成」可换成新版（差异更大、配图不重复、支持单餐换菜）。';
         }
