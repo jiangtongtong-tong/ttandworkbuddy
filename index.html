@@ -57,6 +57,60 @@
         </div>
       </div>
 
+      <!-- 今日总览：热量收支 + 体重趋势 + 饮食日记 -->
+      <div class="dash reveal" id="dashboard">
+        <div class="dash-head">
+          <div>
+            <span class="tool-badge">今日总览</span>
+            <h2>今天过得怎么样</h2>
+            <p>摄入、消耗、体重都汇总在这里，不用再翻到各个页面去找。</p>
+          </div>
+          <div class="dash-date" id="dashDate"></div>
+        </div>
+
+        <div class="dash-energy" id="dashEnergy">
+          <div class="energy-top">
+            <div class="energy-main">
+              <strong id="energyLeft">—</strong><span>kcal 还可摄入</span>
+            </div>
+            <div class="energy-sub">
+              <div><span>目标</span><b id="energyTarget">—</b></div>
+              <div><span>已摄入</span><b id="energyIntake">—</b></div>
+              <div><span>运动消耗</span><b id="energyBurn">—</b></div>
+            </div>
+          </div>
+          <div class="energy-track"><div class="energy-fill" id="energyFill"></div></div>
+          <div class="energy-foot" id="energyFoot">生成专属计划后这里会显示目标热量。</div>
+        </div>
+
+        <div class="dash-grid">
+          <div class="dash-card">
+            <div class="dash-card-head"><h3>体重趋势</h3><span id="weightDelta"></span></div>
+            <div class="weight-chart" id="weightChart"></div>
+            <div class="weight-progress" id="weightProgress"></div>
+            <form class="weight-form" id="weightForm">
+              <label>日期<input type="date" id="weightDate" required /></label>
+              <label>体重 (kg)<input type="number" id="weightValue" min="20" max="300" step="0.1" placeholder="65.0" required /></label>
+              <label>目标 (kg)<input type="number" id="weightGoal" min="20" max="300" step="0.1" placeholder="选填" /></label>
+              <button type="submit" class="btn-dark">记录</button>
+            </form>
+            <p class="form-note">同一天重复记录会覆盖；目标体重首次填写后会自动沿用。</p>
+          </div>
+
+          <div class="dash-card">
+            <div class="dash-card-head"><h3>饮食日记</h3><span id="diaryCount"></span></div>
+            <div class="diary-day"><label>查看日期 <input type="date" id="diaryDate" /></label></div>
+            <div class="diary-list" id="diaryList"></div>
+            <form class="diary-form" id="diaryForm">
+              <input type="text" id="diaryName" placeholder="食物名称，如 鸡胸肉沙拉" maxlength="40" required />
+              <input type="number" id="diaryKcal" placeholder="kcal" min="0" max="5000" required />
+              <button type="submit" class="btn-dark">补记</button>
+            </form>
+            <p class="form-note">拍照识别后点「记入日记」即可自动记录；也可以在这里手动补记。</p>
+          </div>
+        </div>
+      </div>
+
       <!-- 首页直接测热量 -->
       <div class="home-kcal reveal">
         <div class="home-kcal-head">

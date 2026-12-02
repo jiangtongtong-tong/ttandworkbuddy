@@ -706,6 +706,65 @@ textarea { resize: vertical; }
 }
 .page-home .tool-badge { background: rgba(42,168,137,.10); color: #2aa889; }
 
+/* 今日总览：热量收支 + 体重趋势 + 饮食日记 */
+.page-home .dash { max-width: var(--maxw); margin: 0 auto 110px; padding: 0 24px; }
+.page-home .dash-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 26px; }
+.page-home .dash-head h2 { font-size: clamp(26px, 3vw, 36px); font-weight: 700; letter-spacing: -.03em; }
+.page-home .dash-head p { color: var(--ink-2); font-size: 14px; margin-top: 8px; }
+.page-home .dash-date { font-size: 13px; color: var(--ink-3); white-space: nowrap; }
+.page-home .dash-energy,
+.page-home .dash-card {
+  background: rgba(255,255,255,.5);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  backdrop-filter: blur(24px) saturate(170%);
+  border: 1px solid rgba(255,255,255,.9);
+  box-shadow: 0 12px 40px rgba(40,110,100,.07), inset 0 1px 1px rgba(255,255,255,.9);
+  border-radius: var(--radius);
+}
+.page-home .dash-energy { padding: 28px 30px; margin-bottom: 18px; }
+.page-home .energy-top { display: flex; align-items: center; justify-content: space-between; gap: 30px; }
+.page-home .energy-main strong { display: block; font-size: 46px; font-weight: 700; letter-spacing: -.04em; line-height: 1; }
+.page-home .energy-main span { font-size: 13px; color: var(--ink-3); }
+.page-home .energy-sub { display: flex; gap: 34px; }
+.page-home .energy-sub div { text-align: center; }
+.page-home .energy-sub span { display: block; font-size: 12px; color: var(--ink-3); }
+.page-home .energy-sub b { font-size: 20px; font-weight: 600; }
+.page-home .energy-track { height: 8px; border-radius: 99px; background: rgba(0,0,0,.07); overflow: hidden; margin-top: 20px; }
+.page-home .energy-fill { height: 100%; border-radius: 99px; background: #1d1d1f; transition: width .4s ease; }
+.page-home .energy-foot { font-size: 12px; color: var(--ink-2); margin-top: 12px; }
+.page-home .dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.page-home .dash-card { padding: 26px 28px; }
+.page-home .dash-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.page-home .dash-card-head h3 { font-size: 18px; font-weight: 600; }
+.page-home .dash-card-head span { font-size: 12px; color: #2aa889; }
+.page-home .weight-chart { min-height: 96px; }
+.page-home .chart-empty, .page-home .diary-empty { font-size: 13px; color: var(--ink-3); padding: 26px 4px; text-align: center; }
+.page-home .weight-progress { margin: 14px 0 4px; }
+.page-home .wp-row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--ink-2); margin-bottom: 10px; }
+.page-home .wp-row b { color: var(--ink); font-weight: 600; }
+.page-home .wp-note { font-size: 12px; color: var(--ink-3); margin-top: 10px; }
+.page-home .weight-form { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px; align-items: end; margin-top: 16px; }
+.page-home .weight-form label { font-size: 12px; color: var(--ink-3); display: flex; flex-direction: column; gap: 5px; }
+.page-home .weight-form input { width: 100%; padding: 9px 8px; border: 1px solid var(--line); border-radius: 9px; background: #fff; font-size: 13px; }
+.page-home .weight-form .btn-dark { padding: 10px 18px; font-size: 14px; }
+.page-home .diary-day { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-3); margin-bottom: 12px; }
+.page-home .diary-day input { padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; background: #fff; font-size: 13px; }
+.page-home .diary-total { font-size: 13px; color: var(--ink-2); padding: 8px 0 12px; border-bottom: 1px solid var(--line); }
+.page-home .diary-total b { font-size: 18px; color: var(--ink); font-weight: 600; }
+.page-home .diary-list { max-height: 210px; overflow-y: auto; }
+.page-home .diary-item { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.page-home .diary-info { flex: 1; min-width: 0; }
+.page-home .diary-info b { display: block; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-home .diary-info small { font-size: 11px; color: var(--ink-3); }
+.page-home .diary-kcal { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.page-home .diary-del { font-size: 12px; color: var(--ink-3); }
+.page-home .diary-del:hover { color: #c0392b; }
+.page-home .diary-form { display: grid; grid-template-columns: 1fr 90px auto; gap: 8px; margin-top: 14px; }
+.page-home .diary-form input { padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px; background: #fff; font-size: 13px; min-width: 0; }
+.page-home .diary-form .btn-dark { padding: 9px 16px; font-size: 14px; }
+.page-home .log-diary-btn { display: block; width: 100%; margin-top: 14px; padding: 12px; }
+.page-home .log-diary-btn:disabled { opacity: .6; cursor: default; }
+
 /* 玻璃卡片：拍照测热量（更薄更透、模糊更强、高光更明显） */
 .page-home .home-kcal { margin: 0 auto 148px; }
 .page-home .home-kcal-head { gap: 32px; margin-bottom: 38px; }
@@ -793,4 +852,14 @@ textarea { resize: vertical; }
   .page-home .feature-card p { margin-bottom: 6px; }
   .page-home .home-kcal-body,
   .page-home .feature-card { -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+  .page-home .dash { padding: 0 20px; margin-bottom: 80px; }
+  .page-home .dash-head { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .page-home .dash-energy { padding: 22px 20px; }
+  .page-home .energy-top { flex-direction: column; align-items: flex-start; gap: 18px; }
+  .page-home .energy-sub { gap: 26px; }
+  .page-home .dash-grid { grid-template-columns: 1fr; }
+  .page-home .dash-card { padding: 22px 20px; }
+  .page-home .weight-form { grid-template-columns: 1fr 1fr; }
+  .page-home .weight-form .btn-dark { grid-column: span 2; }
+  .page-home .dash-card, .page-home .dash-energy { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 }
