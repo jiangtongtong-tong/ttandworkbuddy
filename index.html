@@ -80,21 +80,26 @@
             </div>
           </div>
           <div class="energy-track"><div class="energy-fill" id="energyFill"></div></div>
-          <div class="energy-foot" id="energyFoot">生成专属计划后这里会显示目标热量。</div>
+          <form class="energy-goal-form" id="kcalGoalForm">
+            <label>每日目标热量 <input type="number" id="kcalGoalInput" min="800" max="6000" step="50" placeholder="例如 1600" required /> kcal</label>
+            <button type="submit" class="btn-dark">设置目标</button>
+            <span class="energy-goal-hint" id="kcalGoalHint">填一次即可，之后每天自动套用。</span>
+          </form>
+          <div class="energy-foot" id="energyFoot">在上方填入每日目标热量即可开始统计。</div>
         </div>
 
         <div class="dash-grid">
           <div class="dash-card">
             <div class="dash-card-head"><h3>体重趋势</h3><span id="weightDelta"></span></div>
-            <div class="weight-chart" id="weightChart"></div>
-            <div class="weight-progress" id="weightProgress"></div>
             <form class="weight-form" id="weightForm">
               <label>日期<input type="date" id="weightDate" required /></label>
               <label>体重 (kg)<input type="number" id="weightValue" min="20" max="300" step="0.1" placeholder="65.0" required /></label>
               <label>目标 (kg)<input type="number" id="weightGoal" min="20" max="300" step="0.1" placeholder="选填" /></label>
               <button type="submit" class="btn-dark">记录</button>
             </form>
-            <p class="form-note">同一天重复记录会覆盖；目标体重首次填写后会自动沿用。</p>
+            <p class="form-note">填好体重点「记录」即可；目标体重首次填写后会自动沿用。</p>
+            <div class="weight-chart" id="weightChart"></div>
+            <div class="weight-progress" id="weightProgress"></div>
           </div>
 
           <div class="dash-card">

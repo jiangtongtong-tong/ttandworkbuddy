@@ -517,7 +517,7 @@
   function weightChartSVG(points) {
     const list = (points || []).slice(-14);
     if (!list.length) {
-      return '<div class="chart-empty">还没有体重记录，在下面记一次就能看到趋势。</div>';
+      return '<div class="chart-empty">还没有体重记录，用上面的表单记一次就能看到趋势。</div>';
     }
     const w = 320, h = 96, padX = 18, padY = 14;
     const vals = list.map(p => Number(p.weight)).filter(Number.isFinite);
@@ -1215,6 +1215,20 @@
       const dashDate = $('#dashDate');
       if (dashDate) dashDate.textContent = todayStr() + ' · ' + ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date().getDay()];
 
+      const kForm = $('#kcalGoalForm');
+      if (kForm) {
+        const savedKcal = S.getKcalGoal();
+        if (savedKcal) $('#kcalGoalInput').value = savedKcal;
+        kForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const kcal = +$('#kcalGoalInput').value;
+          if (!(kcal >= 800 && kcal <= 6000)) { this.showToast('请输入 800-6000 kcal 的目标', 'warn'); return; }
+          S.setKcalGoal(kcal);
+          this.renderEnergy();
+          this.showToast('每日目标已设为 ' + kcal + ' kcal', 'success');
+        });
+      }
+
       const wForm = $('#weightForm');
       if (wForm) {
         $('#weightDate').value = todayStr();
@@ -1284,7 +1298,15 @@
       const box = $('#dashEnergy');
       if (!box) return;
       const plan = S.getPlan();
-      const target = plan && plan.target ? Math.round(Number(plan.target.kcal) || 0) : 0;
+      const manual = S.getKcalGoal();
+      const planKcal = plan && plan.target ? Math.round(Number(plan.target.kcal) || 0) : 0;
+      const target = manual || planKcal;
+      const input = $('#kcalGoalInput');
+      if (input && document.activeElement !== input && !input.value) input.value = target || '';
+      const hint = $('#kcalGoalHint');
+      if (hint) hint.textContent = manual
+        ? '已保存你的目标；想改直接改数字再点设置。'
+        : planKcal ? '当前用的是专属计划的目标，可在此覆盖。' : '填一次即可，之后每天自动套用。';
       const intake = S.getFoodsByDate(todayStr()).reduce((s, e) => s + (Number(e.kcal) || 0), 0);
       const burn = S.getTodayLogs().reduce((s, e) => s + (Number(e.kcal) || 0), 0);
       const left = target ? target + burn - intake : 0;
@@ -1302,7 +1324,7 @@
         fill.style.width = '0%';
       }
       const foot = $('#energyFoot');
-      if (!target) foot.textContent = '生成专属计划后这里会显示目标热量。';
+      if (!target) foot.textContent = '在上方填入每日目标热量即可开始统计。';
       else if (left < 0) foot.textContent = '今天已超出目标 ' + Math.abs(left) + ' kcal，晚上清淡些就好。';
       else if (intake === 0) foot.textContent = '今天还没有记录饮食，拍照识别后可以一键记入。';
       else foot.textContent = '目标 ' + target + ' + 运动 ' + burn + ' − 已摄入 ' + intake + ' = 还可摄入 ' + left + ' kcal。';
