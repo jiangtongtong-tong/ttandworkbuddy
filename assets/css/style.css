@@ -280,6 +280,11 @@ textarea { resize: vertical; }
 .recipe-toolbar { display: flex; gap: 14px; align-items: flex-end; justify-content: center; flex-wrap: wrap; margin-bottom: 44px; }
 .recipe-kcal label { margin-bottom: 0; }
 .recipe-kcal input { width: 160px; }
+.recipe-kcal select {
+  width: 180px; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 10px;
+  font-size: 14px; font-family: var(--font); color: var(--ink); background: #fff; cursor: pointer;
+}
+.recipe-kcal select:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(48,178,110,.12); }
 .recipe-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
 .recipe-card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; transition: transform .3s, box-shadow .3s; }
 .recipe-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); }
@@ -301,8 +306,17 @@ textarea { resize: vertical; }
 .tag.warn { background: #fff4e5; color: #9a6700; }
 .profile-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: -8px 0 24px; }
 .recipe-body { border-top: 1px solid var(--line); padding: 0 26px; }
+.recipe-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .recipe-toggle { width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 16px 0; font-size: 14px; font-weight: 600; }
+.recipe-actions .recipe-toggle { width: auto; flex: 1; }
 .recipe-toggle .chev { transition: transform .3s; color: var(--ink-3); }
+.recipe-swap {
+  flex: 0 0 auto; border: 1px solid var(--line-2); background: #fff; border-radius: 999px;
+  padding: 7px 12px; font-size: 12px; color: var(--ink-2); cursor: pointer; white-space: nowrap;
+  transition: all .18s;
+}
+.recipe-swap:hover:not(:disabled) { border-color: var(--green); color: var(--green); }
+.recipe-swap:disabled { opacity: .55; cursor: default; }
 .recipe-card.open .recipe-toggle .chev { transform: rotate(180deg); }
 .recipe-detail { max-height: 0; overflow: hidden; transition: max-height .4s ease; }
 .recipe-card.open .recipe-detail { max-height: 900px; }

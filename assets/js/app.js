@@ -163,6 +163,21 @@
   }
 
   /* ---------- AI 定制菜谱（按现有食材 / 按想吃的） ---------- */
+  /** 菜单结构版本：改动菜谱字段/生成逻辑时递增，旧菜单会提示用户重新生成 */
+  const RECIPE_SCHEMA_VERSION = 3;
+  const MEAL_SLOTS = ['早餐', '午餐', '晚餐', '加餐'];
+  const MEAL_DEFAULT_TIME = {
+    '早餐': '约 15 分钟', '午餐': '约 25 分钟', '晚餐': '约 25 分钟', '加餐': '约 5 分钟'
+  };
+  const KITCHEN_LABELS = {
+    any: '',
+    no_oven: '用户没有烤箱，不要设计需要烤箱的菜',
+    oven: '用户有烤箱，可以适度使用烤箱做法',
+    airfryer: '用户有空气炸锅，可以设计空气炸锅做法',
+    microwave: '用户只有微波炉，请设计微波炉可完成的菜',
+    pot: '用户只有电煮锅或明火，请避免烤箱和空气炸锅'
+  };
+
   const RECIPE_SYSTEM_PROMPT =
     '你是一位有 10 年经验的专业中文减脂营养师兼私厨，擅长把普通食材做得好吃、好坚持。' +
     '根据用户的要求搭配「早餐、午餐、晚餐、加餐」共 4 餐，每餐既要贴合全天目标热量与三大营养素配比，又要符合用户的健康状况与忌口。' +
@@ -291,57 +306,63 @@
     return cleaned.length ? cleaned : ['快手'];
   }
 
-  /** 把模型输出规整为 renderRecipes 需要的菜单结构 */
-  function normalizeMenuResult(text, targetKcal) {
+  /** 本地引擎菜谱补齐展示字段，和 AI 结果保持同一结构 */
+  function polishLocalMeal(r) {
+    if (!r) return r;
+    const macros = calcMacros(r.items);
+    r.desc = r.desc || buildRecipeDesc(r.meal, r.items, r.tags);
+    r.time = r.time || MEAL_DEFAULT_TIME[r.meal] || '约 20 分钟';
+    r.level = r.level || '简单';
+    r.tip = r.tip || '';
+    r.p = r.p || Math.round(macros.p);
+    r.c = r.c || Math.round(macros.c);
+    r.f = r.f || Math.round(macros.f);
+    return r;
+  }
+
+  /** 规整单餐模型输出；slot 为指定餐次，单餐换菜时只传一个餐次 */
+  function normalizeMeal(m, targetKcal, slot) {
+    const meal = slot || (MEAL_SLOTS.indexOf(m.meal) >= 0 ? m.meal : '加餐');
+    const items = Array.isArray(m.items) ? m.items.slice(0, 6).map(it => ({
+      food: String(it.food || '食材').slice(0, 16),
+      grams: normalizeGrams(it.food, it.grams)
+    })) : [];
+    const steps = Array.isArray(m.steps) ? m.steps.slice(0, 5).map(s => String(s).slice(0, 100)) : [];
+    const rawTags = Array.isArray(m.tags) ? m.tags.slice(0, 3).map(t => String(t).slice(0, 10)) : [];
+    const tags = fixTags(rawTags, steps);
+    const derived = calcMacros(items);
+    return {
+      meal,
+      name: String(m.name || '营养配餐').slice(0, 30),
+      desc: String(m.desc || '').slice(0, 60) || buildRecipeDesc(meal, items, tags),
+      kcal: Math.max(50, Math.min(3000, Math.round(toNumber(m.kcal) || Math.round(targetKcal / 4)))),
+      p: positiveInt(m.p) || Math.round(derived.p),
+      c: positiveInt(m.c) || Math.round(derived.c),
+      f: positiveInt(m.f) || Math.round(derived.f),
+      time: String(m.time || '').slice(0, 12) || MEAL_DEFAULT_TIME[meal],
+      level: ['简单', '适中', '进阶'].indexOf(m.level) >= 0 ? m.level : '简单',
+      tags: tags.length ? tags : ['均衡'],
+      items: items.length ? items : [{ food: '当季蔬菜', grams: 150 }],
+      steps: steps.length ? steps : ['食材洗净切好，备齐调味料', '少油快炒或蒸煮至熟透', '装盘后按口味加少许黑胡椒'],
+      tip: String(m.tip || '').slice(0, 80)
+    };
+  }
+
+  /**
+   * 把模型输出规整为菜单结构。
+   * options.slots 指定餐次顺序，options.single=true 时不补齐四餐（用于单餐换菜）。
+   */
+  function normalizeMenuResult(text, targetKcal, options) {
+    const opts = options || {};
+    const slots = opts.slots || MEAL_SLOTS;
     const result = parseModelJSON(text);
     const meals = result.meals;
     if (!meals || !Array.isArray(meals) || meals.length < 1) throw new Error('EMPTY_RESULT');
-    const slotNames = ['早餐', '午餐', '晚餐', '加餐'];
-    const defaultTime = { '早餐': '约 15 分钟', '午餐': '约 25 分钟', '晚餐': '约 25 分钟', '加餐': '约 5 分钟' };
-    const list = meals.slice(0, 4).map((m, i) => {
-      const meal = slotNames[i] || '加餐';
-      const items = Array.isArray(m.items) ? m.items.slice(0, 6).map(it => ({
-        food: String(it.food || '食材').slice(0, 16),
-        grams: normalizeGrams(it.food, it.grams)
-      })) : [];
-      const steps = Array.isArray(m.steps) ? m.steps.slice(0, 5).map(s => String(s).slice(0, 100)) : [];
-      const rawTags = Array.isArray(m.tags) ? m.tags.slice(0, 3).map(t => String(t).slice(0, 10)) : [];
-      const tags = fixTags(rawTags, steps);
-      const derived = calcMacros(items);
-      return {
-        meal,
-        name: String(m.name || '营养配餐').slice(0, 30),
-        desc: String(m.desc || '').slice(0, 60) || buildRecipeDesc(meal, items, tags),
-        kcal: Math.max(50, Math.min(3000, Math.round(toNumber(m.kcal) || Math.round(targetKcal / 4)))),
-        p: positiveInt(m.p) || Math.round(derived.p),
-        c: positiveInt(m.c) || Math.round(derived.c),
-        f: positiveInt(m.f) || Math.round(derived.f),
-        time: String(m.time || '').slice(0, 12) || defaultTime[meal],
-        level: ['简单', '适中', '进阶'].indexOf(m.level) >= 0 ? m.level : '简单',
-        tags: tags.length ? tags : ['均衡'],
-        items: items.length ? items : [{ food: '当季蔬菜', grams: 150 }],
-        steps: steps.length ? steps : ['食材洗净切好，备齐调味料', '少油快炒或蒸煮至熟透', '装盘后按口味加少许黑胡椒'],
-        tip: String(m.tip || '').slice(0, 80)
-      };
-    });
-    // 不足 4 餐时用本地引擎补齐，保证界面结构稳定
-    if (list.length < 4) {
+    const list = meals.slice(0, slots.length).map((m, i) => normalizeMeal(m, targetKcal, slots[i]));
+    if (!opts.single && list.length < 4) {
       const profile = currentProfile || { goal: 'maintain', diet: 'normal', weight: 65, role: 'office', conditions: [], allergies: [] };
-      const extra = E.generateDayMenu(profile, targetKcal);
-      for (let i = list.length; i < 4; i++) {
-        const r = extra[i];
-        if (r) {
-          const localMacros = calcMacros(r.items);
-          r.desc = r.desc || buildRecipeDesc(r.meal, r.items, r.tags);
-          r.time = r.time || defaultTime[r.meal];
-          r.level = r.level || '简单';
-          r.tip = r.tip || '';
-          r.p = r.p || Math.round(localMacros.p);
-          r.c = r.c || Math.round(localMacros.c);
-          r.f = r.f || Math.round(localMacros.f);
-        }
-        list.push(r);
-      }
+      const extra = (E && E.generateDayMenu ? E.generateDayMenu(profile, targetKcal) : []) || [];
+      for (let i = list.length; i < 4; i++) list.push(polishLocalMeal(extra[i]));
     }
     return list;
   }
@@ -376,17 +397,7 @@
       if (i > 0 && main && seenMains[main]) {
         const alt = local.find(x => x.meal === r.meal &&
           !(x.items && x.items[0] && seenMains[String(x.items[0].food || '')]));
-        if (alt) {
-          const localMacros = calcMacros(alt.items);
-          alt.desc = alt.desc || buildRecipeDesc(alt.meal, alt.items, alt.tags);
-          alt.time = alt.time || '约 20 分钟';
-          alt.level = alt.level || '简单';
-          alt.tip = alt.tip || '';
-          alt.p = alt.p || Math.round(localMacros.p);
-          alt.c = alt.c || Math.round(localMacros.c);
-          alt.f = alt.f || Math.round(localMacros.f);
-          r = alt;
-        }
+        if (alt) r = polishLocalMeal(alt);
       }
       const finalMain = r.items && r.items[0] ? String(r.items[0].food || '') : '';
       if (finalMain) seenMains[finalMain] = 1;
@@ -394,36 +405,58 @@
     });
   }
 
-  /** 调用云 LLM 按用户输入生成菜谱；模式：ingredient（按现有食材）/ craving（按想吃的） */
-  async function generateRecipesWithAI(input, mode, kcal) {
-    const cloud = getCloud();
-    if (!cloud) throw new Error('SDK_UNAVAILABLE');
-    const model = (global.BalanceCloudConfig && global.BalanceCloudConfig.recipeModel) || 'auto';
+  /** 组装给模型的上下文：身体数据 + 忌口 + 厨房条件 */
+  function buildRecipeContext(kcal) {
     const p = currentProfile || {};
-    const context = [
+    const kitchen = $('#recipeKitchen');
+    const kitchenText = KITCHEN_LABELS[kitchen && kitchen.value] || '';
+    return [
       '全天目标热量：' + kcal + ' kcal。',
       p.goal ? '目标：' + p.goal + '。' : '',
       p.weight ? '体重：' + p.weight + ' kg。' : '',
       p.conditions && p.conditions.length ? '健康状况需避开：' + p.conditions.join('、') + '。' : '',
       p.allergies && p.allergies.length ? '过敏/忌口：' + p.allergies.join('、') + '，绝对不要使用。' : '',
-      p.diet && p.diet !== 'normal' ? '饮食偏好：' + p.diet + '。' : ''
+      p.diet && p.diet !== 'normal' ? '饮食偏好：' + p.diet + '。' : '',
+      kitchenText
     ].filter(Boolean).join(' ');
-    const userText = mode === 'craving'
-      ? '用户的想法：' + input + '。请在不违背上述热量与忌口的前提下，尽量满足这个口味/愿望来设计四餐，但早餐/午餐/晚餐必须是风味和做法都不同的菜。'
-      : '用户手头现有的食材：' + input + '。请把这些食材分配到最合适的 1-2 餐里，其余餐次换用其他常见的平价食材，严禁每餐都把同一批食材重新组合；允许补充主食、蔬菜、豆制品和基础调味料。';
-    // SDK 强制 stream:true；沿用识别模块的流式聚合，兼容三种返回形态
-    const requestOnce = async extraSystem => {
-      const base = {
-        model: model,
-        messages: [
-          { role: 'system', content: RECIPE_SYSTEM_PROMPT + ' ' + context + (extraSystem ? ' ' + extraSystem : '') },
-          { role: 'user', content: userText }
-        ],
-        response_format: { type: 'json_object' }
-      };
-      const answer = await collectAnswer(cloud.llm.chat.completions.create(Object.assign({ stream: true }, base)));
-      return normalizeMenuResult(answer, kcal);
+  }
+
+  /** 组装用户诉求；meal 为空表示生成整份四餐，否则只生成这一餐 */
+  function buildRecipeUserText(input, mode, meal) {
+    const lead = mode === 'craving'
+      ? '用户的想法：' + input + '。'
+      : '用户手头现有的食材：' + input + '。';
+    if (meal) {
+      return lead + '请只为「' + meal + '」设计一道菜，输出 meals 恰好 1 项，不要输出其他餐次。';
+    }
+    return mode === 'craving'
+      ? lead + '请在不违背上述热量与忌口的前提下，尽量满足这个口味/愿望来设计四餐，但早餐/午餐/晚餐必须是风味和做法都不同的菜。'
+      : lead + '请把这些食材分配到最合适的 1-2 餐里，其余餐次换用其他常见的平价食材，严禁每餐都把同一批食材重新组合；允许补充主食、蔬菜、豆制品和基础调味料。';
+  }
+
+  /** 统一的 LLM 文本请求：SDK 强制 stream:true，这里聚合流式片段 */
+  async function askLLM(systemText, userText, extraSystem) {
+    const cloud = getCloud();
+    if (!cloud) throw new Error('SDK_UNAVAILABLE');
+    const model = (global.BalanceCloudConfig && global.BalanceCloudConfig.recipeModel) || 'auto';
+    const base = {
+      model: model,
+      messages: [
+        { role: 'system', content: systemText + (extraSystem ? ' ' + extraSystem : '') },
+        { role: 'user', content: userText }
+      ],
+      response_format: { type: 'json_object' }
     };
+    return collectAnswer(cloud.llm.chat.completions.create(Object.assign({ stream: true }, base)));
+  }
+
+  /** 生成整份四餐；太相似时自动重试一次，仍相似则用本地菜谱替换重复餐次 */
+  async function generateRecipesWithAI(input, mode, kcal) {
+    const context = buildRecipeContext(kcal);
+    const userText = buildRecipeUserText(input, mode);
+    const requestOnce = extraSystem =>
+      askLLM(RECIPE_SYSTEM_PROMPT + ' ' + context, userText, extraSystem)
+        .then(answer => normalizeMenuResult(answer, kcal));
     let menu = await requestOnce('');
     if (isTooSimilar(menu)) {
       const names = menu.map(r => r.name).join('、');
@@ -435,6 +468,18 @@
       if (isTooSimilar(menu)) menu = diversifyWithLocal(menu, kcal);
     }
     return menu;
+  }
+
+  /** 只重做某一餐；把其余菜名写进提示词，避免换出来还是一样的 */
+  async function generateSingleRecipeWithAI(meal, input, mode, mealKcal, otherMeals) {
+    const context = buildRecipeContext(mealKcal);
+    const userText = buildRecipeUserText(input, mode, meal);
+    const avoid = (otherMeals || []).map(r => r.name).filter(Boolean).join('、');
+    const extra = '这次只输出「' + meal + '」一餐，kcal 约 ' + mealKcal + '，' +
+      '不要和这些菜重名或用相同主料：' + (avoid || '无') + '。';
+    const answer = await askLLM(RECIPE_SYSTEM_PROMPT + ' ' + context, userText, extra);
+    const list = normalizeMenuResult(answer, mealKcal, { slots: [meal], single: true });
+    return list[0] || null;
   }
 
   function aiErrorMessage(err) {
@@ -793,12 +838,20 @@
     },
 
     /* ---------- AI 菜谱 ---------- */
+    /** 保存菜单时打上结构版本号，便于识别旧版缓存 */
+    persistMenu(menu) {
+      menu.version = RECIPE_SCHEMA_VERSION;
+      S.saveMenu(menu);
+      this.currentMenu = menu;
+      return menu;
+    },
+
     bindRecipes() {
       $('#genMenuBtn').addEventListener('click', () => {
         const kcal = +$('#recipeKcal').value || 2000;
         const profile = currentProfile || { goal: 'maintain', diet: 'normal', weight: 65, role: 'office', conditions: [], allergies: [] };
-        const menu = E.generateDayMenu(profile, kcal);
-        S.saveMenu(menu);
+        const menu = E.generateDayMenu(profile, kcal).map(polishLocalMeal);
+        this.persistMenu(menu);
         this.renderRecipes(menu);
         this.showToast('今日菜谱已生成', 'success');
       });
@@ -811,6 +864,7 @@
 
       // AI 定制输入栏：模式切换 / 示例填充 / 生成
       this.recipeMode = 'ingredient';
+      this.recipeLastInput = '';
       const input = $('#recipeInput');
       $$('#recipeModeSeg .seg-opt').forEach(btn => btn.addEventListener('click', () => {
         $$('#recipeModeSeg .seg-opt').forEach(b => b.classList.toggle('active', b === btn));
@@ -834,6 +888,7 @@
           input.focus();
           return;
         }
+        const request = text.slice(0, 160);
         const kcal = Math.max(1000, Math.min(5000, +$('#recipeKcal').value || 2000));
         const bar = $('.recipe-ai-bar');
         genBtn.disabled = true;
@@ -841,17 +896,19 @@
         genBtn.textContent = 'AI 思考中…';
         $('#recipeAiNote').textContent = '正在为你搭配四餐，通常需要几秒钟…';
         try {
-          const menu = await generateRecipesWithAI(text.slice(0, 160), this.recipeMode, kcal);
-          S.saveMenu(menu);
+          const menu = await generateRecipesWithAI(request, this.recipeMode, kcal);
+          this.recipeLastInput = request;
+          this.persistMenu(menu);
           this.renderRecipes(menu);
           this.showToast(this.recipeMode === 'craving' ? '已按你的口味生成菜谱' : '已用你的食材生成菜谱', 'success');
-          $('#recipeAiNote').textContent = '✓ 已根据' + (this.recipeMode === 'craving' ? '你的口味' : '你的食材') + '生成，点开卡片查看做法。';
+          $('#recipeAiNote').textContent = '✓ 已根据' + (this.recipeMode === 'craving' ? '你的口味' : '你的食材') +
+            '生成，点开卡片查看做法；不想吃某一餐可点「换这餐」单独替换。';
         } catch (err) {
           console.warn('AI 生成菜谱失败，回退本地推荐：', err);
           const code = (err && err.error && err.error.code) || (err && err.code) || '';
           const profile = currentProfile || { goal: 'maintain', diet: 'normal', weight: 65, role: 'office', conditions: [], allergies: [] };
-          const menu = E.generateDayMenu(profile, kcal);
-          S.saveMenu(menu);
+          const menu = E.generateDayMenu(profile, kcal).map(polishLocalMeal);
+          this.persistMenu(menu);
           this.renderRecipes(menu);
           if (String(code) === 'capability_disabled') {
             this.showToast('请先在 WorkBuddy 设置中开启该应用的 AI 能力', 'warn');
@@ -872,13 +929,46 @@
       const saved = S.getMenu();
       if (saved) {
         this.renderRecipes(saved);
-        if (isTooSimilar(saved)) {
+        if (saved.version !== RECIPE_SCHEMA_VERSION || isTooSimilar(saved)) {
           const note = $('#recipeAiNote');
-          if (note) note.textContent = '上次生成的四餐比较相似，点「AI 生成」可换一组差异更大的搭配。';
+          if (note) note.textContent = '你的菜谱来自旧版本或四餐比较相似，点「AI 生成」可换成新版（差异更大、配图不重复、支持单餐换菜）。';
         }
       }
     },
+
+    /** 只重做某一餐，其余三餐保持不变 */
+    async swapMeal(index) {
+      const menu = this.currentMenu || S.getMenu();
+      if (!menu || !menu[index]) return;
+      const target = menu[index];
+      const btn = $('.recipe-swap[data-i="' + index + '"]');
+      if (btn && btn.disabled) return;
+      const kcal = Math.max(100, Math.round(Number(target.kcal) || 400));
+      const input = this.recipeLastInput || '家常减脂食材，清淡少油';
+      if (btn) { btn.disabled = true; btn.textContent = '换菜中…'; }
+      $('#recipeAiNote').textContent = '正在为' + target.meal + '换一道菜…';
+      try {
+        const fresh = await generateSingleRecipeWithAI(
+          target.meal, input, this.recipeMode || 'ingredient', kcal,
+          menu.filter((_, i) => i !== index)
+        );
+        if (!fresh) throw new Error('EMPTY_RESULT');
+        fresh.meal = target.meal;
+        menu[index] = fresh;
+        this.persistMenu(menu);
+        this.renderRecipes(menu);
+        this.showToast(target.meal + '已换新', 'success');
+        $('#recipeAiNote').textContent = '✓ 已单独替换' + target.meal + '，其余三餐没变。';
+      } catch (err) {
+        console.warn('单餐换菜失败：', err);
+        this.showToast('换菜失败，请稍后重试', 'warn');
+        $('#recipeAiNote').textContent = '换菜失败：' + aiErrorMessage(err);
+        if (btn) { btn.disabled = false; btn.textContent = '↻ 换这餐'; }
+      }
+    },
+
     renderRecipes(menu) {
+      this.currentMenu = menu || [];
       const images = pickRecipeImages(menu);
       $('#recipeGrid').innerHTML = (menu || []).map((r, i) => {
         const image = images[i];
@@ -899,7 +989,10 @@
           <div class="recipe-meta">${esc(meta)}</div>
           <div class="recipe-tags">${(r.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
           <div class="recipe-body">
-            <button class="recipe-toggle">查看食材与做法 <span class="chev">⌄</span></button>
+            <div class="recipe-actions">
+              <button class="recipe-toggle">查看食材与做法 <span class="chev">⌄</span></button>
+              <button class="recipe-swap" data-i="${i}" title="只重做这一餐，其余三餐不变">↻ 换这餐</button>
+            </div>
             <div class="recipe-detail"><div class="recipe-detail-inner">
               <div class="ingredients">${(r.items || []).map(it => `<span class="ingredient">${esc(it.food)} ${it.grams}g</span>`).join('')}</div>
               <ol class="steps">${(r.steps || []).map(s => `<li>${esc(s)}</li>`).join('')}</ol>
@@ -909,6 +1002,7 @@
         </article>`;
       }).join('');
       $$('.recipe-toggle').forEach(btn => btn.addEventListener('click', () => btn.closest('.recipe-card').classList.toggle('open')));
+      $$('.recipe-swap').forEach(btn => btn.addEventListener('click', () => this.swapMeal(+btn.getAttribute('data-i'))));
     },
 
     /* ---------- 饮食社区（云端） ---------- */
