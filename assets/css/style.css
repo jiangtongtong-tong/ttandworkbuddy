@@ -286,8 +286,16 @@ textarea { resize: vertical; }
 .recipe-head { padding: 24px 26px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .recipe-meal { font-size: 11px; font-weight: 700; letter-spacing: .1em; color: var(--green); text-transform: uppercase; }
 .recipe-head h3 { font-size: 21px; font-weight: 700; margin-top: 6px; letter-spacing: -.02em; }
+.recipe-title-wrap { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.recipe-thumb {
+  width: 46px; height: 46px; flex: 0 0 46px; border-radius: 14px;
+  object-fit: cover; opacity: .3; filter: saturate(.9); transition: opacity .25s;
+}
+.recipe-card:hover .recipe-thumb { opacity: .45; }
 .recipe-kcal-badge { font-size: 15px; font-weight: 700; white-space: nowrap; }
 .recipe-kcal-badge small { font-size: 11px; color: var(--ink-3); font-weight: 500; }
+.recipe-desc { font-size: 13px; line-height: 1.6; color: var(--ink-2); padding: 0 26px 7px; }
+.recipe-meta { font-size: 11.5px; line-height: 1.5; color: var(--ink-3); padding: 0 26px 12px; }
 .recipe-tags { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 26px 16px; }
 .tag { font-size: 11px; color: var(--ink-2); background: var(--bg-alt); padding: 5px 10px; border-radius: 999px; }
 .tag.warn { background: #fff4e5; color: #9a6700; }
@@ -297,13 +305,14 @@ textarea { resize: vertical; }
 .recipe-toggle .chev { transition: transform .3s; color: var(--ink-3); }
 .recipe-card.open .recipe-toggle .chev { transform: rotate(180deg); }
 .recipe-detail { max-height: 0; overflow: hidden; transition: max-height .4s ease; }
-.recipe-card.open .recipe-detail { max-height: 600px; }
+.recipe-card.open .recipe-detail { max-height: 900px; }
 .recipe-detail-inner { padding-bottom: 22px; }
 .ingredients { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
 .ingredient { font-size: 12px; background: var(--bg-alt); border-radius: 8px; padding: 7px 11px; }
 .steps { list-style: none; counter-reset: step; }
 .steps li { font-size: 13px; color: var(--ink-2); line-height: 1.6; padding-left: 28px; position: relative; margin-bottom: 10px; counter-increment: step; }
 .steps li::before { content: counter(step); position: absolute; left: 0; top: 1px; width: 19px; height: 19px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 11px; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.recipe-tip { margin-top: 14px; font-size: 12px; line-height: 1.6; color: var(--ink-2); background: var(--bg-alt); border-radius: 10px; padding: 10px 12px; display: flex; gap: 8px; }
 
 /* ---------- 社区 ---------- */
 .community-layout { display: grid; grid-template-columns: 360px 1fr; gap: 32px; align-items: start; }
@@ -603,6 +612,12 @@ textarea { resize: vertical; }
 .auth-pwd-hint { font-size: 11px; color: var(--ink-3); margin: -8px 0 16px; }
 .auth-divider { display: flex; align-items: center; gap: 12px; margin: 20px 0 14px; font-size: 12px; color: var(--ink-3); }
 .auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.auth-cloud-hint {
+  font-size: 12px; line-height: 1.7; color: #1c8a52; background: rgba(48,178,110,.09);
+  border: 1px solid rgba(48,178,110,.22); border-radius: 12px; padding: 11px 13px; margin: 4px 0 0;
+}
+.auth-cloud-hint[hidden] { display: none; }
+.auth-highlight { box-shadow: 0 0 0 3px rgba(48,178,110,.28), var(--shadow-sm); }
 
 /* ---------- 响应式 ---------- */
 @media (max-width: 960px) {
