@@ -1,0 +1,42 @@
+---
+description: balance 项目总规则：纯静态零依赖、脚本加载顺序、全局命名空间与标准工作流
+globs: **/*
+alwaysApply: true
+---
+
+# balance 项目总规则
+
+## 项目定位
+
+纯静态、零构建、零运行时依赖的减脂健康管理平台。六个模块：今日总览、专属计划、AI 菜谱、饮食社区、运动打卡（地图轨迹）、运动社区。
+
+技术栈：原生 HTML / CSS / JavaScript（IIFE + `window.BalanceXxx`）、Node 内置测试、WorkBuddy 云服务、高德地图 JS API 2.0。
+
+## 必须遵守
+
+- [ ] 不引入任何运行时依赖或构建步骤；双击 `index.html` 必须能运行。
+- [ ] 不修改 `assets/js/workbuddy-cloud-sdk.js`（压缩产物，只能整体替换）。
+- [ ] 所有模块用 `(function (global) { ... })(window)` IIFE，挂 `global.BalanceXxx`。
+- [ ] `index.html` 脚本顺序固定：SDK → cloud-config → data → engine → store → community-cloud → map-tracker → app。
+- [ ] 密钥不写进文档、日志、测试或提交信息；文档用占位符。
+- [ ] 个人数据走 `BalanceStore`，键 `{业务键}::{用户名}`；社区数据全局共享。
+- [ ] 任何云端调用都要有 try/catch 与本地降级，失败给用户明确文案。
+- [ ] 用户可控文本写入 innerHTML 前必须经 `esc()` 转义。
+- [ ] 日期用本地 `dateStr()` / `localDate()`，不用 `toISOString()` 取日期。
+- [ ] 发布前必须 `npm test` 全绿、覆盖率 ≥ 50%，并经用户确认。
+
+## 标准工作流
+
+1. 读 `AGENTS.md`、相关子目录规约与 `docs/` 对应文档。
+2. 最小改动实现，不重构无关代码。
+3. 验证：`node --check`、`npm test`、`npm run test:coverage`；UI 改动截图。
+4. 同步到 Git 仓库目录（部署源与仓库保持一致）。
+5. 经用户确认后发布到现有应用，curl 校验线上关键字。
+6. 提交并推送；推送失败如实报告。
+7. 更新 `docs/` 与工作记忆。
+
+## 权威文件
+
+- 行为契约：`AGENTS.md`
+- 评审规范：`review/README.md` 及分文件规范
+- 需求 / 计划 / 部署 / 架构：`docs/01`–`04`

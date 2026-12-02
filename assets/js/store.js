@@ -10,6 +10,7 @@
     SESSION: 'balance_session',
     PLAN: 'balance_plan',
     MENU: 'balance_menu',
+    MENU_VERSION: 'balance_menu_version',
     EXERCISE: 'balance_exercise',
     POSTS: 'balance_posts',
     SPORT_POSTS: 'balance_sport_posts',
@@ -97,8 +98,13 @@
     _userKey(base) { return base + '::' + (this.currentUser() || 'guest'); },
     savePlan(plan) { return write(this._userKey(KEY.PLAN), plan); },
     getPlan() { return read(this._userKey(KEY.PLAN), null); },
-    saveMenu(menu) { return write(this._userKey(KEY.MENU), menu); },
+    saveMenu(menu, version) {
+      const ok = write(this._userKey(KEY.MENU), menu);
+      if (version != null) write(this._userKey(KEY.MENU_VERSION), version);
+      return ok;
+    },
     getMenu() { return read(this._userKey(KEY.MENU), null); },
+    getMenuVersion() { return read(this._userKey(KEY.MENU_VERSION), 0); },
     saveExercise(ex) { return write(this._userKey(KEY.EXERCISE), ex); },
     getExercise() { return read(this._userKey(KEY.EXERCISE), null); },
 

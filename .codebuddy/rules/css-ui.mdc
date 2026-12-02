@@ -1,0 +1,31 @@
+---
+description: 样式与 UI 规则：设计令牌、命名、玻璃质感、配图尺寸与响应式验收
+globs: assets/css/style.css,index.html
+alwaysApply: false
+---
+
+# 样式与 UI 规则
+
+## 必须遵守
+
+- [ ] 颜色 / 圆角 / 阴影复用 `:root` 变量；硬编码颜色需说明理由。
+- [ ] 类名语义化并带区块前缀（`.page-home` / `.recipe-*` / `.dash-*` / `.diary-*`）。
+- [ ] 新增卡片沿用首页薄荷青玻璃质感（半透明 + `backdrop-filter` + 高光）。
+- [ ] 配图缩略图固定 46px、30% 透明度、`loading="lazy"`、`alt=""`，不抢文字。
+- [ ] 超出目标的热量用红色 `#c0392b`。
+- [ ] 新增样式在移动端媒体查询中验证；玻璃卡片保留 blur 降级。
+- [ ] 表单有 label、placeholder、min/max/step；必填项加 `required`。
+- [ ] 表单放在卡片显眼位置，不藏在图表下方（历史问题）。
+
+## 视觉验收
+
+UI 改动后用 Chrome headless 截图，等待动画结束再判断：
+
+```bash
+"/c/Program Files/Google/Chrome/Application/chrome.exe" \
+  --headless=new --disable-gpu --no-sandbox --hide-scrollbars \
+  --virtual-time-budget=3500 --window-size=1280,1800 \
+  --screenshot=<临时路径> "file://<项目路径>/index.html"
+```
+
+检查：无重叠、无文字截断、对齐一致、移动端可操作。截图是临时产物，验证后删除，不留在项目目录。

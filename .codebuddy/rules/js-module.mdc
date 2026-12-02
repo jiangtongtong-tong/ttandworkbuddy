@@ -1,0 +1,49 @@
+---
+description: JavaScript 模块开发规则：IIFE 结构、命名、持久化、容错与主控约定
+globs: assets/js/*.js
+alwaysApply: false
+---
+
+# JS 模块开发规则
+
+## 必须遵守
+
+- [ ] 沿用 `(function (global) { ... })(window)` 结构，末尾挂 `global.BalanceXxx`。
+- [ ] 新增纯函数后，在 `tests/helpers.js` 的 `exposeInternals` 注入列表追加，便于测试。
+- [ ] 新持久化字段：新增 `KEY` 常量 + 读写方法 + `_userKey()` 隔离 + `resetAll()` 清理 + 测试。
+- [ ] 版本号等元数据用独立键，不挂数组属性（JSON 会丢）。
+- [ ] 日期用 `localDate()` / `dateStr()`；热量 / 营养素取整；百分比钳制 0–100。
+- [ ] 用户可控文本经 `esc()` 后写入 innerHTML。
+- [ ] 云端调用 try/catch + 本地兜底；`capability_disabled` 单独提示。
+- [ ] JSON 解析走 `parseModelJSON`；不 `eval` / `new Function` 未信任文本。
+- [ ] 列表渲染后重新绑定事件监听器。
+
+## engine.js
+
+- 营养公式集中在 `calcBMR` / `calcTarget`；忌口统一走 `collectAvoidIds`。
+- `generateDayMenu` 改动后验证四餐菜名不重复；热量按最终食材重算。
+
+## store.js
+
+- 读写包在 `read()` / `write()` 的 try-catch 里。
+- 容量上限：打卡 120 / 日记 200 / 体重 180。
+- 同日覆盖数据先 `filter(date !== x)` 再追加。
+
+## app.js
+
+- 热量目标优先级：`getKcalGoal()` > `plan.target.kcal` > 「—」。
+- 剩余热量负数显示 0 并红色提醒。
+- 运动打卡增删后调用 `renderEnergy()` 刷新总账。
+- 推荐语具体提到真实食材，禁止「营养均衡」类空话。
+
+## map-tracker.js
+
+- 只使用高德；WGS-84 绘制前转 GCJ-02，境外不转换。
+- 8 秒质心 + Haversine 累计距离，过滤 > 30m/s 跳点。
+- 无 Key / 无权限时降级示意图；坐标只存本机。
+
+## 自检
+
+```bash
+node --check assets/js/<文件>.js && npm test && npm run test:coverage
+```

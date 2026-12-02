@@ -1,0 +1,39 @@
+---
+description: 测试规则：沙箱加载、跨 realm 断言、资源清理与 V8 覆盖率真实性
+globs: tests/**/*
+alwaysApply: false
+---
+
+# 测试规则
+
+## 必须遵守
+
+- [ ] 通过 `tests/helpers.js` 的 `createContext()` / `loggedInContext()` 加载源码。
+- [ ] 用 `vm.runInContext(code, sandbox, { filename: 真实路径 })`，覆盖率依赖 filename。
+- [ ] 内部纯函数用 `exposeInternals: true` 测试期注入，不修改磁盘源码。
+- [ ] 新功能有对应测试；覆盖正常、空数据、非法输入、服务失败、降级路径。
+- [ ] `npm test` 全绿；`npm run test:coverage` ≥ 50%。
+- [ ] 测试结束前清理定时器（`stop()` / `destroy()`），避免 unhandledRejection。
+
+## 断言注意
+
+- [ ] 不用 `deepEqual` 比较 vm 数组与宿主数组；用 `.join()` 或逐字段。
+- [ ] DOM `textContent` 写入数字后断言用 `String(...)` 包裹。
+- [ ] 随机逻辑不断言具体菜名，只断言结构 / 数量 / 餐次。
+- [ ] 固定时间用 `createContext({ now })`。
+- [ ] `for await` 只在 async 测试回调里用。
+
+## 覆盖率真实性
+
+- [ ] 用 `NODE_V8_COVERAGE` 收集原生数据（内置 coverage 不统计 vm 脚本）。
+- [ ] 按「最内层 range 的 count」判定执行，不用外层 IIFE 的 count。
+- [ ] 按测试进程分别计算、按行取并集，避免跨进程冲突导致数字波动。
+- [ ] 只统计 `assets/js/*.js`，连续两次运行结果一致。
+
+## 命令
+
+```bash
+npm test
+npm run test:coverage
+node --test tests/<单文件>
+```

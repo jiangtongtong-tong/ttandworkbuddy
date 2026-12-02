@@ -1,0 +1,13 @@
+{
+  "name": "balance-fat-loss-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "balance - 纯静态减脂健康管理平台（专属计划 / AI 菜谱 / 拍照热量 / 体重趋势 / 运动轨迹 / 社区）",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "test:coverage": "node tests/coverage-report.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
