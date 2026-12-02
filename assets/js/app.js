@@ -504,6 +504,43 @@
     return n;
   }
 
+  /** 按当前时间推断餐次，用于手动补记 */
+  function inferMeal(d) {
+    const h = (d || new Date()).getHours();
+    if (h < 10) return '早餐';
+    if (h < 14) return '午餐';
+    if (h < 18) return '加餐';
+    return '晚餐';
+  }
+
+  /** 体重趋势折线图（内联 SVG，无第三方依赖） */
+  function weightChartSVG(points) {
+    const list = (points || []).slice(-14);
+    if (!list.length) {
+      return '<div class="chart-empty">还没有体重记录，在下面记一次就能看到趋势。</div>';
+    }
+    const w = 320, h = 96, padX = 18, padY = 14;
+    const vals = list.map(p => Number(p.weight)).filter(Number.isFinite);
+    if (!vals.length) return '<div class="chart-empty">体重数据异常，请重新记录。</div>';
+    let lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    if (hi - lo < 1) { const mid = (hi + lo) / 2; lo = mid - .5; hi = mid + .5; }
+    const stepX = list.length > 1 ? (w - padX * 2) / (list.length - 1) : 0;
+    const xy = list.map((p, i) => {
+      const x = list.length > 1 ? padX + i * stepX : w / 2;
+      const y = padY + (1 - (Number(p.weight) - lo) / (hi - lo)) * (h - padY * 2);
+      return { x, y, p };
+    });
+    const line = xy.map((pt, i) => (i ? 'L' : 'M') + pt.x.toFixed(1) + ' ' + pt.y.toFixed(1)).join(' ');
+    const dots = xy.map(pt => `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="3" fill="#1d1d1f" />`).join('');
+    const first = list[0], last = list[list.length - 1];
+    return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="体重趋势折线图">
+      <path d="${line}" fill="none" stroke="#1d1d1f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+      ${dots}
+      <text x="${padX}" y="${h - 2}" font-size="10" fill="#86868b">${esc(first.date.slice(5))}</text>
+      <text x="${w - padX}" y="${h - 2}" font-size="10" fill="#86868b" text-anchor="end">${esc(last.date.slice(5))}</text>
+    </svg>`;
+  }
+
   function metFor(typeId) {
     if (T && T.MODES[typeId]) return T.MODES[typeId].met;
     const ex = (D.EXERCISES || []).find(x => x.id === typeId);
@@ -528,6 +565,7 @@
       this.bindPlan();
       this.bindRecipes();
       this.bindCommunity();
+      this.bindDashboard();
       this.bindKcal();
       this.bindExercise();
       this.bindFitness();
@@ -1172,6 +1210,162 @@
         : '<div class="feed-empty-inline">饮食社区还没有动态，来发第一条吧。</div>';
     },
 
+    /* ---------- 首页今日总览 ---------- */
+    bindDashboard() {
+      const dashDate = $('#dashDate');
+      if (dashDate) dashDate.textContent = todayStr() + ' · ' + ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date().getDay()];
+
+      const wForm = $('#weightForm');
+      if (wForm) {
+        $('#weightDate').value = todayStr();
+        const goal = S.getWeightGoal();
+        if (goal) $('#weightGoal').value = goal;
+        wForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const date = $('#weightDate').value;
+          const kg = +$('#weightValue').value;
+          if (!date) { this.showToast('请选择日期', 'warn'); return; }
+          if (!(kg >= 20 && kg <= 300)) { this.showToast('请输入 20-300 kg 的体重', 'warn'); return; }
+          const goalVal = +$('#weightGoal').value;
+          if (goalVal >= 20 && goalVal <= 300) S.setWeightGoal(goalVal);
+          S.addWeight({ date, weight: kg, at: Date.now() });
+          $('#weightValue').value = '';
+          this.renderDashboard();
+          this.showToast('体重已记录', 'success');
+        });
+      }
+
+      const dForm = $('#diaryForm');
+      if (dForm) {
+        $('#diaryDate').value = todayStr();
+        $('#diaryDate').addEventListener('change', () => this.renderDiary());
+        dForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const name = $('#diaryName').value.trim();
+          const kcal = +$('#diaryKcal').value;
+          if (!name) { this.showToast('请填写食物名称', 'warn'); return; }
+          if (!(kcal >= 0 && kcal <= 5000)) { this.showToast('请输入合理的热量', 'warn'); return; }
+          const date = $('#diaryDate').value || todayStr();
+          S.addFoodEntry({ id: 'f' + Date.now() + Math.random().toString(36).slice(2, 6), date, time: nowTime(), meal: inferMeal(), name, kcal: Math.round(kcal), source: 'manual' });
+          $('#diaryName').value = ''; $('#diaryKcal').value = '';
+          this.renderDashboard();
+          this.showToast('已补记到饮食日记', 'success');
+        });
+      }
+      this.renderDashboard();
+    },
+
+    /** 把识别出的食物写入饮食日记 */
+    logRecognizedFood(foods, meal) {
+      const t = sumAIFoods(foods);
+      const kcal = Math.round(t.kcal);
+      if (!kcal && !(t.p || t.c || t.f)) { this.showToast('识别结果没有热量数据，无法记录', 'warn'); return; }
+      const names = foods.slice(0, 4).map(f => f.name).join('、');
+      S.addFoodEntry({
+        id: 'f' + Date.now() + Math.random().toString(36).slice(2, 6),
+        date: todayStr(), time: nowTime(), meal: meal || inferMeal(),
+        name: names + (foods.length > 4 ? ' 等' : ''),
+        note: foods.map(f => f.name + ' ' + f.grams + 'g').join('，'),
+        kcal, p: Math.round(t.p), c: Math.round(t.c), f: Math.round(t.f), source: 'photo'
+      });
+      const diaryDate = $('#diaryDate');
+      if (diaryDate) diaryDate.value = todayStr();
+      this.renderDashboard();
+      this.showToast('已记入今日饮食日记', 'success');
+    },
+
+    renderDashboard() {
+      this.renderEnergy();
+      this.renderWeightCard();
+      this.renderDiary();
+    },
+
+    renderEnergy() {
+      const box = $('#dashEnergy');
+      if (!box) return;
+      const plan = S.getPlan();
+      const target = plan && plan.target ? Math.round(Number(plan.target.kcal) || 0) : 0;
+      const intake = S.getFoodsByDate(todayStr()).reduce((s, e) => s + (Number(e.kcal) || 0), 0);
+      const burn = S.getTodayLogs().reduce((s, e) => s + (Number(e.kcal) || 0), 0);
+      const left = target ? target + burn - intake : 0;
+      $('#energyTarget').textContent = target ? target : '—';
+      $('#energyIntake').textContent = intake;
+      $('#energyBurn').textContent = burn;
+      $('#energyLeft').textContent = target ? (left >= 0 ? left : 0) : '—';
+      $('#energyLeft').style.color = target && left < 0 ? '#c0392b' : '';
+      const fill = $('#energyFill');
+      if (target) {
+        const pct = Math.max(0, Math.min(100, intake / (target + burn) * 100));
+        fill.style.width = pct.toFixed(1) + '%';
+        fill.style.background = intake > target + burn ? '#c0392b' : '#1d1d1f';
+      } else {
+        fill.style.width = '0%';
+      }
+      const foot = $('#energyFoot');
+      if (!target) foot.textContent = '生成专属计划后这里会显示目标热量。';
+      else if (left < 0) foot.textContent = '今天已超出目标 ' + Math.abs(left) + ' kcal，晚上清淡些就好。';
+      else if (intake === 0) foot.textContent = '今天还没有记录饮食，拍照识别后可以一键记入。';
+      else foot.textContent = '目标 ' + target + ' + 运动 ' + burn + ' − 已摄入 ' + intake + ' = 还可摄入 ' + left + ' kcal。';
+    },
+
+    renderWeightCard() {
+      const chart = $('#weightChart');
+      if (!chart) return;
+      const weights = S.getWeights();
+      chart.innerHTML = weightChartSVG(weights);
+      const delta = $('#weightDelta');
+      const progress = $('#weightProgress');
+      if (!weights.length) {
+        if (delta) delta.textContent = '';
+        progress.innerHTML = '';
+        return;
+      }
+      const first = weights[0], last = weights[weights.length - 1];
+      const diff = +(last.weight - first.weight).toFixed(1);
+      if (delta) delta.textContent = diff < 0 ? '较首次 −' + Math.abs(diff) + ' kg' : diff > 0 ? '较首次 +' + diff + ' kg' : '与首次持平';
+      const goal = S.getWeightGoal();
+      const start = first.weight, current = last.weight;
+      if (!goal || Math.abs(goal - start) < 0.05) {
+        progress.innerHTML = '<div class="wp-row"><span>起始 ' + start + ' kg</span><span>当前 <b>' + current + ' kg</b></span></div>';
+        return;
+      }
+      const total = start - goal;
+      const done = start - current;
+      let pct = total !== 0 ? Math.round(done / total * 100) : 100;
+      pct = Math.max(0, Math.min(100, pct));
+      const milestones = pct >= 100 ? '🎉 目标达成！' : pct >= 75 ? '就快到了，保持住' : pct >= 50 ? '已经走完一半' : pct >= 25 ? '第一步迈出去了' : '慢慢来，会到的';
+      progress.innerHTML = `<div class="wp-row"><span>起始 <b>${start}</b></span><span>当前 <b>${current}</b></span><span>目标 <b>${goal}</b> kg</span></div>
+        <div class="energy-track"><div class="energy-fill" style="width:${pct}%"></div></div>
+        <div class="wp-note">已完成 ${pct}% · ${milestones}</div>`;
+    },
+
+    renderDiary() {
+      const list = $('#diaryList');
+      if (!list) return;
+      const date = ($('#diaryDate') && $('#diaryDate').value) || todayStr();
+      const entries = S.getFoodsByDate(date);
+      const count = $('#diaryCount');
+      if (count) count.textContent = entries.length ? entries.length + ' 条记录' : '';
+      if (!entries.length) {
+        list.innerHTML = '<div class="diary-empty">这一天还没有饮食记录。</div>';
+        return;
+      }
+      const total = entries.reduce((s, e) => s + (Number(e.kcal) || 0), 0);
+      list.innerHTML = `<div class="diary-total">当日合计 <b>${total}</b> kcal</div>` + entries.map(e => `
+        <div class="diary-item" data-id="${esc(e.id)}">
+          <div class="diary-info"><b>${esc(e.meal || '')} · ${esc(e.name)}</b><small>${esc(e.time || '')} · ${esc(e.source === 'photo' ? '拍照识别' : '手动补记')}${e.note ? ' · ' + esc(e.note) : ''}</small></div>
+          <span class="diary-kcal">${esc(e.kcal || 0)} kcal</span>
+          <button type="button" class="diary-del" title="删除">删除</button>
+        </div>`).join('');
+      $$('#diaryList .diary-del').forEach(btn => btn.addEventListener('click', () => {
+        const id = btn.closest('.diary-item').getAttribute('data-id');
+        if (!confirm('删除这条饮食记录？')) return;
+        S.deleteFoodEntry(id);
+        this.renderDashboard();
+        this.showToast('已删除');
+      }));
+    },
+
     /* ---------- 首页拍照测热量 ---------- */
     bindKcal() {
       const kcalFile = $('#kcalImage');
@@ -1228,7 +1422,8 @@
           <div class="food-chips">
             ${picks.map((p, i) => `<div class="food-chip"><b>${esc(p.name)}</b><input type="number" class="food-g" data-i="${i}" value="${p.g}" min="0" /><small>g</small></div>`).join('')}
           </div>
-          <p class="kcal-note">⚠️ 本地智能引擎基于照片色调的启发式估算，仅供粗略参考。调整克数可获得更贴近的结果。</p>`;
+          <p class="kcal-note">⚠️ 本地智能引擎基于照片色调的启发式估算，仅供粗略参考。调整克数可获得更贴近的结果。</p>
+          <button type="button" class="btn-dark log-diary-btn" id="logFoodBtn">＋ 记入今日饮食日记</button>`;
         $$('#kcalResult .food-g').forEach(inp => inp.addEventListener('change', () => {
           const i = +inp.getAttribute('data-i');
           picks[i].g = Math.max(0, +inp.value || 0);
@@ -1238,6 +1433,13 @@
           const macros = $('#kcalResult .kcal-macros').querySelectorAll('b');
           if (macros.length === 3) { macros[0].textContent = est.p + 'g'; macros[1].textContent = est.c + 'g'; macros[2].textContent = est.f + 'g'; }
         }));
+        const logBtn = $('#logFoodBtn');
+        if (logBtn) logBtn.addEventListener('click', () => {
+          const est = E.estimateMeal(picks);
+          const foods = picks.map(p => ({ name: p.name, grams: p.g, kcal: est.kcal / Math.max(1, picks.length), p: est.p / Math.max(1, picks.length), c: est.c / Math.max(1, picks.length), f: est.f / Math.max(1, picks.length) }));
+          this.logRecognizedFood(foods, inferMeal());
+          logBtn.textContent = '✓ 已记入日记'; logBtn.disabled = true;
+        });
       };
       draw();
     },
@@ -1258,7 +1460,8 @@
           <div class="food-chips">
             ${foods.map((p, i) => `<div class="food-chip"><b>${esc(p.name)}</b><input type="number" class="food-g" data-i="${i}" value="${p.grams}" min="0" /><small>g</small></div>`).join('')}
           </div>
-          <p class="kcal-note">AI 视觉模型的估算仅供参考，实际热量因烹饪方式、食材差异会有浮动。调整克数可获得更贴近的结果。</p>`;
+          <p class="kcal-note">AI 视觉模型的估算仅供参考，实际热量因烹饪方式、食材差异会有浮动。调整克数可获得更贴近的结果。</p>
+          <button type="button" class="btn-dark log-diary-btn" id="logFoodBtn">＋ 记入今日饮食日记</button>`;
         $$('#kcalResult .food-g').forEach(inp => inp.addEventListener('change', () => {
           const i = +inp.getAttribute('data-i');
           foods[i].grams = Math.max(1, +inp.value || 0);
@@ -1272,6 +1475,11 @@
             macros[2].textContent = Math.round(s.f) + 'g';
           }
         }));
+        const logBtn = $('#logFoodBtn');
+        if (logBtn) logBtn.addEventListener('click', () => {
+          this.logRecognizedFood(foods, inferMeal());
+          logBtn.textContent = '✓ 已记入日记'; logBtn.disabled = true;
+        });
       };
       paint();
     },
@@ -1325,6 +1533,7 @@
         });
         $('#checkinNote').value = '';
         this.renderFitness();
+        if (this.renderEnergy) this.renderEnergy();
         this.showToast('打卡成功，继续保持！', 'success');
       });
 
@@ -1390,6 +1599,7 @@
       };
       S.addLog(entry);
       this.renderFitness();
+      if (this.renderEnergy) this.renderEnergy();
       const box = $('#trackFinish');
       box.hidden = false;
       box.innerHTML = `
@@ -1438,6 +1648,7 @@
         if (!confirm('删除这条打卡记录？')) return;
         S.deleteLog(id);
         this.renderFitness();
+        if (this.renderEnergy) this.renderEnergy();
         this.showToast('已删除');
       }));
 

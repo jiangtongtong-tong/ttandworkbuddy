@@ -13,7 +13,10 @@
     EXERCISE: 'balance_exercise',
     POSTS: 'balance_posts',
     SPORT_POSTS: 'balance_sport_posts',
-    LOG: 'balance_log'
+    LOG: 'balance_log',
+    FOODLOG: 'balance_foodlog',
+    WEIGHT: 'balance_weight',
+    WEIGHT_GOAL: 'balance_weight_goal'
   };
 
   function read(key, fallback) {
@@ -178,6 +181,38 @@
       return this.getLog().filter(e => e.date === today);
     },
     getTodayLog() { return this.getTodayLogs()[0] || null; },
+
+    // ---- 饮食日记（个人，按用户隔离）----
+    getFoodLog() { return read(this._userKey(KEY.FOODLOG), []); },
+    addFoodEntry(entry) {
+      const log = this.getFoodLog();
+      log.unshift(entry);
+      write(this._userKey(KEY.FOODLOG), log.slice(0, 200));
+      return log;
+    },
+    deleteFoodEntry(id) {
+      const log = this.getFoodLog().filter(e => e.id !== id);
+      write(this._userKey(KEY.FOODLOG), log);
+      return log;
+    },
+    getFoodsByDate(date) { return this.getFoodLog().filter(e => e.date === (date || localDate())); },
+
+    // ---- 体重记录（个人，按用户隔离）----
+    getWeights() { return read(this._userKey(KEY.WEIGHT), []); },
+    addWeight(entry) {
+      const list = this.getWeights().filter(w => w.date !== entry.date); // 同一天覆盖
+      list.push(entry);
+      list.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+      write(this._userKey(KEY.WEIGHT), list.slice(-180));
+      return list;
+    },
+    deleteWeight(date) {
+      const list = this.getWeights().filter(w => w.date !== date);
+      write(this._userKey(KEY.WEIGHT), list);
+      return list;
+    },
+    getWeightGoal() { return read(this._userKey(KEY.WEIGHT_GOAL), null); },
+    setWeightGoal(kg) { write(this._userKey(KEY.WEIGHT_GOAL), Number(kg) || null); },
 
     resetAll() {
       Object.values(KEY).forEach(k => {
