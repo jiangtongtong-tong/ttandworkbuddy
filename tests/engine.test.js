@@ -58,6 +58,21 @@ describe('智能引擎', () => {
     }
   });
 
+  test('generateDayMenu 支持三餐且各餐食材不重叠', () => {
+    const E = createContext().BalanceEngine;
+    const menu = E.generateDayMenu(PROFILE, 2000, { meals: ['早餐', '午餐', '晚餐'] });
+    assert.equal(menu.length, 3);
+    assert.equal(menu.map(r => r.meal).join(','), '早餐,午餐,晚餐');
+    assert.equal(new Set(menu.map(r => r.name)).size, 3, '三餐菜名不应重复');
+    const seen = new Set();
+    for (const r of menu) {
+      for (const it of r.items) {
+        assert.equal(seen.has(it.food), false, it.food + ' 不应出现在两餐中');
+        seen.add(it.food);
+      }
+    }
+  });
+
   test('generateDayMenu 严格忌口下绝不返回过敏或疾病忌口食材', () => {
     const E = createContext().BalanceEngine;
     const strict = {

@@ -134,8 +134,11 @@
     };
   }
 
-  /** 按目标热量生成一天菜谱（早/午/晚/加餐） */
-  function generateDayMenu(profile, targetKcal) {
+  /** 按目标热量生成一天菜谱；options.meals 可指定早/午/晚三餐或含加餐的四餐 */
+  function generateDayMenu(profile, targetKcal, options) {
+    const opts = options || {};
+    const meals = opts.meals && opts.meals.length ? opts.meals.slice()
+      : ['早餐', '午餐', '晚餐', '加餐'];
     const kcal = targetKcal || calcTarget(profile).kcal;
     const avoid = collectAvoidIds(profile);
     const hardAvoid = collectHardAvoidIds(profile);   // 过敏 / 疾病忌口，绝不放宽
@@ -154,20 +157,52 @@
 
     const role = ROLES[profile.role] || ROLES.office;
     const canCook = role.canCook;                 // 上班族/居家 → 可自己做饭 → 丰盛
-    const meals = ['早餐', '午餐', '晚餐', '加餐'];
-    const ratio = canCook ? [0.25, 0.33, 0.30, 0.12] : [0.26, 0.32, 0.29, 0.13];
-    // 可自己做饭时，正餐额外加一份配菜（从忌口外的蔬果/蛋白里挑），让菜谱更丰盛
+    const ratio = meals.length === 4
+      ? (canCook ? [0.25, 0.33, 0.30, 0.12] : [0.26, 0.32, 0.29, 0.13])
+      : [0.28, 0.40, 0.32];
+    // 可自己做饭时，正餐额外加一份配菜（从忌口外、且前面餐次没用过的食材里挑）
     const ADDONS = ['avocado', 'tomato', 'spinach', 'broccoli', 'egg', 'blueberry', 'almond', 'carrot'];
 
     const used = new Set();
+    const usedFoods = new Set();
     const result = [];
 
+    // 先尝试为各餐挑一组食材完全不重复的菜谱；挑不到再退回贪心选择
+    const overlaps = r => r.items.some(i => usedFoods.has(i.food));
+    function search(idx, picked) {
+      if (idx === meals.length) return true;
+      const meal = meals[idx];
+      let candidates = pool.filter(r => r.meal === meal && !used.has(r.id) && !overlaps(r));
+      if (!candidates.length) candidates = pool.filter(r => !used.has(r.id) && !overlaps(r));
+      candidates = candidates.slice().sort(() => Math.random() - 0.5);
+      for (const recipe of candidates) {
+        used.add(recipe.id);
+        recipe.items.forEach(i => usedFoods.add(i.food));
+        picked[idx] = recipe;
+        if (search(idx + 1, picked)) return true;
+        used.delete(recipe.id);
+        recipe.items.forEach(i => usedFoods.delete(i.food));
+        picked[idx] = null;
+      }
+      return false;
+    }
+    const picked = new Array(meals.length);
+    if (!search(0, picked)) {
+      used.clear();
+      usedFoods.clear();
+      meals.forEach((meal, idx) => {
+        let candidates = pool.filter(r => r.meal === meal && !used.has(r.id));
+        if (!candidates.length) candidates = pool.filter(r => !used.has(r.id));
+        if (!candidates.length) candidates = pool;
+        const recipe = candidates[Math.floor(Math.random() * candidates.length)];
+        used.add(recipe.id);
+        recipe.items.forEach(i => usedFoods.add(i.food));
+        picked[idx] = recipe;
+      });
+    }
+
     meals.forEach((meal, idx) => {
-      let candidates = pool.filter(r => r.meal === meal && !used.has(r.id));
-      if (!candidates.length) candidates = pool.filter(r => !used.has(r.id));
-      if (!candidates.length) candidates = pool;
-      const recipe = candidates[Math.floor(Math.random() * candidates.length)];
-      used.add(recipe.id);
+      const recipe = picked[idx];
 
       const baseKcal = recipeKcal(recipe);
       const targetMealKcal = kcal * ratio[idx];
@@ -182,11 +217,13 @@
 
       // 丰盛加料：可做饭的正餐追加 1 份安全配菜
       if (canCook && (meal === '午餐' || meal === '晚餐')) {
-        const safeAddons = ADDONS.filter(id => !avoid.has(id) && !recipe.items.some(i => i.food === id));
+        const safeAddons = ADDONS.filter(id => !avoid.has(id) && !usedFoods.has(id) &&
+          !recipe.items.some(i => i.food === id));
         if (safeAddons.length) {
           const pick = safeAddons[Math.floor(Math.random() * safeAddons.length)];
           const f = foodById(pick);
           items.push({ food: f.name, grams: f.cat === 'fat' ? 10 : 60 });
+          usedFoods.add(pick);
         }
       }
 
