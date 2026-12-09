@@ -5,7 +5,9 @@
   "description": "balance - 纯静态减脂健康管理平台（专属计划 / AI 菜谱 / 今日总览 / 饮水 / 收藏购物清单 / 每周报告 / 运动轨迹 / 社区）",
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "test:coverage": "node tests/coverage-report.js"
+    "test:coverage": "node tests/coverage-report.js",
+    "test:server": "node --test server/tests/*.test.js",
+    "server": "node server/src/main.js"
   },
   "engines": {
     "node": ">=18"
