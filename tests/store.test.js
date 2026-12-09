@@ -22,6 +22,17 @@ describe('存储层', () => {
     assert.equal(S.checkPassword('1234567').ok, true);
   });
 
+  test('用户名校验拒绝空名、超长与原型污染键', () => {
+    const S = createContext().BalanceStore;
+    assert.equal(S.checkName('').ok, false);
+    assert.equal(S.checkName('   ').ok, false);
+    assert.equal(S.checkName('a'.repeat(25)).ok, false);
+    assert.equal(S.checkName('__proto__').ok, false);
+    assert.equal(S.checkName('constructor').ok, false);
+    assert.equal(S.checkName('小明').ok, true);
+    assert.equal(S.register('__proto__', 'password1').ok, false);
+  });
+
   test('个人数据按用户隔离：计划、菜单、日记、体重、目标互不串号', () => {
     const ctx = createContext();
     const S = ctx.BalanceStore;
@@ -52,6 +63,21 @@ describe('存储层', () => {
     assert.equal(S.getFoodLog()[0].kcal, 300);
     assert.equal(S.getWeightGoal(), 55);
     assert.equal(S.getKcalGoal(), 1500);
+  });
+
+  test('云账号参与个人数据隔离，不同云账号互不串号', () => {
+    const ctx = createContext();
+    const S = ctx.BalanceStore;
+    assert.equal(S.dataUserId(), 'guest');
+    S.savePlan({ target: { kcal: 1111 } });
+    ctx.BalanceCommunityCloud.user = () => ({ id: 'u1' });
+    assert.equal(S.dataUserId(), 'cloud:u1');
+    assert.equal(S.getPlan(), null, '云账号不应看到 guest 数据');
+    S.savePlan({ target: { kcal: 2222 } });
+    ctx.BalanceCommunityCloud.user = () => ({ id: 'u2' });
+    assert.equal(S.getPlan(), null, '不同云账号之间数据隔离');
+    ctx.BalanceCommunityCloud.user = () => ({ id: 'u1' });
+    assert.equal(S.getPlan().target.kcal, 2222);
   });
 
   test('饮食日记：按日期筛选、删除、200 条上限', () => {
@@ -155,5 +181,54 @@ describe('存储层', () => {
     assert.equal(S.requireAuth(), false);
     S.register('u', 'password1');
     assert.equal(S.requireAuth(), true);
+  });
+
+  test('主题偏好本地持久化，支持 light/dark/system 且切换用户不丢失', () => {
+    const ctx = createContext();
+    const S = ctx.BalanceStore;
+    assert.equal(S.getTheme(), 'system');
+    assert.equal(S.setTheme('dark'), 'dark');
+    assert.equal(ctx.localStorage.getItem('balance_theme'), '"dark"');
+    S.register('u1', 'password1');
+    S.logout();
+    S.register('u2', 'password1');
+    assert.equal(S.getTheme(), 'dark');
+    assert.equal(S.setTheme('system'), 'system');
+    assert.equal(S.getTheme(), 'system');
+    assert.equal(S.setTheme('other'), 'system');
+  });
+
+  test('exportData 导出当前账号的个人数据快照', () => {
+    const S = loggedInContext().BalanceStore;
+    S.setKcalGoal(1700);
+    S.setWaterGoal(2200);
+    S.setWeightGoal(62);
+    S.addWeight({ date: '2026-12-07', weight: 65 });
+    S.markRecipeDone({ name: '豆腐沙拉', meal: '午餐' });
+    const data = S.exportData();
+    assert.equal(data.kcalGoal, 1700);
+    assert.equal(data.waterGoal, 2200);
+    assert.equal(data.weightGoal, 62);
+    assert.equal(data.weights.length, 1);
+    assert.equal(data.doneRecipes.length, 1);
+    assert.equal(data.user, 'tester');
+  });
+
+  test('完成食谱按菜名去重并按用户隔离，徽章只解锁一次', () => {
+    const ctx = createContext();
+    const S = ctx.BalanceStore;
+    const dish = { name: '豆腐沙拉', meal: '午餐', kcal: 420 };
+    S.register('u1', 'password1');
+    S.markRecipeDone(dish);
+    S.markRecipeDone(dish);
+    assert.equal(S.getDoneRecipes().length, 1);
+    assert.equal(S.isRecipeDone(dish), true);
+    assert.equal(S.unlockBadge('recipes5', 1000), true);
+    assert.equal(S.unlockBadge('recipes5', 2000), false);
+    assert.equal(S.getBadges().recipes5, 1000);
+    S.logout();
+    S.register('u2', 'password1');
+    assert.equal(S.getDoneRecipes().length, 0);
+    assert.equal(S.getBadges().recipes5, undefined);
   });
 });

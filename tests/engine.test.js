@@ -58,10 +58,46 @@ describe('智能引擎', () => {
     }
   });
 
+  test('generateDayMenu 严格忌口下绝不返回过敏或疾病忌口食材', () => {
+    const E = createContext().BalanceEngine;
+    const strict = {
+      ...PROFILE,
+      diet: 'vegetarian',
+      allergies: ['soy', 'dairy', 'seafood', 'egg', 'peanut', 'gluten']
+    };
+    // 过敏原属于硬约束，即使在候选不足放宽素食偏好时也不能出现
+    const banned = /虾|三文鱼|金枪鱼|鸡蛋|牛奶|酸奶|奶酪|花生|杏仁|核桃|大豆|豆腐|小麦|面条|燕麦/;
+    const menu = E.generateDayMenu(strict, 1800);
+    // 无安全菜谱时返回空数组；有则必须不含任何忌口食材
+    for (const r of menu) {
+      assert.ok(!r.items.some(i => banned.test(i.food)), r.name + ' 不应含忌口食材：' + r.items.map(i => i.food).join(','));
+    }
+    // 疾病忌口同样不能因候选不足被放宽
+    const goutMenu = E.generateDayMenu({ ...PROFILE, conditions: ['gout'] }, 1800);
+    for (const r of goutMenu) {
+      assert.ok(!r.items.some(i => /虾|三文鱼|金枪鱼|牛肉|猪肉|蘑菇/.test(i.food)), r.name + ' 含痛风忌口食材');
+    }
+  });
+
   test('generateDayMenu 在学生身份下追加食堂友好标签', () => {
     const E = createContext().BalanceEngine;
     const menu = E.generateDayMenu({ ...PROFILE, role: 'student' }, 1800);
     assert.ok(menu.every(r => r.tags.includes('食堂友好')));
+  });
+
+  test('recommendLocal 按部位推荐，器械不足只放宽器械不放宽部位', () => {
+    const E = createContext().BalanceEngine;
+    Object.keys(E.BODY_PARTS).forEach(part => {
+      const list = E.recommendLocal(part, 'gym', 5);
+      assert.ok(list.length >= 3, part + ' 至少应有 3 个动作');
+      assert.ok(list.every(x => x.parts.indexOf(part) >= 0), part + ' 不应混入其他部位动作');
+      assert.ok(list.every(x => x.name && x.sets && x.tip), '动作信息应完整');
+    });
+    const none = E.recommendLocal('back', 'none', 5);
+    assert.ok(none.every(x => /无需器械|瑜伽垫/.test(x.equip)), '无器械条件不应推荐哑铃动作');
+    const gym = E.recommendLocal('back', 'gym', 5);
+    assert.ok(gym.some(x => x.equip === '哑铃'), '健身房条件应包含哑铃动作');
+    assert.equal(E.recommendLocal('unknown', 'gym', 5).length, 0);
   });
 
   test('recipeKcal 与 estimateMeal 对同一份食材给出一致热量', () => {
@@ -115,5 +151,39 @@ describe('智能引擎', () => {
     assert.equal(stats.brightness, 0.5);
     assert.equal(stats.green, 0.5);
     assert.equal(stats.warm, 0.5);
+  });
+
+  test('calcRecordStreak 合并运动/饮食/体重/饮水四类记录', () => {
+    const now = new Date('2026-12-07T12:00:00').getTime();
+    const E = createContext({ now }).BalanceEngine;
+    const data = {
+      logs: [{ date: '2026-12-07' }],
+      food: [{ date: '2026-12-06' }],
+      weights: [{ date: '2026-12-05' }],
+      water: [{ date: '2026-12-04' }]
+    };
+    assert.equal(E.calcRecordStreak(data, now), 4);
+    assert.equal(E.calcRecordStreak({ logs: [{ date: '2026-12-06' }] }, now), 1, '今天未记录时从昨天起算');
+    assert.equal(E.calcRecordStreak({}, now), 0);
+  });
+
+  test('achievementStatus 区分达标与已解锁，并按目标截断进度', () => {
+    const now = new Date('2026-12-07T12:00:00').getTime();
+    const E = createContext({ now }).BalanceEngine;
+    const days = ['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02',
+      '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06'];
+    const data = {
+      logs: days.slice(-7).map(date => ({ date })),
+      doneRecipes: Array.from({ length: 7 }, (_, i) => ({ name: '菜' + i }))
+    };
+    const fresh = E.achievementStatus(data, {}, now);
+    assert.equal(fresh.length, 2);
+    assert.equal(fresh.map(a => a.id).join(','), 'streak7,recipes5');
+    assert.ok(fresh.every(a => a.reached && !a.unlocked));
+    assert.equal(fresh.map(a => a.value).join(','), '7,5', '进度不超过目标值');
+    const saved = E.achievementStatus(data, { streak7: 1234 }, now);
+    assert.equal(saved[0].unlocked, true);
+    assert.equal(saved[0].unlockedAt, 1234);
+    assert.equal(saved[1].unlocked, false);
   });
 });

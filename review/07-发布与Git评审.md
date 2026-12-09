@@ -22,11 +22,11 @@
 
 ```bash
 # 校验脚本含新逻辑
-curl -s "https://balance-ai-recipes.app.workbuddy.host/assets/js/app.js?sharecode=NUR2YYPRCK" \
+curl -s "https://balance-ai-recipes.app.workbuddy.host/assets/js/app.js?sharecode=<分享码>" \
   | grep -o "新功能关键字"
 
 # 校验 HTML 含新元素
-curl -s "https://balance-ai-recipes.app.workbuddy.host/?sharecode=NUR2YYPRCK" \
+curl -s "https://balance-ai-recipes.app.workbuddy.host/?sharecode=<分享码>" \
   | grep -o 'id="新元素id"'
 ```
 

@@ -3,7 +3,7 @@
  *
  * 合规要点：
  *  - 只使用高德地图；Key 与安全密钥 jscode 由使用者自行申请，
- *    前端只保留显式占位符（index.html 的 BALANCE_AMAP_KEY / BALANCE_AMAP_SECURITY_CODE）。
+ *    当前 index.html 内为实际使用值（非占位符），依赖域名白名单并需尽快轮换。
  *  - 浏览器定位为 WGS-84，绘制到高德地图前转换为 GCJ-02。
  *  - 个人定位坐标仅存于本机 localStorage，不上传、不公开到社区。
  *  - 未替换占位符时自动降级为「轨迹示意图」，仍可记录距离/速度/热量。

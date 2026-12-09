@@ -235,6 +235,7 @@
 
     /** 上传照片到共享目录，返回对象 path */
     async uploadImage(dataUrl) {
+      if (String(dataUrl || '').length > 14 * 1024 * 1024) throw new Error('图片过大');
       const c = client();
       if (!c || !c.storage) throw new Error('存储组件未就绪');
       const user = this.user();

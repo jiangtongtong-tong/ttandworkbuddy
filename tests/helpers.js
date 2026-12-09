@@ -19,8 +19,8 @@ const SRC = path.join(ROOT, 'assets', 'js');
 
 /** 加载顺序即依赖顺序：数据 → 引擎/存储/云服务 → 主控 */
 const SOURCE_ORDER = [
-  'cloud-config.js',
   'workbuddy-cloud-sdk.js',
+  'cloud-config.js',
   'data.js',
   'engine.js',
   'store.js',
@@ -188,9 +188,9 @@ function createContext(options = {}) {
           '    pickRecipeImages, imageCandidates, hashText, buildRecipeDesc, calcMacros,',
           '    toNumber, positiveInt, normalizeGrams, fixTags, polishLocalMeal,',
           '    normalizeMeal, normalizeMenuResult, isTooSimilar, diversifyWithLocal,',
-          '    buildRecipeContext, buildRecipeUserText, aiErrorMessage, calcStreak,',
+          '    buildRecipeContext, buildRecipeUserText, avoidFoodNames, reconcileMenuKcal, aiErrorMessage, calcStreak,',
           '    inferMeal, weightChartSVG, metFor, labelFor, dateStr, todayStr, nowTime,',
-          '    esc, isImageFile, pad2',
+          '    esc, isImageFile, validateImageFile, buildOfflineFeedRows, pad2',
           '  };',
           '  global.BalanceApp = App;'
         ].join('\n')
