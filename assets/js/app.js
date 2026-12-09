@@ -563,7 +563,7 @@
   }
 
   /** 统一的 LLM 文本请求：SDK 强制 stream:true，这里聚合流式片段 */
-  async function askLLM(systemText, userText, extraSystem) {
+  async function askLLM(systemText, userText, extraSystem, jsonMode) {
     const cloud = getCloud();
     if (!cloud) throw new Error('SDK_UNAVAILABLE');
     const model = (global.BalanceCloudConfig && global.BalanceCloudConfig.recipeModel) || 'auto';
@@ -572,9 +572,10 @@
       messages: [
         { role: 'system', content: systemText + (extraSystem ? ' ' + extraSystem : '') },
         { role: 'user', content: userText }
-      ],
-      response_format: { type: 'json_object' }
+      ]
     };
+    // 菜谱/识别需要 JSON 输出；教练问答用纯文本，避免模型返回 JSON 包裹
+    if (jsonMode !== false) base.response_format = { type: 'json_object' };
     return collectAnswer(cloud.llm.chat.completions.create(Object.assign({ stream: true }, base)));
   }
 
@@ -631,6 +632,113 @@
     if (!days.has(dateStr(d))) d.setDate(d.getDate() - 1);
     while (days.has(dateStr(d))) { n++; d.setDate(d.getDate() - 1); }
     return n;
+  }
+
+  /** 从文本里提取 #话题# 或 #话题，去重并限制长度；用于社区话题筛选 */
+  function parseTopics(text) {
+    const found = String(text || '').match(/#([^\s#,，。!！?？#]{1,16})#?/g) || [];
+    const out = [];
+    found.forEach(t => {
+      const tag = t.replace(/^#|#$/g, '').trim();
+      if (tag && out.indexOf(tag) < 0) out.push(tag);
+    });
+    return out.slice(0, 6);
+  }
+
+  /** 文本里的话题渲染成可点击标签（data-topic），其余部分保持转义 */
+  function renderTopicText(text) {
+    const src = String(text || '');
+    const re = /#([^\s#,，。!！?？#]{1,16})#?/g;
+    let html = '', last = 0, m;
+    while ((m = re.exec(src)) !== null) {
+      html += esc(src.slice(last, m.index));
+      html += '<span class="inline-topic" data-topic="' + esc(m[1]) + '">#' + esc(m[1]) + '</span>';
+      last = m.index + m[0].length;
+    }
+    html += esc(src.slice(last));
+    return html.replace(/\n/g, '<br />');
+  }
+
+  /** 社区动态筛选：keyword 命中文本/作者/话题，topic 命中话题，sort=new|hot */
+  function filterFeedRows(rows, opts) {
+    const o = opts || {};
+    let list = (rows || []).slice();
+    const kw = String(o.query || '').trim().toLowerCase();
+    if (kw) {
+      list = list.filter(p =>
+        String(p.text || '').toLowerCase().indexOf(kw) >= 0 ||
+        String(p.author || '').toLowerCase().indexOf(kw) >= 0 ||
+        (p.topics || []).some(t => t.toLowerCase().indexOf(kw) >= 0) ||
+        String(p.sport || '').toLowerCase().indexOf(kw) >= 0
+      );
+    }
+    if (o.topic) list = list.filter(p => (p.topics || []).indexOf(o.topic) >= 0);
+    if (o.sort === 'hot') {
+      list.sort((a, b) => hotScore(b) - hotScore(a));
+    }
+    return list;
+  }
+
+  function hotScore(p) {
+    const replies = Array.isArray(p.comments) ? p.comments.length : 0;
+    return (Number(p.likes) || 0) * 3 + replies * 2 +
+      (Number(p.saves) || 0) * 2 + (Number(p.shares) || 0);
+  }
+
+  /**
+   * 挑战赛定义：progress 从本地数据计算（0-1），unit 为目标天数。
+   * 纯函数便于单测；实际进度在 renderChallenges 里注入。
+   */
+  const CHALLENGES = [
+    { id: 'move7', icon: '🏃', name: '7 天运动挑战', desc: '连续 7 天完成一次运动打卡，让身体先动起来。', goal: 7, kind: 'log' },
+    { id: 'water14', icon: '💧', name: '14 天饮水打卡', desc: '每天喝够目标水量，坚持两周养成习惯。', goal: 14, kind: 'water' },
+    { id: 'weight30', icon: '⚖️', name: '30 天体重记录', desc: '每天记录体重，用趋势而非单日数字衡量进步。', goal: 30, kind: 'weight' }
+  ];
+
+  /** 统计某挑战的当前进度天数（基于本地记录，Unique 日期） */
+  function challengeProgress(kind, data) {
+    const d = data || {};
+    let dates = [];
+    if (kind === 'log') dates = (d.logs || []).map(x => x.date).filter(Boolean);
+    else if (kind === 'water') dates = (d.water || []).map(x => x.date).filter(Boolean);
+    else if (kind === 'weight') dates = (d.weights || []).map(x => x.date).filter(Boolean);
+    return new Set(dates).size;
+  }
+
+  /** 社区贡献榜：按 owner 聚合发帖/获赞/回复，score = 发帖*5 + 获赞*2 + 回复 */
+  function rankContributors(rows) {
+    const map = Object.create(null);
+    (rows || []).forEach(r => {
+      const name = r.owner_name || 'balance 用户';
+      if (!map[name]) map[name] = { name: name, posts: 0, likes: 0, comments: 0 };
+      if (r.kind === 'post') map[name].posts++;
+      else if (r.kind === 'comment') map[name].comments++;
+      else if (r.kind === 'reaction' && r.category === 'like') map[name].likes++;
+    });
+    return Object.keys(map).map(k => {
+      const m = map[k];
+      m.score = m.posts * 5 + m.likes * 2 + m.comments;
+      return m;
+    }).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)).slice(0, 10);
+  }
+
+  /** 从文本中提取 @提及 的名字（去重，最多 5 个） */
+  function parseMentions(text) {
+    const found = String(text || '').match(/@([^\s@#,，。!！?？]{1,20})/g) || [];
+    const out = [];
+    found.forEach(m => {
+      const name = m.slice(1).trim();
+      if (name && out.indexOf(name) < 0) out.push(name);
+    });
+    return out.slice(0, 5);
+  }
+
+  /** 统计话题热度：出现次数降序，最多 8 个 */
+  function rankTopics(rows) {
+    const counter = Object.create(null);
+    (rows || []).forEach(p => (p.topics || []).forEach(t => { counter[t] = (counter[t] || 0) + 1; }));
+    return Object.keys(counter).map(t => ({ tag: t, count: counter[t] }))
+      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)).slice(0, 8);
   }
 
   /** 按当前时间推断餐次，用于手动补记 */
@@ -715,6 +823,10 @@
       this.cloudCache = [];        // 云端社区原始行
       this.imageUrls = {};         // image_path -> 临时签名 URL
       this.offlineFeed = false;    // 云端社区不可用时启用本地兜底
+      this.feedState = {           // 社区搜索 / 排序 / 话题筛选状态
+        food: { query: '', topic: '', sort: 'new' },
+        sport: { query: '', topic: '', sort: 'new' }
+      };
       this.weightRange = 30;       // 体重曲线默认看近 30 天
       this.themeMode = S.getTheme();      // light / dark / system
       this.applyTheme(this.themeMode, false); // 恢复本地主题偏好（不重复写入）
@@ -725,6 +837,9 @@
       this.bindPlan();
       this.bindRecipes();
       this.bindCommunity();
+      this.bindNotifications();
+      this.bindFeedToolbar('food');
+      this.bindFeedToolbar('sport');
       this.bindWellness();
       this.bindDashboard();
       this.bindKcal();
@@ -732,6 +847,8 @@
       this.bindFitness();
       this.bindSettings();
       this.bindSportCommunity();
+      this.bindChallenges();
+      this.bindCoach();
       this.bindMisc();
       this.bindNoteEntries();
       this.refreshAuthUI();
@@ -781,7 +898,9 @@
       return posts.map(p => ({
         id: p.id,
         author: p.owner_name || 'balance 用户',
-        own: uid && p.owner_id === uid,
+        ownerId: p.owner_id || '',
+        own: !!uid && p.owner_id === uid,
+        streak: !!uid && p.owner_id === uid ? calcStreak(S.getLog()) : 0,
         category: p.category || '',
         sport: p.sport || '',
         text: p.text || '',
@@ -791,6 +910,7 @@
           : (p.image_path.indexOf('data:') === 0 ? p.image_path : (this.imageUrls[p.image_path] || ''))),
         emoji: p.emoji || '',
         stats: p.stats || null,
+        topics: parseTopics(p.text),
         time: p.time || this.timeAgo(p.created_at),
         offline: !!p.offline,
         rawId: String(p.id || '').replace(/^offline-/, ''),
@@ -895,6 +1015,8 @@
       if (id === 'sport-community') this.renderSportFeed(this.sportFilter || 'all');
       if (id === 'wellness') this.renderWellness();
       if (id === 'settings') this.renderSettings();
+      if (id === 'challenges') this.renderChallenges();
+      if (id === 'coach') this.renderCoachContext();
     },
 
     bindReveal() {
@@ -1378,9 +1500,159 @@
           submit.disabled = false; submit.textContent = '发布动态';
         }
       });
-      // 事件委托：点赞 / 收藏 / 转发 / 评论
-      $('#feed').addEventListener('click', e => this.onFeedAction(e, 'food', '#feed'));
+      // 事件委托：点赞 / 收藏 / 转发 / 评论 / 话题 / 作者
+      $('#feed').addEventListener('click', e => this.onFeedClick(e, 'food', '#feed'));
       $('#feed').addEventListener('submit', e => this.onCommentSubmit(e, 'food', '#feed'));
+    },
+
+    /** 通知中心：打开时拉取我的通知，未登录提示登录 */
+    bindNotifications() {
+      const btn = $('#notifBtn');
+      const modal = $('#notifModal');
+      if (!btn || !modal) return;
+      $$('[data-close-notif]').forEach(el => el.addEventListener('click', () => { modal.hidden = true; }));
+      btn.addEventListener('click', async () => {
+        if (!(C && C.isLoggedIn())) { this.requireLogin(); return; }
+        modal.hidden = false;
+        const list = $('#notifList');
+        if (list) list.innerHTML = '<div class="author-empty">加载中…</div>';
+        try {
+          const rows = await C.myNotifications();
+          const iconOf = t => t === 'like' ? '♥' : t === 'comment' ? '💬' : t === 'follow' ? '＋' : t === 'mention' ? '@' : t === 'save' ? '★' : '↗';
+          const labelOf = t => t === 'follow' ? '关注' : t === 'mention' ? '提及' : t === 'like' ? '点赞' : t === 'comment' ? '评论' : t === 'save' ? '收藏' : '互动';
+          list.innerHTML = rows.length
+            ? rows.map(r => `<div class="notif-item"><span class="notif-icon">${iconOf(r.category)}</span><div><b>${esc(r.owner_name || 'balance 用户')}</b> ${esc(r.text || labelOf(r.category))}<small>${labelOf(r.category)} · ${esc(this.timeAgo(r.created_at))}</small></div></div>`).join('')
+            : '<div class="author-empty">还没有通知，去社区互动一下吧</div>';
+          const dot = $('#notifDot');
+          if (dot) dot.hidden = true;
+        } catch (err) {
+          list.innerHTML = '<div class="author-empty">通知加载失败，请稍后重试</div>';
+        }
+      });
+    },
+
+    /** feed 区块统一点击入口：话题筛选 / 作者主页 / 互动按钮 */
+    onFeedClick(e, board, selector) {
+      const topic = e.target.closest('.inline-topic');
+      if (topic) {
+        const tag = topic.getAttribute('data-topic') || '';
+        this.feedStateFor(board).topic = tag;
+        this.renderFeedByBoard(board);
+        // 滚动到话题栏，让选中态可见
+        const bar = $(board === 'food' ? '#feedTopics' : '#sportFeedTopics');
+        if (bar) bar.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+      const author = e.target.closest('.author-link');
+      if (author) {
+        this.openAuthorProfile(author.getAttribute('data-author') || '', author.getAttribute('data-owner-id') || '');
+        return;
+      }
+      this.onFeedAction(e, board, selector);
+    },
+
+    /** 绑定社区搜索 / 排序 / 话题栏（两种板块共用） */
+    bindFeedToolbar(board) {
+      const isFood = board === 'food';
+      const search = $(isFood ? '#feedSearch' : '#sportFeedSearch');
+      const sortBox = $(isFood ? '#feedSort' : '#sportFeedSort');
+      const topicBox = $(isFood ? '#feedTopics' : '#sportFeedTopics');
+      const state = this.feedStateFor(board);
+      if (search) {
+        let timer = null;
+        search.addEventListener('input', () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            state.query = search.value.trim();
+            this.renderFeedByBoard(board);
+          }, 180);
+        });
+      }
+      if (sortBox) sortBox.addEventListener('click', e => {
+        const btn = e.target.closest('.sort-btn');
+        if (!btn) return;
+        state.sort = btn.getAttribute('data-sort') || 'new';
+        Array.from(sortBox.querySelectorAll('.sort-btn')).forEach(b => b.classList.toggle('active', b === btn));
+        this.renderFeedByBoard(board);
+      });
+      if (topicBox) {
+        topicBox.addEventListener('click', e => {
+          const chip = e.target.closest('.topic-chip');
+          if (!chip) return;
+          const tag = chip.getAttribute('data-topic') || '';
+          state.topic = state.topic === tag ? '' : tag;
+          Array.from(topicBox.querySelectorAll('.topic-chip')).forEach(c => c.classList.toggle('active', c.getAttribute('data-topic') === state.topic));
+          this.renderFeedByBoard(board);
+        });
+      }
+    },
+
+    /** 打开作者主页：聚合该作者在饮食/运动社区的全部动态与互动数据 */
+    async openAuthorProfile(author, ownerId) {
+      const modal = $('#authorModal');
+      const body = $('#authorProfileBody');
+      if (!modal || !body || !author) return;
+      const posts = this.feedRows('food').concat(this.feedRows('sport'))
+        .filter(p => p.author === author);
+      const likes = posts.reduce((n, p) => n + (Number(p.likes) || 0), 0);
+      const comments = posts.reduce((n, p) => n + (p.comments || []).length, 0);
+      const list = posts.slice(0, 12).map(p =>
+        `<div class="author-post"><b>${p.category === 'sport' || p.sport ? '🏃' : '🍽️'} ${esc(p.author)}</b> · ${esc(p.time)}<br />${renderTopicText(p.text).slice(0, 220)}</div>`
+      ).join('');
+      const me = C && C.user();
+      const isSelf = !!(me && ownerId && me.id === ownerId);
+      const canFollow = !!(C && C.isLoggedIn() && ownerId && !isSelf);
+      let following = false;
+      if (canFollow) following = await C.isFollowing(ownerId);
+      const followBtn = isSelf
+        ? '<span class="topic-none">这是你</span>'
+        : canFollow
+          ? `<button type="button" class="follow-btn${following ? ' following' : ''}" id="authorFollowBtn" data-owner-id="${esc(ownerId)}" data-name="${esc(author)}">${following ? '✓ 已关注' : '＋ 关注'}</button>`
+          : '<span class="topic-none">登录后可关注</span>';
+      body.innerHTML =
+        `<div class="author-head">
+          <div class="post-avatar">${esc(author.charAt(0).toUpperCase())}</div>
+          <div><h3>${esc(author)}</h3><p>balance 社区成员</p></div>
+          <div style="margin-left:auto">${followBtn}</div>
+        </div>
+        <div class="author-stats">
+          <div class="author-stat"><strong>${posts.length}</strong><span>动态</span></div>
+          <div class="author-stat"><strong>${likes}</strong><span>获赞</span></div>
+          <div class="author-stat"><strong>${comments}</strong><span>回复</span></div>
+        </div>
+        <div class="author-subtitle">TA 的动态</div>
+        <div class="author-posts">${list || '<div class="author-empty">这位成员还没有公开动态</div>'}</div>`;
+      const fb = $('#authorFollowBtn');
+      if (fb) fb.addEventListener('click', async () => {
+        fb.disabled = true;
+        try {
+          const res = await C.toggleFollow(fb.getAttribute('data-owner-id'), fb.getAttribute('data-name'));
+          fb.classList.toggle('following', res.active);
+          fb.textContent = res.active ? '✓ 已关注' : '＋ 关注';
+          if (res.active) await C.notify(fb.getAttribute('data-owner-id'), 'follow', '关注了你', null);
+          this.showToast(res.active ? '已关注' : '已取消关注', 'success');
+        } catch (err) { this.showToast(this.cloudErrorMessage(err), 'warn'); }
+        fb.disabled = false;
+      });
+      modal.hidden = false;
+    },
+
+    /** 按板块渲染动态（应用搜索/排序/话题），并刷新话题栏与计数 */
+    renderFeedByBoard(board) {
+      if (board === 'food') this.renderFeed();
+      else this.renderSportFeed(this.sportFilter || 'all');
+    },
+
+    /** 渲染话题栏；点击话题由 bindFeedToolbar 处理 */
+    renderTopics(board, posts) {
+      const box = $(board === 'food' ? '#feedTopics' : '#sportFeedTopics');
+      if (!box) return;
+      const topics = rankTopics(posts);
+      if (!topics.length) { box.innerHTML = '<span class="topic-none">还没有话题，发帖时用 #话题 创建一个吧</span>'; return; }
+      const active = this.feedStateFor(board).topic;
+      box.innerHTML = topics.map(t =>
+        `<button type="button" class="topic-chip${t.tag === active ? ' active' : ''}${t.count >= 3 ? ' topic-hot' : ''}" data-topic="${esc(t.tag)}">#${esc(t.tag)} ${t.count}</button>`
+      ).join('');
     },
 
     /** 对外只显示可行动的固定文案，服务端原始错误只写日志 */
@@ -1416,14 +1688,14 @@
       const comments = (p.comments || []).map(c =>
         `<div class="comment-item"><b>${esc(c.author)}</b>${esc(c.text)}<small>${esc(c.time)}</small></div>`
       ).join('');
-      return `<article class="post-card" data-id="${p.id}" data-offline="${p.offline ? '1' : '0'}" data-raw-id="${esc(p.rawId || p.id)}">
+      return `<article class="post-card" data-id="${p.id}" data-offline="${p.offline ? '1' : '0'}" data-raw-id="${esc(p.rawId || p.id)}" data-owner-id="${esc(p.ownerId)}">
         ${p.offline ? '<span class="post-own-badge">离线示例</span>' : (p.own ? '<span class="post-own-badge">我的</span>' : '')}
         <div class="post-head">
-          <div class="post-avatar">${esc((p.author || 'B').charAt(0).toUpperCase())}</div>
-          <div class="post-meta"><b>${esc(p.author)}</b><span>${esc(p.time)}${!isFood && p.sport ? ' · ' + esc(p.sport) : ''}</span></div>
+          <div class="post-avatar author-link" data-author="${esc(p.author)}" data-owner-id="${esc(p.ownerId)}" role="button" tabindex="0" title="查看作者主页">${esc((p.author || 'B').charAt(0).toUpperCase())}</div>
+          <div class="post-meta"><b class="author-link" data-author="${esc(p.author)}" data-owner-id="${esc(p.ownerId)}" role="button" tabindex="0" title="查看作者主页">${esc(p.author)}</b>${p.own && p.streak > 0 ? `<span class="streak-badge">🔥 ${p.streak}天</span>` : ''}<span>${esc(p.time)}${!isFood && p.sport ? ' · ' + esc(p.sport) : ''}</span></div>
           ${cat}
         </div>
-        ${p.text ? `<p class="post-text">${esc(p.text)}</p>` : ''}
+        ${p.text ? `<p class="post-text">${renderTopicText(p.text)}</p>` : ''}
         ${stats}
         ${media}
         <div class="post-actions">
@@ -1463,8 +1735,16 @@
       }
       if (!this.requireLogin()) return;
       btn.disabled = true;
+      const ownerId = card.getAttribute('data-owner-id') || '';
+      const me = C.user();
       try {
         await C.toggleReaction(board, id, act);
+        // 点赞/收藏/转发时通知作者（取消互动不通知、自己给自己不通知）
+        const wasActive = btn.classList.contains('liked') || btn.classList.contains('saved') || btn.classList.contains('shared');
+        if (!wasActive && ownerId && me && ownerId !== me.id) {
+          const label = act === 'like' ? '赞了你的动态' : act === 'save' ? '收藏了你的动态' : '转发了你的动态';
+          await C.notify(ownerId, act, label, id);
+        }
         await this.loadCloudFeed();
         if (act === 'share') this.showToast('已转发，感谢分享', 'success');
       } catch (err) {
@@ -1497,6 +1777,23 @@
       btn.disabled = true;
       try {
         await C.addComment(board, id, text);
+        // 通知作者；@提及 的成员也通知（按名字在云端缓存里匹配 owner_id）
+        const ownerId = card.getAttribute('data-owner-id') || '';
+        const me = C.user();
+        if (ownerId && me && ownerId !== me.id) {
+          await C.notify(ownerId, 'comment', '回复了你的动态', id);
+        }
+        const mentioned = parseMentions(text);
+        if (mentioned.length && this.cloudCache) {
+          const notified = Object.create(null);
+          mentioned.forEach(name => {
+            const hit = this.cloudCache.find(r => r.kind === 'post' && r.owner_name === name && r.owner_id);
+            if (hit && hit.owner_id !== me.id && !notified[hit.owner_id]) {
+              notified[hit.owner_id] = 1;
+              C.notify(hit.owner_id, 'mention', '在评论中 @了你', id);
+            }
+          });
+        }
         input.value = '';
         await this.loadCloudFeed();
         this.showToast('回复已发布', 'success');
@@ -1506,17 +1803,29 @@
       }
     },
 
+    /** 取社区筛选状态，兼容测试环境未初始化 feedState 的情况 */
+    feedStateFor(board) {
+      if (!this.feedState) this.feedState = {};
+      if (!this.feedState[board]) this.feedState[board] = { query: '', topic: '', sort: 'new' };
+      return this.feedState[board];
+    },
+
     renderFeed() {
       const container = $('#feed');
       if (!container) return;
+      const all = this.feedRows('food');
+      this.renderTopics('food', all);
+      const state = this.feedStateFor('food');
+      const posts = filterFeedRows(all, state);
+      const count = $('#feedCount');
+      if (count) count.textContent = posts.length ? '共 ' + posts.length + ' 条动态' : '';
       if (!this.cloudCache || !this.cloudCache.length) {
         container.innerHTML = '<div class="feed-empty-inline">' + (this.offlineFeed ? '本地示例为空，请检查本地存储或稍后重试。' : '还没有动态，登录后来发第一条吧。') + '</div>';
         return;
       }
-      const posts = this.feedRows('food');
       container.innerHTML = posts.length
         ? posts.map(p => this.postCardHTML(p, 'food')).join('')
-        : '<div class="feed-empty-inline">饮食社区还没有动态，来发第一条吧。</div>';
+        : '<div class="feed-empty-inline">' + (state.query || state.topic ? '没有匹配的动态，试试其他关键词或话题。' : '饮食社区还没有动态，来发第一条吧。') + '</div>';
     },
 
     /* ---------- 首页今日总览 ---------- */
@@ -2488,18 +2797,141 @@
         }
       });
 
-      $('#sportFeed').addEventListener('click', e => this.onFeedAction(e, 'sport', '#sportFeed'));
+      $('#sportFeed').addEventListener('click', e => this.onFeedClick(e, 'sport', '#sportFeed'));
       $('#sportFeed').addEventListener('submit', e => this.onCommentSubmit(e, 'sport', '#sportFeed'));
     },
 
     renderSportFeed(filter) {
       const container = $('#sportFeed');
       if (!container) return;
-      let posts = this.feedRows('sport');
+      const all = this.feedRows('sport');
+      this.renderTopics('sport', all);
+      const state = this.feedStateFor('sport');
+      let posts = filterFeedRows(all, state);
       if (filter && filter !== 'all') posts = posts.filter(p => p.category === filter);
+      const count = $('#sportFeedCount');
+      if (count) count.textContent = posts.length ? '共 ' + posts.length + ' 条动态' : '';
       container.innerHTML = posts.length
         ? posts.map(p => this.postCardHTML(p, 'sport')).join('')
-        : '<div class="empty-state wide"><div class="empty-icon">🏃</div><h3>这个分类还没有动态</h3><p>来发第一条吧。</p></div>';
+        : '<div class="empty-state wide"><div class="empty-icon">🏃</div><h3>' + (state.query || state.topic ? '没有匹配的动态' : '这个分类还没有动态') + '</h3><p>' + (state.query || state.topic ? '试试其他关键词或话题。' : '来发第一条吧。') + '</p></div>';
+    },
+
+    /* ---------- 挑战赛 / 贡献榜 ---------- */
+    bindChallenges() {
+      const refresh = $('#boardRefresh');
+      if (refresh) refresh.addEventListener('click', () => this.renderLeaderboard());
+    },
+
+    renderChallenges() {
+      const grid = $('#challengeGrid');
+      if (!grid) return;
+      const data = {
+        logs: S.getLog(),
+        water: S.getWaterLog(),
+        weights: S.getWeights()
+      };
+      grid.innerHTML = CHALLENGES.map(c => {
+        const done = challengeProgress(c.kind, data);
+        const pct = Math.min(100, Math.round(done / c.goal * 100));
+        const joined = this.isChallengeJoined(c.id);
+        return `<div class="challenge-card">
+          <div class="challenge-icon">${c.icon}</div>
+          <h3>${esc(c.name)}</h3>
+          <p>${esc(c.desc)}</p>
+          <div class="challenge-progress"><span>已坚持 ${done}/${c.goal} 天</span><span>${pct}%</span></div>
+          <div class="challenge-bar"><i style="width:${pct}%"></i></div>
+          <div class="challenge-meta">${pct >= 100 ? '🎉 已达成挑战' : joined ? '进行中 · 继续加油' : '加入后进度自动同步'}</div>
+          <button type="button" class="${joined ? 'btn-ghost' : 'btn-dark'}" data-challenge="${esc(c.id)}">${joined ? '退出挑战' : '＋ 加入挑战'}</button>
+        </div>`;
+      }).join('');
+      grid.querySelectorAll('[data-challenge]').forEach(btn => btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-challenge');
+        if (this.isChallengeJoined(id)) {
+          S.leaveChallenge(id);
+          this.showToast('已退出挑战');
+        } else {
+          S.joinChallenge(id);
+          this.showToast('已加入挑战，进度会自动更新', 'success');
+        }
+        this.renderChallenges();
+      }));
+      this.renderLeaderboard();
+    },
+
+    isChallengeJoined(id) {
+      return (S.getChallenges() || []).indexOf(id) >= 0;
+    },
+
+    renderLeaderboard() {
+      const box = $('#leaderboard');
+      if (!box) return;
+      const list = rankContributors(this.cloudCache || []);
+      box.innerHTML = list.length
+        ? list.map((m, i) => `<div class="leader-row">
+            <div class="leader-rank">${i + 1}</div>
+            <div class="leader-name">${esc(m.name)}</div>
+            <div class="leader-score"><b>${m.score}</b> 分 · ${m.posts} 帖 / ${m.likes} 赞 / ${m.comments} 回复</div>
+          </div>`).join('')
+        : '<div class="author-empty">社区还没有贡献数据，登录后来发第一条动态吧</div>';
+    },
+
+    /* ---------- AI 教练 ---------- */
+    renderCoachContext() {
+      const box = $('#coachContext');
+      if (!box) return;
+      const kcal = S.getKcalGoal() || (S.getPlan() && S.getPlan().target && S.getPlan().target.kcal);
+      const water = S.getWaterGoal();
+      if (kcal || water) {
+        box.textContent = '教练已了解你的目标：' + (kcal ? '每日热量 ' + kcal + ' kcal' : '') + (kcal && water ? '，' : '') + (water ? '饮水 ' + water + ' ml' : '') + '。';
+      } else {
+        box.textContent = '未设置每日目标，回答将以通用建议为主。可在设置里填写。';
+      }
+    },
+
+    bindCoach() {
+      const form = $('#coachForm');
+      const quick = $('#coachQuick');
+      if (quick) quick.addEventListener('click', e => {
+        const btn = e.target.closest('[data-q]');
+        if (!btn) return;
+        const input = $('#coachInput');
+        if (input) { input.value = btn.getAttribute('data-q') || ''; input.focus(); }
+      });
+      if (!form) return;
+      form.addEventListener('submit', async e => {
+        e.preventDefault();
+        const input = $('#coachInput');
+        const send = $('#coachSend');
+        const box = $('#coachMessages');
+        const q = String(input.value || '').trim();
+        if (!q || !box || !send) return;
+        const append = (cls, text) => {
+          const d = document.createElement('div');
+          d.className = 'coach-msg ' + cls;
+          d.textContent = text;
+          box.appendChild(d);
+          box.scrollTop = box.scrollHeight;
+          return d;
+        };
+        append('me', q);
+        input.value = '';
+        send.disabled = true;
+        const wait = append('bot wait', '教练思考中…');
+        try {
+          const kcal = S.getKcalGoal() || (S.getPlan() && S.getPlan().target && S.getPlan().target.kcal);
+          const context = '你是 balance 健康管理平台的 AI 教练。用简洁、可操作的中文回答用户的健康饮食与运动问题，' +
+            '回答控制在 200 字以内，给出具体建议，不做医疗诊断。' +
+            (kcal ? '用户每日热量目标为 ' + kcal + ' kcal。' : '');
+          const answer = await askLLM(context, q, '', false);
+          wait.classList.remove('wait');
+          wait.textContent = String(answer || '').trim() || '暂时没有生成回答，请换个问题试试。';
+        } catch (err) {
+          wait.classList.remove('wait');
+          wait.textContent = '教练暂时不可用：' + aiErrorMessage(err);
+        }
+        send.disabled = false;
+        input.focus();
+      });
     },
 
     /* ---------- 其他 ---------- */
@@ -2511,7 +2943,14 @@
         location.hash = 'home';
         location.reload();
       });
-      document.addEventListener('keydown', e => { if (e.key === 'Escape') this.closeAuth(); });
+      $$('[data-close-author]').forEach(el => el.addEventListener('click', () => { $('#authorModal').hidden = true; }));
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { this.closeAuth(); const m = $('#authorModal'); if (m) m.hidden = true; }
+        if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.classList && e.target.classList.contains('author-link')) {
+          e.preventDefault();
+          this.openAuthorProfile(e.target.getAttribute('data-author') || '');
+        }
+      });
     }
   };
 

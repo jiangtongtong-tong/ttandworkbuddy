@@ -25,7 +25,8 @@
     SHOPPING: 'balance_shopping',
     THEME: 'balance_theme',
     RECIPE_DONE: 'balance_recipe_done',
-    BADGES: 'balance_badges'
+    BADGES: 'balance_badges',
+    CHALLENGES: 'balance_challenges'
   };
 
   function read(key, fallback) {
@@ -387,6 +388,21 @@
       return true;
     },
 
+    // ---- 挑战赛参与（个人，按用户隔离）----
+    getChallenges() { return read(this._userKey(KEY.CHALLENGES), []); },
+    joinChallenge(id) {
+      if (!id) return this.getChallenges();
+      const list = this.getChallenges();
+      if (list.indexOf(id) < 0) list.push(id);
+      write(this._userKey(KEY.CHALLENGES), list);
+      return list;
+    },
+    leaveChallenge(id) {
+      const list = this.getChallenges().filter(x => x !== id);
+      write(this._userKey(KEY.CHALLENGES), list);
+      return list;
+    },
+
     /** 导出当前账号的个人数据快照（不含社区共享内容） */
     exportData() {
       return {
@@ -398,7 +414,8 @@
         weights: this.getWeights(), weightGoal: this.getWeightGoal(), kcalGoal: this.getKcalGoal(),
         waterLog: this.getWaterLog(), waterGoal: this.getWaterGoal(),
         favorites: this.getFavorites(), shopping: this.getShoppingList(),
-        doneRecipes: this.getDoneRecipes(), badges: this.getBadges()
+        doneRecipes: this.getDoneRecipes(), badges: this.getBadges(),
+        challenges: this.getChallenges()
       };
     },
 

@@ -190,7 +190,9 @@ function createContext(options = {}) {
           '    normalizeMeal, normalizeMenuResult, isTooSimilar, diversifyWithLocal, mealSlots,',
           '    buildRecipeContext, buildRecipeUserText, avoidFoodNames, reconcileMenuKcal, aiErrorMessage, calcStreak,',
           '    inferMeal, weightChartSVG, metFor, labelFor, dateStr, todayStr, nowTime,',
-          '    esc, isImageFile, validateImageFile, buildOfflineFeedRows, pad2',
+          '    esc, isImageFile, validateImageFile, buildOfflineFeedRows, pad2,',
+          '    parseTopics, renderTopicText, filterFeedRows, hotScore, rankTopics, parseMentions,',
+          '    CHALLENGES, challengeProgress, rankContributors',
           '  };',
           '  global.BalanceApp = App;'
         ].join('\n')
