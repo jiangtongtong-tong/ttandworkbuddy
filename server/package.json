@@ -1,0 +1,14 @@
+{
+  "name": "balance-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "balance 减脂平台的可选后端：零第三方依赖，Node 内置模块实现，补齐通知隔离与服务端数据能力",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
