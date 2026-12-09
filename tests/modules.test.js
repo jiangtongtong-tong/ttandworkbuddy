@@ -50,6 +50,17 @@ describe('云服务模块', () => {
     C.onAuthChange(() => { called = true; });
     assert.equal(called, false);
   });
+
+  test('社交方法在无配置 / 未登录时安全降级', async () => {
+    const C = createContext().BalanceCommunityCloud;
+    assert.equal(await C.isFollowing('u2'), false);
+    assert.equal((await C.followingIds()).length, 0);
+    assert.equal((await C.followerIds()).length, 0);
+    assert.equal((await C.myNotifications()).length, 0);
+    await C.notify('u2', 'like', '赞了你的动态', 1);
+    await assert.rejects(() => C.toggleFollow('u2', '小红'), /请先登录|云组件未就绪/);
+    await assert.rejects(() => C.toggleFollow(C.user() ? 'u2' : '', 'x'), /请先登录|云组件未就绪/);
+  });
 });
 
 describe('地图轨迹模块', () => {

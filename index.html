@@ -48,8 +48,11 @@
         <a href="#fitness" data-nav="fitness">运动打卡</a>
         <a href="#wellness" data-nav="wellness">健康工具</a>
         <a href="#sport-community" data-nav="sport-community">运动社区</a>
+        <a href="#challenges" data-nav="challenges">挑战赛</a>
+        <a href="#coach" data-nav="coach">AI 教练</a>
       </nav>
       <div class="nav-actions">
+        <button type="button" class="notif-btn" id="notifBtn" aria-label="通知中心" title="通知中心">🔔<span class="notif-dot" id="notifDot" hidden></span></button>
         <button type="button" class="settings-btn" id="settingsBtn" data-nav="settings" aria-label="打开设置">设置</button>
         <button class="btn-ghost" id="authBtn">登录</button>
         <a href="#fitness" class="btn-dark" data-nav="fitness">开始打卡</a>
@@ -457,10 +460,25 @@
             </select>
             <button type="submit" class="btn-dark">发布动态</button>
           </div>
-          <p class="form-note">☁️ 云端共享：所有登录用户可见；照片上传到云存储，不占用你的浏览器空间。</p>
+          <p class="form-note">☁️ 云端共享：所有登录用户可见；照片上传到云存储，不占用你的浏览器空间。用 #话题 标记可参与话题。</p>
         </form>
 
-        <div class="feed" id="feed"></div>
+        <div class="feed-column">
+          <div class="feed-toolbar reveal">
+            <div class="feed-search">
+              <input type="search" id="feedSearch" placeholder="搜索动态、作者或 #话题…" aria-label="搜索饮食社区动态" />
+            </div>
+            <div class="feed-toolbar-row">
+              <div class="feed-sort" id="feedSort" role="group" aria-label="动态排序">
+                <button type="button" class="sort-btn active" data-sort="new">最新</button>
+                <button type="button" class="sort-btn" data-sort="hot">最热</button>
+              </div>
+              <span class="feed-count" id="feedCount"></span>
+            </div>
+            <div class="topic-chips" id="feedTopics"></div>
+          </div>
+          <div class="feed" id="feed"></div>
+        </div>
       </div>
     </section>
 
@@ -643,15 +661,68 @@
             <button type="button" class="feed-tab" data-filter="tip">💡 心得</button>
             <button type="button" class="feed-tab" data-filter="share">🏃 打卡分享</button>
           </div>
+          <div class="feed-toolbar compact">
+            <div class="feed-search">
+              <input type="search" id="sportFeedSearch" placeholder="搜索运动动态、作者或 #话题…" aria-label="搜索运动社区动态" />
+            </div>
+            <div class="feed-toolbar-row">
+              <div class="feed-sort" id="sportFeedSort" role="group" aria-label="动态排序">
+                <button type="button" class="sort-btn active" data-sort="new">最新</button>
+                <button type="button" class="sort-btn" data-sort="hot">最热</button>
+              </div>
+              <span class="feed-count" id="sportFeedCount"></span>
+            </div>
+            <div class="topic-chips" id="sportFeedTopics"></div>
+          </div>
           <div class="feed" id="sportFeed"></div>
         </div>
+      </div>
+    </section>
+
+    <!-- ==================== 挑战赛 ==================== -->
+    <section class="page section section-alt" id="challenges">
+      <div class="section-head reveal">
+        <p class="eyebrow">08 · 挑战赛</p>
+        <h2>组队坚持，<br />比一个人走得更远</h2>
+        <p class="section-desc">选一个挑战加入，进度直接来自你的打卡、饮水和体重记录。连续达标，解锁成就。</p>
+      </div>
+      <div class="challenge-grid" id="challengeGrid"></div>
+      <div class="leaderboard-panel reveal">
+        <div class="wellness-card-head"><div><span class="tool-badge">贡献排行榜</span><h3>社区里最活跃的人</h3></div><button type="button" class="btn-ghost" id="boardRefresh">刷新榜单</button></div>
+        <div class="leaderboard" id="leaderboard"></div>
+        <p class="form-note">榜单统计社区内的发帖、获赞与回复，数据来自云端社区；未登录时不可参与排名。</p>
+      </div>
+    </section>
+
+    <!-- ==================== AI 教练 ==================== -->
+    <section class="page section" id="coach">
+      <div class="section-head reveal">
+        <p class="eyebrow">09 · AI 教练</p>
+        <h2>有疑问，<br />随时问问你的教练</h2>
+        <p class="section-desc">饮食、运动、平台使用都可以问。回答仅供参考，不构成医疗建议。</p>
+      </div>
+      <div class="coach-panel reveal">
+        <div class="coach-context" id="coachContext">未设置每日目标，回答将以通用建议为主。</div>
+        <div class="coach-messages" id="coachMessages">
+          <div class="coach-msg bot">你好，我是 balance AI 教练。想问点什么？比如「减脂期晚餐怎么吃」或「跑步后多久进食」。</div>
+        </div>
+        <div class="coach-quick" id="coachQuick">
+          <button type="button" class="chip-example" data-q="减脂期晚餐怎么吃比较合适？">减脂期晚餐怎么吃？</button>
+          <button type="button" class="chip-example" data-q="一周运动三次，怎么安排比较合理？">一周三次怎么练？</button>
+          <button type="button" class="chip-example" data-q="如何坚持每天喝水？">怎么坚持喝水？</button>
+        </div>
+        <form class="coach-form" id="coachForm">
+          <input type="text" id="coachInput" maxlength="300" placeholder="输入你的问题…" autocomplete="off" />
+          <button type="submit" class="btn-dark" id="coachSend">发送</button>
+        </form>
+        <p class="form-note">需在当前应用开通 AI 能力；未开通或网络异常时会给出提示。</p>
       </div>
     </section>
 
     <!-- ==================== 设置 ==================== -->
     <section class="page section" id="settings">
       <div class="section-head reveal">
-        <p class="eyebrow">07 · 设置</p>
+        <p class="eyebrow">10 · 设置</p>
         <h2>按你的习惯调整</h2>
         <p class="section-desc">偏好只保存在当前浏览器，不会上传；跟随系统会随设备外观自动变化。</p>
       </div>
@@ -722,6 +793,26 @@
       <div class="auth-divider">或使用云端账号</div>
       <button type="button" class="btn-dark btn-block" id="wbLoginBtn">使用 WorkBuddy 账号登录 →</button>
       <p class="auth-note" style="margin-top:14px;line-height:1.7">本地账号的数据只保存在此浏览器；发帖、评论、点赞、收藏等社区互动需要登录 WorkBuddy 账号后才会真实同步。</p>
+    </div>
+  </div>
+
+  <!-- 通知中心弹窗 -->
+  <div class="modal" id="notifModal" hidden>
+    <div class="modal-backdrop" data-close-notif></div>
+    <div class="modal-card notif-modal">
+      <button class="modal-close" data-close-notif aria-label="关闭">×</button>
+      <h3 class="notif-title">通知中心</h3>
+      <p class="form-note">点赞、评论、关注与 @提及 的互动会显示在这里。</p>
+      <div class="notif-list" id="notifList"><div class="author-empty">加载中…</div></div>
+    </div>
+  </div>
+
+  <!-- 作者主页弹窗 -->
+  <div class="modal" id="authorModal" hidden>
+    <div class="modal-backdrop" data-close-author></div>
+    <div class="modal-card author-modal">
+      <button class="modal-close" data-close-author aria-label="关闭">×</button>
+      <div id="authorProfileBody"></div>
     </div>
   </div>
 

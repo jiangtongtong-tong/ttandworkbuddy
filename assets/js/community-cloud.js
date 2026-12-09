@@ -254,6 +254,97 @@
       return (res && res.data && res.data.path) || path;
     },
 
+    /* ---------- 社交：关注 / 通知 / @提及（复用 community_feed 现有列，不改表结构） ---------- */
+    /** 当前用户是否已关注目标用户（targetId 为对方 owner_id 字符串） */
+    async isFollowing(targetId) {
+      const c = client(); const user = this.user();
+      if (!c || !c.database || !user || !targetId) return false;
+      try {
+        const res = await c.database.from(TABLE).select('id')
+          .eq('kind', 'follow').eq('owner_id', user.id).eq('text', String(targetId)).limit(1);
+        if (res && res.error) return false;
+        return !!(res && res.data && res.data.length);
+      } catch (e) { return false; }
+    },
+
+    /** 切换关注；返回 {active}，row: text=被关注者id, category=被关注者名字 */
+    async toggleFollow(targetId, targetName) {
+      const c = client();
+      if (!c || !c.database) throw new Error('云组件未就绪');
+      const user = this.user();
+      if (!user) throw new Error('请先登录');
+      if (!targetId) throw new Error('目标用户无效');
+      if (targetId === user.id) throw new Error('不能关注自己');
+      const existing = await this.isFollowing(targetId);
+      if (existing) {
+        const res = await c.database.from(TABLE).delete()
+          .eq('kind', 'follow').eq('owner_id', user.id).eq('text', String(targetId));
+        if (res && res.error) throw res.error;
+      } else {
+        const row = {
+          kind: 'follow', board: 'follow', owner_name: user.name,
+          text: String(targetId), category: String(targetName || 'balance 用户').slice(0, 40)
+        };
+        const res = await c.database.from(TABLE).insert(row).select();
+        if (res && res.error) throw res.error;
+      }
+      return { active: !existing };
+    },
+
+    /** 我关注的用户 id 列表 */
+    async followingIds() {
+      const c = client(); const user = this.user();
+      if (!c || !c.database || !user) return [];
+      try {
+        const res = await c.database.from(TABLE).select('text,category')
+          .eq('kind', 'follow').eq('owner_id', user.id).limit(200);
+        if (res && res.error) return [];
+        return (res && res.data || []).map(r => ({ id: r.text, name: r.category }));
+      } catch (e) { return []; }
+    },
+
+    /** 关注我的人（follow 行里 text === 我的 id） */
+    async followerIds() {
+      const c = client(); const user = this.user();
+      if (!c || !c.database || !user) return [];
+      try {
+        const res = await c.database.from(TABLE).select('owner_id,owner_name')
+          .eq('kind', 'follow').eq('text', String(user.id)).limit(200);
+        if (res && res.error) return [];
+        return (res && res.data || []).map(r => ({ id: r.owner_id, name: r.owner_name }));
+      } catch (e) { return []; }
+    },
+
+    /** 发送通知；row: board=接收者id, category=类型, text=文案, parent_id=关联动态 */
+    async notify(recipientId, type, text, postId) {
+      const c = client();
+      if (!c || !c.database) return;
+      const user = this.user();
+      if (!user || !recipientId || recipientId === user.id) return;
+      try {
+        const row = {
+          kind: 'notification', board: String(recipientId),
+          owner_name: user.name, category: String(type || 'interact').slice(0, 24),
+          text: String(text || '').slice(0, 200),
+          parent_id: postId ? Number(postId) : null
+        };
+        await c.database.from(TABLE).insert(row);
+      } catch (e) { console.warn('[community-cloud] 通知发送失败', e); }
+    },
+
+    /** 读取我的通知（board === 我的 id），按时间倒序 */
+    async myNotifications() {
+      const c = client(); const user = this.user();
+      if (!c || !c.database || !user) return [];
+      try {
+        const res = await c.database.from(TABLE).select('*')
+          .eq('kind', 'notification').eq('board', String(user.id))
+          .order('created_at', { ascending: false }).limit(60);
+        if (res && res.error) return [];
+        return (res && res.data) || [];
+      } catch (e) { return []; }
+    },
+
     /** 批量换取图片临时访问 URL：{ [path]: signedUrl } */
     async signImages(paths) {
       const map = {};

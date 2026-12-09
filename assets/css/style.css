@@ -633,6 +633,130 @@ textarea { resize: vertical; }
 .comment-box[hidden] { display: none; }
 .post-action.comment-toggle { background: none; padding: 0; }
 
+/* ---------- 社区工具栏：搜索 / 排序 / 话题 ---------- */
+.feed-column { min-width: 0; }
+.feed-toolbar { margin-bottom: 18px; }
+.feed-toolbar.compact { margin: 0 0 16px; }
+.feed-search { position: relative; margin-bottom: 12px; }
+.feed-search input {
+  width: 100%; padding: 11px 14px 11px 38px; border: 1px solid var(--line-2); border-radius: 12px;
+  background: #fff; font-size: 14px;
+}
+.feed-search::before {
+  content: ''; position: absolute; left: 15px; top: 50%; width: 13px; height: 13px;
+  margin-top: -8px; border: 1.6px solid var(--ink-3); border-radius: 50%;
+}
+.feed-search::after {
+  content: ''; position: absolute; left: 26px; top: 50%; width: 6px; height: 1.6px;
+  margin-top: 3px; background: var(--ink-3); transform: rotate(45deg); transform-origin: left center;
+}
+.feed-search input:focus { outline: none; border-color: var(--ink); }
+.feed-toolbar-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.feed-sort { display: flex; gap: 6px; }
+.sort-btn {
+  padding: 6px 14px; border-radius: 999px; background: var(--bg-alt); border: 1px solid var(--line);
+  font-size: 12px; font-weight: 600; color: var(--ink-2);
+}
+.sort-btn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+.feed-count { font-size: 12px; color: var(--ink-3); }
+.topic-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.topic-chip {
+  padding: 5px 11px; border-radius: 999px; background: var(--bg-alt); border: 1px solid var(--line);
+  font-size: 12px; color: var(--ink-2); white-space: nowrap;
+}
+.topic-chip.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+.topic-chip.topic-hot::before { content: '🔥 '; }
+.topic-none { font-size: 12px; color: var(--ink-3); }
+.inline-topic { color: #2563eb; cursor: pointer; }
+.inline-topic:hover { text-decoration: underline; }
+.author-link { cursor: pointer; }
+.author-link:hover b { text-decoration: underline; }
+.streak-badge {
+  display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700;
+  color: #b45309; background: #fff7ed; border-radius: 999px; padding: 3px 8px; margin-left: 8px;
+}
+
+/* ---------- 作者主页弹窗 ---------- */
+.author-modal { width: min(560px, 92vw); max-height: 86vh; overflow-y: auto; padding: 32px; }
+.author-head { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+.author-head .post-avatar { width: 60px; height: 60px; font-size: 24px; }
+.author-head h3 { font-size: 20px; margin-bottom: 4px; }
+.author-head p { font-size: 12px; color: var(--ink-3); }
+.author-stats { display: flex; gap: 10px; margin-bottom: 22px; }
+.author-stat { flex: 1; background: var(--bg-alt); border-radius: 12px; padding: 14px 10px; text-align: center; }
+.author-stat strong { display: block; font-size: 20px; }
+.author-stat span { font-size: 11px; color: var(--ink-3); }
+.author-subtitle { font-size: 13px; font-weight: 700; margin-bottom: 12px; }
+.author-posts { display: flex; flex-direction: column; gap: 10px; }
+.author-post { background: var(--bg-alt); border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.6; color: var(--ink-2); }
+.author-post b { color: var(--ink); }
+.author-post .inline-topic { color: #2563eb; }
+.author-empty { text-align: center; color: var(--ink-3); font-size: 13px; padding: 20px 0; }
+[data-theme="dark"] .author-modal { background: var(--card); }
+[data-theme="dark"] .streak-badge { background: rgba(180,83,9,.2); color: #f59e0b; }
+[data-theme="dark"] .feed-search input, [data-theme="dark"] .sort-btn, [data-theme="dark"] .topic-chip { background: var(--card); }
+
+/* ---------- 通知中心 ---------- */
+.notif-btn { position: relative; font-size: 19px; line-height: 1; padding: 6px; }
+.notif-dot { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: #e11d48; border: 1.5px solid #fff; }
+.notif-modal { width: min(480px, 92vw); max-height: 80vh; overflow-y: auto; }
+.notif-title { font-size: 20px; margin-bottom: 6px; }
+.notif-list { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
+.notif-item {
+  display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px;
+  background: var(--bg-alt); border-radius: 12px; font-size: 13px; line-height: 1.5; color: var(--ink-2);
+}
+.notif-item.unread { background: rgba(48,178,110,.08); }
+.notif-icon { font-size: 18px; flex-shrink: 0; }
+.notif-item small { display: block; color: var(--ink-3); font-size: 11px; margin-top: 3px; }
+.follow-btn {
+  padding: 6px 14px; border-radius: 999px; border: 1px solid var(--ink); background: var(--ink);
+  color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.follow-btn.following { background: var(--bg-alt); color: var(--ink); border-color: var(--line-2); }
+[data-theme="dark"] .notif-dot { border-color: var(--card); }
+
+/* ---------- 挑战赛 / 排行榜 ---------- */
+.challenge-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 36px; }
+.challenge-card {
+  background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 24px; box-shadow: var(--shadow-sm); display: flex; flex-direction: column;
+}
+.challenge-icon { font-size: 30px; margin-bottom: 12px; }
+.challenge-card h3 { font-size: 17px; margin-bottom: 6px; }
+.challenge-card p { font-size: 13px; color: var(--ink-2); line-height: 1.6; margin-bottom: 16px; flex: 1; }
+.challenge-progress { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--ink-3); margin-bottom: 8px; }
+.challenge-bar { height: 8px; background: var(--bg-alt); border-radius: 999px; overflow: hidden; margin-bottom: 16px; }
+.challenge-bar i { display: block; height: 100%; background: var(--green); border-radius: 999px; transition: width .4s ease; }
+.challenge-meta { font-size: 12px; color: var(--ink-3); margin-bottom: 14px; }
+.leaderboard-panel { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 28px; box-shadow: var(--shadow-sm); }
+.leaderboard { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
+.leader-row { display: flex; align-items: center; gap: 14px; padding: 12px 14px; background: var(--bg-alt); border-radius: 12px; }
+.leader-rank { width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+.leader-row:nth-child(1) .leader-rank { background: #b8860b; }
+.leader-row:nth-child(2) .leader-rank { background: #6e6e73; }
+.leader-row:nth-child(3) .leader-rank { background: #a9743a; }
+.leader-name { flex: 1; font-size: 14px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.leader-score { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.leader-score b { color: var(--ink); font-size: 16px; }
+
+/* ---------- AI 教练 ---------- */
+.coach-panel { max-width: 760px; margin: 0 auto; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 26px; box-shadow: var(--shadow-sm); }
+.coach-context { font-size: 12px; color: var(--ink-2); background: var(--bg-alt); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; }
+.coach-messages { display: flex; flex-direction: column; gap: 12px; min-height: 280px; max-height: 420px; overflow-y: auto; margin-bottom: 16px; }
+.coach-msg { max-width: 82%; padding: 12px 16px; border-radius: 16px; line-height: 1.7; font-size: 14px; white-space: pre-wrap; }
+.coach-msg.bot { background: var(--bg-alt); align-self: flex-start; border-bottom-left-radius: 4px; }
+.coach-msg.me { background: var(--ink); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+.coach-msg.wait { color: var(--ink-3); }
+.coach-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.coach-form { display: flex; gap: 10px; }
+.coach-form input { flex: 1; margin: 0; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 12px; font-size: 14px; }
+.coach-form input:focus { outline: none; border-color: var(--ink); }
+.coach-form button { white-space: nowrap; padding: 0 24px; border-radius: 12px; }
+.coach-form button:disabled { opacity: .5; cursor: not-allowed; }
+[data-theme="dark"] .challenge-card, [data-theme="dark"] .leaderboard-panel, [data-theme="dark"] .coach-panel { background: var(--card); }
+[data-theme="dark"] .coach-msg.me { background: var(--accent); color: var(--accent-ink); }
+
 /* ---------- 云端社区：入口、互动与状态 ---------- */
 .note-entry-btn { margin-top: 18px; }
 .post-action { background: none; border: 0; padding: 0; cursor: pointer; font-family: inherit; }
@@ -674,6 +798,7 @@ textarea { resize: vertical; }
   .post-composer { position: static; }
   .tool-grid, .feature-grid, .recipe-grid, .settings-grid { grid-template-columns: 1fr; }
   .fit-stats { grid-template-columns: repeat(2, 1fr); }
+  .challenge-grid { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 640px) {
   .section { padding: 90px 20px; }
@@ -685,6 +810,8 @@ textarea { resize: vertical; }
   .home-kcal-body { padding: 18px; }
   .home-features { padding: 0 20px; }
   .feature-grid-5, .fit-layout { grid-template-columns: 1fr; }
+  .challenge-grid { grid-template-columns: 1fr; }
+  .coach-form { flex-direction: column; }
   .macro-grid, .track-stats { grid-template-columns: repeat(2, 1fr); }
   .track-stats strong { font-size: 22px; }
   .week-list { grid-template-columns: 1fr; }
