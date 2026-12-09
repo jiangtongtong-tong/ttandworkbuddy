@@ -152,6 +152,61 @@
         { food: 'blueberry', g: 60 }, { food: 'oats', g: 20 }
       ],
       steps: ['酸奶打底', '撒上核桃碎与燕麦', '点缀蓝莓', '即可食用']
+    },
+    {
+      id: 'r13', name: '牛奶燕麦蛋香碗', tags: ['早餐', '高蛋白', '快手'], meal: '早餐',
+      items: [
+        { food: 'milk', g: 200 }, { food: 'oats', g: 50 },
+        { food: 'egg', g: 50 }, { food: 'banana', g: 80 }
+      ],
+      steps: ['燕麦加牛奶小火煮 5 分钟', '另起锅把鸡蛋煮熟切半', '香蕉切片铺在燕麦上', '放上鸡蛋，撒少许肉桂粉']
+    },
+    {
+      id: 'r14', name: '全麦奶酪番茄三明治', tags: ['早餐', '咸香', '优质脂肪'], meal: '早餐',
+      items: [
+        { food: 'whole_bread', g: 70 }, { food: 'cheese', g: 25 },
+        { food: 'tomato', g: 80 }, { food: 'spinach', g: 30 }
+      ],
+      steps: ['全麦面包烘至微脆', '夹入奶酪片与番茄片', '铺上菠菜', '对折后稍压定型即可']
+    },
+    {
+      id: 'r15', name: '香菇鸡胸糙米饭', tags: ['午餐', '高蛋白', '家常'], meal: '午餐',
+      items: [
+        { food: 'chicken_breast', g: 140 }, { food: 'mushroom', g: 80 },
+        { food: 'brown_rice', g: 120 }, { food: 'carrot', g: 60 }
+      ],
+      steps: ['鸡胸切丁用生抽腌制', '香菇胡萝卜切片', '少油翻炒鸡胸与配菜至熟', '浇在糙米饭上']
+    },
+    {
+      id: 'r16', name: '虾仁玉米黄瓜沙拉', tags: ['午餐', '低卡', '清爽'], meal: '午餐',
+      items: [
+        { food: 'shrimp', g: 130 }, { food: 'corn', g: 120 },
+        { food: 'cucumber', g: 100 }, { food: 'tomato', g: 80 }
+      ],
+      steps: ['虾仁焯水至变色', '玉米粒煮熟沥干', '黄瓜番茄切丁', '所有食材拌匀，加黑胡椒与柠檬汁']
+    },
+    {
+      id: 'r17', name: '清蒸三文鱼配红薯', tags: ['晚餐', '清鲜', '低油'], meal: '晚餐',
+      items: [
+        { food: 'salmon', g: 120 }, { food: 'sweet_potato', g: 160 },
+        { food: 'spinach', g: 80 }, { food: 'olive_oil', g: 6 }
+      ],
+      steps: ['红薯蒸熟压成泥', '三文鱼抹少许橄榄油上锅蒸 10 分钟', '菠菜焯水', '装盘后挤柠檬汁']
+    },
+    {
+      id: 'r18', name: '豆腐菌菇汤配玉米', tags: ['晚餐', '素食友好', '清淡'], meal: '晚餐',
+      items: [
+        { food: 'tofu', g: 150 }, { food: 'mushroom', g: 80 },
+        { food: 'corn', g: 100 }, { food: 'spinach', g: 60 }
+      ],
+      steps: ['豆腐切块，香菇切片', '清水煮开后下菌菇与玉米', '小火煮 8 分钟加入豆腐', '起锅前放菠菜，少盐调味']
+    },
+    {
+      id: 'r19', name: '苹果奶酪杏仁', tags: ['加餐', '果香', '优质脂肪'], meal: '加餐',
+      items: [
+        { food: 'apple', g: 150 }, { food: 'cheese', g: 20 }, { food: 'almond', g: 12 }
+      ],
+      steps: ['苹果洗净切块', '奶酪切小片', '杏仁稍微掰碎', '一起装盘即可']
     }
   ];
 

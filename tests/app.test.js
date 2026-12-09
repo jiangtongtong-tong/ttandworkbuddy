@@ -58,17 +58,19 @@ describe('AI 结果解析', () => {
 });
 
 describe('菜谱规整与多样性', () => {
-  test('normalizeMenuResult 恰好产出四餐且字段完整', () => {
+  test('normalizeMenuResult 默认产出三餐且字段完整', () => {
     const t = internals().__test;
     const raw = JSON.stringify({ meals: [
       MEAL('早餐', { name: '燕麦莓果杯', items: [{ food: '燕麦', grams: 50 }] }),
       MEAL('午餐', { name: '香煎鸡胸', items: [{ food: '鸡胸肉', grams: 150 }] })
     ] });
     const menu = t.normalizeMenuResult(raw, 2000);
-    assert.equal(menu.length, 4);
-    assert.equal(menu.map(r => r.meal).join(','), '早餐,午餐,晚餐,加餐');
+    assert.equal(menu.length, 3);
+    assert.equal(menu.map(r => r.meal).join(','), '早餐,午餐,晚餐');
     assert.ok(menu.every(r => r.desc && r.time && r.level && r.items.length && r.steps.length));
     assert.ok(menu[2].p > 0 && menu[2].c >= 0, '本地补齐餐次也要有营养素');
+    const four = t.normalizeMenuResult(raw, 2000, { mealCount: 4 });
+    assert.equal(four.map(r => r.meal).join(','), '早餐,午餐,晚餐,加餐');
   });
 
   test('toNumber 与 normalizeGrams 处理带单位字符串和 1 个/根等份量', () => {
@@ -103,6 +105,13 @@ describe('菜谱规整与多样性', () => {
       MEAL('加餐', { name: '苹果杏仁', items: [{ food: '苹果', grams: 150 }], steps: ['洗净'], tags: ['果香'] })
     ];
     assert.equal(t.isTooSimilar(varied), false);
+    // 菜名不同但食材大面积重叠，也要判定不合格
+    const overlap = [
+      MEAL('早餐', { name: '鸡胸燕麦粥', items: [{ food: '鸡胸肉', grams: 80 }, { food: '燕麦', grams: 50 }], steps: ['煮'], tags: [] }),
+      MEAL('午餐', { name: '鸡胸蔬菜碗', items: [{ food: '鸡胸肉', grams: 150 }, { food: '西兰花', grams: 100 }], steps: ['炒'], tags: [] }),
+      MEAL('晚餐', { name: '燕麦蔬菜汤', items: [{ food: '燕麦', grams: 60 }, { food: '番茄', grams: 120 }], steps: ['炖'], tags: [] })
+    ];
+    assert.equal(t.isTooSimilar(overlap), true);
   });
 
   test('diversifyWithLocal 对重复主料餐次做替换且结构完整', () => {
@@ -154,6 +163,8 @@ describe('菜谱规整与多样性', () => {
     const byCrave = t.buildRecipeUserText('想吃辣', 'craving');
     assert.ok(byFood.includes('鸡胸肉'));
     assert.ok(byCrave.includes('想吃辣'));
+    assert.ok(byFood.includes('三餐'), '默认应生成三餐');
+    assert.ok(t.buildRecipeUserText('鸡胸肉', 'ingredient', null, 4).includes('四餐'));
   });
 
   test('aiErrorMessage 为能力未开通和网络错误给出可读文案', () => {

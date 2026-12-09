@@ -187,7 +187,7 @@ function createContext(options = {}) {
           '    parseModelJSON, normalizeAIResult, answerFromSSE, sumAIFoods,',
           '    pickRecipeImages, imageCandidates, hashText, buildRecipeDesc, calcMacros,',
           '    toNumber, positiveInt, normalizeGrams, fixTags, polishLocalMeal,',
-          '    normalizeMeal, normalizeMenuResult, isTooSimilar, diversifyWithLocal,',
+          '    normalizeMeal, normalizeMenuResult, isTooSimilar, diversifyWithLocal, mealSlots,',
           '    buildRecipeContext, buildRecipeUserText, avoidFoodNames, reconcileMenuKcal, aiErrorMessage, calcStreak,',
           '    inferMeal, weightChartSVG, metFor, labelFor, dateStr, todayStr, nowTime,',
           '    esc, isImageFile, validateImageFile, buildOfflineFeedRows, pad2',
