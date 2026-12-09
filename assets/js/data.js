@@ -156,20 +156,49 @@
   ];
 
   // ---------- 运动库 ----------
-  // met: 代谢当量，用于估算消耗；level: 强度；types: 有氧/力量/柔韧/高强度
+  // met: 代谢当量，用于估算消耗；level: 强度；parts: 针对部位；primary: 主练部位
+  const BODY_PARTS = {
+    legs: { label: '腿部', icon: '🦵', desc: '股四头、腘绳与小腿，练出紧致下肢线条' },
+    glutes: { label: '臀部', icon: '🍑', desc: '激活臀大肌，改善臀部下垂与左右不均' },
+    back: { label: '背部', icon: '🔙', desc: '强化背阔与上背，改善圆肩驼背' },
+    core: { label: '腹部核心', icon: '🔥', desc: '腹直肌与深层核心，收紧腰腹' },
+    arms: { label: '手臂', icon: '💪', desc: '肱二与肱三头，告别松弛蝴蝶袖' },
+    chest: { label: '胸部', icon: '🫀', desc: '胸大肌推类动作，提升上肢力量' },
+    shoulders: { label: '肩部', icon: '🎯', desc: '三角肌训练，改善溜肩、肩线更利落' },
+    full: { label: '全身燃脂', icon: '⚡', desc: '多关节复合动作，单位时间消耗最高' }
+  };
+
   const EXERCISES = [
-    { id: 'e1', name: '快走', type: '有氧', level: '低', met: 4.3, desc: '配速较快、微微出汗的行走', equip: '无需器械' },
-    { id: 'e2', name: '慢跑', type: '有氧', level: '中', met: 7.0, desc: '稳定的有氧耐力训练', equip: '跑鞋' },
-    { id: 'e3', name: '骑行', type: '有氧', level: '中', met: 7.5, desc: '户外或动感单车', equip: '自行车' },
-    { id: 'e4', name: '游泳', type: '有氧', level: '中', met: 8.0, desc: '全身低冲击有氧', equip: '泳池' },
-    { id: 'e5', name: '跳绳', type: '有氧', level: '高', met: 11.8, desc: '高效燃脂，注意膝盖', equip: '跳绳' },
-    { id: 'e6', name: 'HIIT 高强度间歇', type: '高强度', level: '高', met: 10.0, desc: '短时间高强度交替训练', equip: '无需器械' },
-    { id: 'e7', name: '自重深蹲', type: '力量', level: '中', met: 5.0, desc: '下肢与核心力量', equip: '无需器械' },
-    { id: 'e8', name: '俯卧撑', type: '力量', level: '中', met: 5.0, desc: '胸肩手臂力量', equip: '无需器械' },
-    { id: 'e9', name: '哑铃训练', type: '力量', level: '中', met: 6.0, desc: '全身肌群力量训练', equip: '哑铃' },
-    { id: 'e10', name: '臀桥/平板支撑', type: '力量', level: '中', met: 3.8, desc: '核心与臀部激活', equip: '瑜伽垫' },
-    { id: 'e11', name: '瑜伽', type: '柔韧', level: '低', met: 3.0, desc: '提升柔韧与身心放松', equip: '瑜伽垫' },
-    { id: 'e12', name: '拉伸放松', type: '柔韧', level: '低', met: 2.3, desc: '训练后恢复', equip: '无需器械' }
+    { id: 'e1', name: '快走', type: '有氧', level: '低', met: 4.3, desc: '配速较快、微微出汗的行走', equip: '无需器械', parts: ['legs', 'full'], sets: '持续 30–45 分钟', tip: '挺胸收腹，步幅略大于日常走路。' },
+    { id: 'e2', name: '慢跑', type: '有氧', level: '中', met: 7.0, desc: '稳定的有氧耐力训练', equip: '跑鞋', parts: ['legs', 'full'], sets: '持续 20–40 分钟', tip: '落地轻盈，膝盖别内扣。' },
+    { id: 'e3', name: '骑行', type: '有氧', level: '中', met: 7.5, desc: '户外或动感单车', equip: '自行车', parts: ['legs', 'glutes'], sets: '持续 30–60 分钟', tip: '踏频保持在 80–100 转/分更护膝。' },
+    { id: 'e4', name: '游泳', type: '有氧', level: '中', met: 8.0, desc: '全身低冲击有氧', equip: '泳池', parts: ['back', 'shoulders', 'full'], sets: '持续 20–40 分钟', tip: '注意换气节奏，肩部放松。' },
+    { id: 'e5', name: '跳绳', type: '有氧', level: '高', met: 11.8, desc: '高效燃脂，注意膝盖', equip: '跳绳', parts: ['legs', 'full'], sets: '1 分钟 × 8 组', tip: '前脚掌轻点地面，膝盖微屈缓冲。' },
+    { id: 'e6', name: 'HIIT 高强度间歇', type: '高强度', level: '高', met: 10.0, desc: '短时间高强度交替训练', equip: '无需器械', parts: ['full', 'core'], sets: '30 秒动 / 30 秒歇 × 8 组', tip: '新手从 6 组起步，动作变形就停下。' },
+    { id: 'e7', name: '自重深蹲', type: '力量', level: '中', met: 5.0, desc: '下肢与核心力量', equip: '无需器械', parts: ['legs', 'glutes'], primary: 'legs', sets: '3 组 × 12 次', tip: '臀向后坐，膝盖方向与脚尖一致。' },
+    { id: 'e8', name: '俯卧撑', type: '力量', level: '中', met: 5.0, desc: '胸肩手臂力量', equip: '无需器械', parts: ['chest', 'arms', 'shoulders'], primary: 'chest', sets: '3 组 × 8–12 次', tip: '身体保持一条直线，手肘约 45°。' },
+    { id: 'e9', name: '哑铃训练', type: '力量', level: '中', met: 6.0, desc: '全身肌群力量训练', equip: '哑铃', parts: ['arms', 'back', 'shoulders', 'chest'], sets: '3 组 × 10 次', tip: '先练大肌群再练小肌群。' },
+    { id: 'e10', name: '臀桥/平板支撑', type: '力量', level: '中', met: 3.8, desc: '核心与臀部激活', equip: '瑜伽垫', parts: ['glutes', 'core'], sets: '各 3 组 × 30 秒', tip: '臀桥顶到最高时停 1 秒再下落。' },
+    { id: 'e11', name: '瑜伽', type: '柔韧', level: '低', met: 3.0, desc: '提升柔韧与身心放松', equip: '瑜伽垫', parts: ['full'], sets: '持续 20–40 分钟', tip: '做到有拉伸感但不疼痛的位置。' },
+    { id: 'e12', name: '拉伸放松', type: '柔韧', level: '低', met: 2.3, desc: '训练后恢复', equip: '无需器械', parts: ['full'], sets: '每个部位 30 秒', tip: '训练后做，不要弹震式拉伸。' },
+    { id: 'e13', name: '弓步蹲', type: '力量', level: '中', met: 5.5, desc: '单腿力量与臀部塑形', equip: '无需器械', parts: ['legs', 'glutes'], primary: 'legs', sets: '3 组 × 每侧 10 次', tip: '前膝不超过脚尖，后膝轻触地面。' },
+    { id: 'e14', name: '靠墙静蹲', type: '力量', level: '低', met: 3.5, desc: '股四头肌耐力，膝盖友好', equip: '无需器械', parts: ['legs'], primary: 'legs', sets: '3 组 × 45 秒', tip: '背部贴墙，大腿与地面尽量平行。' },
+    { id: 'e15', name: '站姿提踵', type: '力量', level: '低', met: 3.2, desc: '小腿泵感，改善腿部线条', equip: '无需器械', parts: ['legs'], sets: '3 组 × 20 次', tip: '顶点停 1 秒，慢速下放。' },
+    { id: 'e16', name: '单腿臀桥', type: '力量', level: '中', met: 4.2, desc: '集中刺激单侧臀部', equip: '瑜伽垫', parts: ['glutes'], primary: 'glutes', sets: '3 组 × 每侧 12 次', tip: '骨盆不要歪斜，顶峰收紧臀部。' },
+    { id: 'e17', name: '俯身哑铃划船', type: '力量', level: '中', met: 6.0, desc: '背阔肌厚度与线条', equip: '哑铃', parts: ['back'], primary: 'back', sets: '3 组 × 每侧 12 次', tip: '肩胛骨向后夹紧再拉肘。' },
+    { id: 'e18', name: '弹力带划船', type: '力量', level: '低', met: 4.5, desc: '居家练背的入门动作', equip: '弹力带', parts: ['back'], primary: 'back', sets: '3 组 × 15 次', tip: '保持躯干稳定，别用腰甩。' },
+    { id: 'e19', name: '超人式', type: '力量', level: '低', met: 3.5, desc: '激活下背与臀部', equip: '瑜伽垫', parts: ['back', 'glutes'], sets: '3 组 × 12 次', tip: '俯卧抬起手脚，停 2 秒再放下。' },
+    { id: 'e20', name: '卷腹', type: '力量', level: '低', met: 3.8, desc: '上腹集中训练', equip: '瑜伽垫', parts: ['core'], primary: 'core', sets: '3 组 × 15 次', tip: '只抬肩胛骨，腰部贴地。' },
+    { id: 'e21', name: '平板支撑', type: '力量', level: '中', met: 3.8, desc: '整体核心稳定', equip: '瑜伽垫', parts: ['core'], primary: 'core', sets: '3 组 × 30–60 秒', tip: '屁股不要翘或塌，收紧腹部。' },
+    { id: 'e22', name: '俄罗斯转体', type: '力量', level: '中', met: 4.5, desc: '腹斜肌与腰侧线条', equip: '瑜伽垫', parts: ['core'], sets: '3 组 × 每侧 15 次', tip: '慢速转动，不要靠惯性甩。' },
+    { id: 'e23', name: '哑铃弯举', type: '力量', level: '低', met: 4.0, desc: '肱二头肌训练', equip: '哑铃', parts: ['arms'], primary: 'arms', sets: '3 组 × 12 次', tip: '大臂贴身不动，只动小臂。' },
+    { id: 'e24', name: '俯身臂屈伸', type: '力量', level: '低', met: 4.0, desc: '肱三头肌，改善手臂松弛', equip: '哑铃', parts: ['arms'], sets: '3 组 × 每侧 12 次', tip: '大臂与地面平行，向后伸直。' },
+    { id: 'e25', name: '哑铃肩推', type: '力量', level: '中', met: 5.0, desc: '三角肌前束与中束', equip: '哑铃', parts: ['shoulders'], primary: 'shoulders', sets: '3 组 × 10 次', tip: '核心收紧，别用腰顶重量。' },
+    { id: 'e26', name: '哑铃侧平举', type: '力量', level: '低', met: 3.5, desc: '肩部宽度与肩线', equip: '哑铃', parts: ['shoulders'], sets: '3 组 × 15 次', tip: '手肘微屈，抬到肩高即可。' },
+    { id: 'e27', name: '哑铃卧推', type: '力量', level: '中', met: 5.5, desc: '胸大肌基础推类动作', equip: '哑铃', parts: ['chest'], primary: 'chest', sets: '3 组 × 10 次', tip: '下放到胸部两侧，推起时不要锁死手肘。' },
+    { id: 'e28', name: '跪姿俯卧撑', type: '力量', level: '低', met: 4.0, desc: '俯卧撑的入门替代', equip: '无需器械', parts: ['chest', 'arms'], sets: '3 组 × 10 次', tip: '膝盖着地但身体仍保持直线。' },
+    { id: 'e29', name: '俯身 W 伸展', type: '力量', level: '低', met: 3.2, desc: '徒手激活上背与肩胛', equip: '无需器械', parts: ['back'], sets: '3 组 × 12 次', tip: '俯身约 45°，双臂呈 W 形向后打开。' },
+    { id: 'e30', name: '墙天使', type: '力量', level: '低', met: 3.0, desc: '靠墙改善圆肩与背部姿态', equip: '无需器械', parts: ['back', 'shoulders'], sets: '3 组 × 12 次', tip: '后脑、上背贴墙，手臂沿墙缓慢上下滑动。' }
   ];
 
   // ---------- 社区示例动态 ----------
@@ -266,7 +295,7 @@
   };
 
   global.BalanceData = {
-    FOODS, RECIPE_TEMPLATES, EXERCISES, SEED_POSTS,
+    FOODS, RECIPE_TEMPLATES, EXERCISES, BODY_PARTS, SEED_POSTS,
     SPORT_CATEGORIES, SEED_SPORT_POSTS,
     HEALTH_RULES, ALLERGEN_RULES, ROLES
   };

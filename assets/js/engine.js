@@ -6,11 +6,11 @@
 (function (global) {
   'use strict';
 
-  const { FOODS, RECIPE_TEMPLATES, EXERCISES, HEALTH_RULES, ALLERGEN_RULES, ROLES } = global.BalanceData;
+  const { FOODS, RECIPE_TEMPLATES, EXERCISES, BODY_PARTS, HEALTH_RULES, ALLERGEN_RULES, ROLES } = global.BalanceData;
   const foodById = id => FOODS.find(f => f.id === id);
 
-  /** 汇总个人所有的忌口食物 id（健康状况 + 过敏原 + 已有饮食偏好） */
-  function collectAvoidIds(p) {
+  /** 汇总不可放宽的忌口：用户在界面选择的疾病忌口与过敏原（健康安全硬约束） */
+  function collectHardAvoidIds(p) {
     const avoid = new Set();
     (p.conditions || []).forEach(c => {
       const rule = HEALTH_RULES[c];
@@ -20,10 +20,23 @@
       const rule = ALLERGEN_RULES[a];
       if (rule) rule.avoid.forEach(id => avoid.add(id));
     });
+    return avoid;
+  }
+
+  /** 汇总饮食偏好（素食 / 清真）：无可用菜谱时可以放宽，但不可放宽健康硬约束 */
+  function collectDietAvoidIds(p) {
+    const avoid = new Set();
     if (p.diet === 'vegetarian') FOODS.forEach(f => {
       if (f.cat === 'protein' && f.id !== 'tofu') avoid.add(f.id);
     });
     if (p.diet === 'halal') avoid.add('pork_lean');
+    return avoid;
+  }
+
+  /** 汇总个人所有的忌口食物 id（健康状况 + 过敏原 + 饮食偏好） */
+  function collectAvoidIds(p) {
+    const avoid = collectHardAvoidIds(p);
+    collectDietAvoidIds(p).forEach(id => avoid.add(id));
     return avoid;
   }
 
@@ -125,11 +138,16 @@
   function generateDayMenu(profile, targetKcal) {
     const kcal = targetKcal || calcTarget(profile).kcal;
     const avoid = collectAvoidIds(profile);
+    const hardAvoid = collectHardAvoidIds(profile);   // 过敏 / 疾病忌口，绝不放宽
 
-    // 1) 过滤掉含忌口食材的菜谱
+    // 1) 严格过滤：过敏/疾病忌口 + 饮食偏好
     let pool = RECIPE_TEMPLATES.filter(r => !recipeHasAvoid(r, avoid));
-    // 兜底：若忌口过于严格导致无菜谱可用，则逐步放宽（仅保留过敏/疾病的硬性排除由界面提示用户）
-    if (pool.length < 2) pool = RECIPE_TEMPLATES.slice();
+    // 2) 候选不足时只放宽饮食偏好，不放宽过敏与疾病忌口
+    if (pool.length < 2 && collectDietAvoidIds(profile).size) {
+      pool = RECIPE_TEMPLATES.filter(r => !recipeHasAvoid(r, hardAvoid));
+    }
+    // 3) 仍无安全菜谱时返回空菜单，由界面提示用户减少忌口；绝不返回致敏食材
+    if (!pool.length) return [];
     // 去重
     const seen = new Set();
     pool = pool.filter(r => !seen.has(r.id) && seen.add(r.id));
@@ -296,11 +314,88 @@
     return { schedule, totalBurn, days, minutes, weeklyKcal: t.kcal };
   }
 
+  /** 器械是否可用：none=徒手/瑜伽垫，home=不含泳池与大型器械，gym=全部 */
+  function equipAllowed(equip, available) {
+    if (!available || available === 'any') return true;
+    if (available === 'none') return equip === '无需器械' || equip === '瑜伽垫';
+    if (available === 'home') return equip !== '健身房' && equip !== '泳池' && equip !== '自行车';
+    return true;
+  }
+
+  const LEVEL_ORDER = { '低': 0, '中': 1, '高': 2 };
+
+  /** 瘦局部：严格按部位与器械筛选，绝不推荐不练该部位或需要用户没有的器械的动作 */
+  function recommendLocal(part, equip, count) {
+    const limit = Math.max(3, Math.min(8, Number(count) || 5));
+    const pool = EXERCISES.filter(e => (e.parts || []).indexOf(part) >= 0);
+    if (!pool.length) return [];
+    const list = pool.filter(e => equipAllowed(e.equip, equip));
+    list.sort((a, b) => {
+      const pa = a.primary === part ? 0 : 1, pb = b.primary === part ? 0 : 1;
+      if (pa !== pb) return pa - pb;
+      const la = LEVEL_ORDER[a.level] == null ? 1 : LEVEL_ORDER[a.level];
+      const lb = LEVEL_ORDER[b.level] == null ? 1 : LEVEL_ORDER[b.level];
+      if (la !== lb) return la - lb;
+      return b.met - a.met;
+    });
+    return list.slice(0, limit).map(e => ({
+      id: e.id, name: e.name, desc: e.desc, type: e.type, level: e.level,
+      met: e.met, equip: e.equip, parts: e.parts,
+      sets: e.sets || '3 组 × 12 次',
+      tip: e.tip || '动作标准优先，宁可少做也别借力代偿。'
+    }));
+  }
+
   function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
+
+  /* ---------- 成就：连续记录 / 完成食谱 ---------- */
+  const ACHIEVEMENT_DEFS = [
+    { id: 'streak7', icon: '7', title: '七日坚持', desc: '连续 7 天留下任意一条记录（运动 / 饮食 / 体重 / 饮水）', target: 7, unit: '天' },
+    { id: 'recipes5', icon: '5', title: '厨房实践家', desc: '完成 5 道自己搭配的食谱（在菜谱卡片点「做过了」）', target: 5, unit: '道' }
+  ];
+
+  function localDay(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  /** 连续有记录的天数：今天没记录时从昨天开始算，便于当天尚未打卡时查看进度 */
+  function calcRecordStreak(data, now) {
+    const days = new Set();
+    [data && data.logs, data && data.food, data && data.weights, data && data.water].forEach(list => {
+      (Array.isArray(list) ? list : []).forEach(e => {
+        if (e && e.date) days.add(String(e.date).slice(0, 10));
+      });
+    });
+    if (!days.size) return 0;
+    const d = now == null ? new Date() : new Date(now);
+    if (!days.has(localDay(d))) d.setDate(d.getDate() - 1);
+    let n = 0;
+    while (days.has(localDay(d))) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+
+  /** 成就进度；reached 表示当前数据达标，unlocked 表示徽章已写入本地 */
+  function achievementStatus(data, badges, now) {
+    const saved = badges && typeof badges === 'object' ? badges : {};
+    const values = {
+      streak7: Math.min(ACHIEVEMENT_DEFS[0].target, calcRecordStreak(data, now)),
+      recipes5: Math.min(ACHIEVEMENT_DEFS[1].target, ((data && data.doneRecipes) || []).length)
+    };
+    return ACHIEVEMENT_DEFS.map(def => {
+      const value = Math.max(0, Number(values[def.id]) || 0);
+      return {
+        ...def, value,
+        reached: value >= def.target,
+        unlocked: !!saved[def.id],
+        unlockedAt: saved[def.id] || null
+      };
+    });
+  }
 
   global.BalanceEngine = {
     calcBMR, calcTarget, buildPlan, generateDayMenu, recipeKcal,
-    estimateMeal, detectFoodsFromImage, analyzeImage, buildExercise,
-    ACTIVITY, GOAL_LABEL, DIET_LABEL, FOODS
+    estimateMeal, detectFoodsFromImage, analyzeImage, buildExercise, recommendLocal,
+    calcRecordStreak, achievementStatus, ACHIEVEMENT_DEFS,
+    ACTIVITY, GOAL_LABEL, DIET_LABEL, BODY_PARTS, FOODS
   };
 })(window);

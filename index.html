@@ -6,15 +6,29 @@
   <meta name="description" content="balance — 个性化健康与体重管理平台。首页拍照估算热量，定制饮食与运动计划，运动打卡与地图轨迹，饮食与运动分享社区。" />
   <title>balance — 找到你的健康平衡</title>
   <link rel="stylesheet" href="assets/css/style.css" />
+  <!-- 在首屏绘制前恢复主题，避免深色偏好下出现白屏闪烁 -->
+  <script>
+    (function () {
+      try {
+        var t = JSON.parse(localStorage.getItem('balance_theme') || 'null');
+        var mode = t === 'dark' || t === 'light' ? t : 'system';
+        var dark = mode === 'dark' || (mode === 'system' && window.matchMedia &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme-mode', mode);
+      } catch (e) {}
+    })();
+  </script>
 
   <!-- 高德地图 JS API 2.0（自申请 Key 模式）
-       合规说明：只使用高德地图；Key 与安全密钥由使用者自行申请，前端仅保留下面的显式占位符，
-       未替换时轨迹模块自动降级为「轨迹示意图」，仍可记录距离 / 速度 / 热量，不影响打卡。
-       申请与替换步骤：
+       现状：下面两个值为当前部署实际使用的 Key / jscode，并非占位符；已配置域名白名单，
+       仅对白名单域名生效。公开前端无法彻底隐藏 Key，需按 review/02 的要求尽快轮换并改为构建时注入。
+       未配置 Key 时轨迹模块自动降级为「轨迹示意图」，仍可记录距离 / 速度 / 热量，不影响打卡。
+       自行申请与替换步骤：
          1) 打开 https://lbs.amap.com/ 注册开发者账号；
          2) 控制台 → 应用管理 → 创建新应用 → 添加 Key，服务平台选择「Web端(JS API)」；
          3) 配置域名白名单（如 balance-health.app.workbuddy.host）；
-         4) 把下面两个占位符分别替换为申请到的 Key 和安全密钥 jscode（2021-12-02 后的 Key 必须配套 jscode）。 -->
+         4) 把下面两个值分别替换为申请到的 Key 和安全密钥 jscode（2021-12-02 后的 Key 必须配套 jscode）。 -->
   <script type="text/javascript">
     window.BALANCE_AMAP_KEY = 'REDACTED_AMAP_KEY';
     window.BALANCE_AMAP_SECURITY_CODE = 'REDACTED_AMAP_SECURITY_CODE';
@@ -36,6 +50,7 @@
         <a href="#sport-community" data-nav="sport-community">运动社区</a>
       </nav>
       <div class="nav-actions">
+        <button type="button" class="settings-btn" id="settingsBtn" data-nav="settings" aria-label="打开设置">设置</button>
         <button class="btn-ghost" id="authBtn">登录</button>
         <a href="#fitness" class="btn-dark" data-nav="fitness">开始打卡</a>
       </div>
@@ -115,8 +130,14 @@
               <button type="submit" class="btn-dark">记录</button>
             </form>
             <p class="form-note">填好体重点「记录」即可；目标体重首次填写后会自动沿用。</p>
+            <div class="weight-range" id="weightRange" role="group" aria-label="体重曲线时间范围">
+              <button type="button" class="range-btn" data-days="7">近 7 天</button>
+              <button type="button" class="range-btn active" data-days="30">近 30 天</button>
+              <button type="button" class="range-btn" data-days="0">全部</button>
+            </div>
             <div class="weight-chart" id="weightChart"></div>
             <div class="weight-progress" id="weightProgress"></div>
+            <div class="weight-records" id="weightRecords"></div>
           </div>
 
           <div class="dash-card">
@@ -380,6 +401,12 @@
         <p class="form-note">报告只汇总当前浏览器中的记录；体重受水分、盐分和测量时间影响，请连续观察趋势。</p>
       </div>
 
+      <div class="wellness-panel reveal achievement-panel">
+        <div class="wellness-card-head"><div><span class="tool-badge">成就徽章</span><h3>小小的坚持，也值得被看见</h3></div><span id="badgeCount"></span></div>
+        <div class="badge-grid" id="achievementList"></div>
+        <p class="form-note">徽章只保存在当前浏览器，并按本地账号隔离；达到条件后自动点亮。</p>
+      </div>
+
       <div class="wellness-grid">
         <div class="wellness-panel reveal">
           <div class="wellness-card-head"><div><span class="tool-badge">我的收藏</span><h3>想吃的，先存起来</h3></div><span id="favoriteCount"></span></div>
@@ -504,6 +531,23 @@
             </form>
             <div id="exerciseResult" class="exercise-result"></div>
           </div>
+
+          <div class="fit-card reveal">
+            <h3>瘦局部 · 定向训练</h3>
+            <p class="form-note">选一个想重点练的部位，按你的器械给出动作建议。局部塑形不能替代全身减脂，建议配合有氧一起做。</p>
+            <div class="local-parts" id="localParts" role="group" aria-label="选择训练部位"></div>
+            <div class="form-row">
+              <label>可用器械
+                <select id="localEquip">
+                  <option value="none">无器械 / 居家</option>
+                  <option value="home">简单器械（瑜伽垫 / 弹力带）</option>
+                  <option value="gym">健身房（含哑铃等）</option>
+                </select>
+              </label>
+            </div>
+            <button type="button" class="btn-dark btn-block" id="localRecommendBtn">✦ 推荐动作</button>
+            <div id="localResult" class="local-result"></div>
+          </div>
         </div>
 
         <div class="fit-right">
@@ -597,6 +641,48 @@
       </div>
     </section>
 
+    <!-- ==================== 设置 ==================== -->
+    <section class="page section" id="settings">
+      <div class="section-head reveal">
+        <p class="eyebrow">04 · 设置</p>
+        <h2>按你的习惯调整</h2>
+        <p class="section-desc">偏好只保存在当前浏览器，不会上传；跟随系统会随设备外观自动变化。</p>
+      </div>
+
+      <div class="settings-grid">
+        <div class="wellness-panel reveal settings-card">
+          <div class="wellness-card-head"><div><span class="tool-badge">外观</span><h3>主题模式</h3></div></div>
+          <div class="seg theme-modes" id="themeModeSeg" role="group" aria-label="主题模式">
+            <button type="button" class="seg-opt" data-theme-mode="light">浅色</button>
+            <button type="button" class="seg-opt" data-theme-mode="dark">深色</button>
+            <button type="button" class="seg-opt" data-theme-mode="system">跟随系统</button>
+          </div>
+          <p class="form-note" id="themeModeNote">选择「跟随系统」后，外观会跟着设备的深色模式自动切换。</p>
+        </div>
+
+        <div class="wellness-panel reveal settings-card">
+          <div class="wellness-card-head"><div><span class="tool-badge">每日目标</span><h3>一次设置，每天套用</h3></div></div>
+          <form id="settingsGoalForm">
+            <div class="settings-goal-row"><label for="settingsKcalGoal">每日目标热量 (kcal)</label><input type="number" id="settingsKcalGoal" min="800" max="6000" step="50" placeholder="例如 1600" /></div>
+            <div class="settings-goal-row"><label for="settingsWaterGoal">每日饮水目标 (ml)</label><input type="number" id="settingsWaterGoal" min="500" max="6000" step="100" placeholder="例如 2000" /></div>
+            <div class="settings-goal-row"><label for="settingsWeightGoal">目标体重 (kg，选填)</label><input type="number" id="settingsWeightGoal" min="20" max="300" step="0.1" placeholder="例如 60" /></div>
+            <button type="submit" class="btn-dark">保存目标</button>
+          </form>
+          <p class="form-note">与首页的每日目标共用同一份设置；留空的目标体重不会被覆盖。</p>
+        </div>
+
+        <div class="wellness-panel reveal settings-card">
+          <div class="wellness-card-head"><div><span class="tool-badge">本地数据</span><h3>导出与清理</h3></div></div>
+          <p class="settings-desc">计划、菜谱、打卡、日记、体重、徽章都存放在这台设备的浏览器里。导出后可以留作备份；清理只影响个人数据，不会动社区示例内容。</p>
+          <div class="settings-actions">
+            <button type="button" class="btn-outline" id="exportDataBtn">导出数据</button>
+            <button type="button" class="btn-outline" id="resetSettingsBtn">清空个人数据</button>
+          </div>
+          <p class="form-note" id="settingsDataNote">导出文件包含当前账号的个人数据，请妥善保管。</p>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <!-- 页脚 -->
@@ -637,10 +723,10 @@
 
   <!-- 云服务 SDK（本地打包，免密钥大模型调用，用于拍照 AI 识别） -->
   <script src="assets/js/workbuddy-cloud-sdk.js"></script>
+  <script src="assets/js/cloud-config.js"></script>
   <script src="assets/js/data.js"></script>
   <script src="assets/js/engine.js"></script>
   <script src="assets/js/store.js"></script>
-  <script src="assets/js/cloud-config.js"></script>
   <script src="assets/js/community-cloud.js"></script>
   <script src="assets/js/map-tracker.js"></script>
   <script src="assets/js/wellness.js"></script>

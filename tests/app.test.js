@@ -127,6 +127,27 @@ describe('菜谱规整与多样性', () => {
     assert.ok(s.includes('1800'));
   });
 
+  test('avoidFoodNames 把内部忌口 id 转成中文食材名', () => {
+    const t = internals().__test;
+    const names = t.avoidFoodNames(['shrimp', 'peanut_butter', 'tofu']);
+    assert.ok(names.includes('虾仁'));
+    assert.ok(names.includes('花生酱'));
+    assert.ok(names.includes('北豆腐'));
+  });
+
+  test('reconcileMenuKcal 超出 ±8% 时按比例校准总热量', () => {
+    const t = internals().__test;
+    const menu = ['早餐', '午餐', '晚餐', '加餐'].map(m => ({
+      meal: m, kcal: 200, p: 10, c: 20, f: 5,
+      items: [{ food: '燕麦', grams: 100 }]
+    }));
+    const fixed = t.reconcileMenuKcal(menu, 2000);
+    const total = fixed.reduce((s, r) => s + r.kcal, 0);
+    assert.ok(Math.abs(total - 2000) <= 2000 * 0.08 + 4);
+    assert.ok(fixed.every(r => r.items[0].grams > 100));
+    assert.equal(t.reconcileMenuKcal(menu, 800), menu, '误差内不应改动');
+  });
+
   test('buildRecipeUserText 区分按食材/按口味两种模式', () => {
     const t = internals().__test;
     const byFood = t.buildRecipeUserText('鸡胸肉、西兰花', 'ingredient');
@@ -169,6 +190,24 @@ describe('配图与仪表盘', () => {
     assert.ok(svg.includes('12-02'), '图表横轴显示月日');
   });
 
+  test('weightChartSVG 支持目标参考线与时间范围筛选', () => {
+    const t = internals({ now: new Date('2026-12-03T10:00:00').getTime() }).__test;
+    const weights = [
+      { date: '2026-11-20', weight: 72 },
+      { date: '2026-12-01', weight: 70.5 },
+      { date: '2026-12-02', weight: 70.2 }
+    ];
+    const all = t.weightChartSVG(weights);
+    assert.equal((all.match(/<circle/g) || []).length, 3);
+    assert.ok(!all.includes('目标'), '未设目标时不应画目标线');
+    const withGoal = t.weightChartSVG(weights, { goal: 69 });
+    assert.ok(withGoal.includes('目标 69.0'), '应画出目标参考线');
+    const week = t.weightChartSVG(weights, { days: 7 });
+    assert.equal((week.match(/<circle/g) || []).length, 2, '近 7 天只保留范围内记录');
+    const none = t.weightChartSVG(weights, { days: 1 });
+    assert.ok(none.includes('所选时间范围内还没有体重记录'));
+  });
+
   test('inferMeal 按时间推断餐次', () => {
     const t = internals().__test;
     assert.equal(t.inferMeal(new Date('2026-12-02T08:30:00')), '早餐');
@@ -177,9 +216,23 @@ describe('配图与仪表盘', () => {
     assert.equal(t.inferMeal(new Date('2026-12-02T19:00:00')), '晚餐');
   });
 
-  test('calcStreak 统计连续打卡天数', () => {
+  test('图片上传校验类型与 10 MB 大小上限', () => {
     const t = internals().__test;
-    const ctx = createContext({ exposeInternals: true, now: new Date('2026-12-03T10:00:00').getTime() });
+    assert.equal(t.validateImageFile({ name: 'a.png', type: 'image/png', size: 1024 }), '');
+    assert.ok(t.validateImageFile({ name: 'a.png', type: 'image/png', size: 11 * 1024 * 1024 }));
+    assert.ok(t.validateImageFile({ name: 'a.exe', type: 'application/octet-stream', size: 1024 }));
+  });
+
+  test('离线兜底可把本地种子动态转换为社区同构数据', () => {
+    const t = internals().__test;
+    const rows = t.buildOfflineFeedRows();
+    assert.ok(rows.some(r => r.board === 'food' && r.text));
+    assert.ok(rows.some(r => r.board === 'sport' && r.text));
+    assert.ok(rows.every(r => r.offline === true && String(r.id).indexOf('offline-') === 0));
+  });
+
+  test('calcStreak 统计连续打卡天数', () => {
+    const t = internals({ now: new Date('2026-12-03T10:00:00').getTime() }).__test;
     const logs = [
       { date: '2026-12-02' }, { date: '2026-12-01' }, { date: '2026-11-30' }, { date: '2026-11-28' }
     ];
@@ -206,5 +259,92 @@ describe('配图与仪表盘', () => {
     assert.equal((grid.innerHTML.match(/recipe-swap/g) || []).length, 4);
     assert.equal(new Set(grid.innerHTML.match(/assets\/images\/[^"]+/g) || []).size, 4);
     assert.ok(grid.innerHTML.includes('recipe-actions'));
+  });
+});
+
+describe('主题与成就', () => {
+  test('applyTheme 支持三种模式，仅恢复界面时不覆盖偏好', () => {
+    const ctx = createContext();
+    const App = ctx.BalanceApp;
+    assert.equal(App.applyTheme('dark'), 'dark');
+    assert.equal(ctx.document.documentElement.getAttribute('data-theme'), 'dark');
+    assert.equal(ctx.document.documentElement.getAttribute('data-theme-mode'), 'dark');
+    assert.equal(ctx.BalanceStore.getTheme(), 'dark');
+    assert.equal(App.applyTheme('light', false), 'light');
+    assert.equal(ctx.BalanceStore.getTheme(), 'dark');
+    // 测试替身 matchMedia 不匹配深色，故 system 解析为 light
+    assert.equal(App.applyTheme('system', false), 'light');
+    assert.equal(ctx.document.documentElement.getAttribute('data-theme-mode'), 'system');
+    assert.equal(ctx.BalanceStore.getTheme(), 'dark');
+  });
+
+  test('设置页回显目标并保存修改', () => {
+    const ctx = createContext();
+    const S = ctx.BalanceStore;
+    const App = ctx.BalanceApp;
+    S.register('tester', 'password1');
+    S.setKcalGoal(1750);
+    S.setWaterGoal(2100);
+    S.setWeightGoal(60);
+    App.bindSettings();
+    App.renderSettings();
+    assert.equal(ctx.document.querySelector('#settingsKcalGoal').value, 1750);
+    assert.equal(ctx.document.querySelector('#settingsWaterGoal').value, 2100);
+    assert.equal(ctx.document.querySelector('#settingsWeightGoal').value, 60);
+    assert.ok(ctx.document.querySelector('#settingsDataNote').textContent.includes('tester'));
+
+    ctx.document.querySelector('#settingsKcalGoal').value = '1900';
+    ctx.document.querySelector('#settingsWaterGoal').value = '2500';
+    ctx.document.querySelector('#settingsWeightGoal').value = '';
+    ctx.document.querySelector('#settingsGoalForm').dispatch('submit');
+    assert.equal(S.getKcalGoal(), 1900);
+    assert.equal(S.getWaterGoal(), 2500);
+    assert.equal(S.getWeightGoal(), 60, '留空不覆盖目标体重');
+  });
+
+  test('syncAchievements 达标后持久化徽章并渲染进度', () => {
+    const now = new Date('2026-12-07T12:00:00').getTime();
+    const ctx = createContext({ now });
+    const S = ctx.BalanceStore;
+    const App = ctx.BalanceApp;
+    S.register('tester', 'password1');
+    for (let d = 1; d <= 7; d++) S.addWeight({ date: '2026-12-0' + d, weight: 65 });
+    for (let i = 0; i < 5; i++) S.markRecipeDone({ name: '菜' + i, meal: '午餐' });
+
+    const list = App.syncAchievements();
+    assert.equal(list.length, 2);
+    assert.ok(list.every(a => a.unlocked && a.reached));
+    assert.ok(S.getBadges().streak7 > 0);
+    assert.ok(S.getBadges().recipes5 > 0);
+    const html = ctx.document.querySelector('#achievementList').innerHTML;
+    assert.equal((html.match(/badge-item unlocked/g) || []).length, 2);
+    assert.ok(html.includes('7 / 7'));
+    assert.ok(html.includes('5 / 5'));
+    assert.ok(ctx.document.querySelector('#badgeCount').textContent.includes('2 / 2'));
+  });
+
+  test('设置页导出与清空按钮可用', () => {
+    const ctx = createContext();
+    const S = ctx.BalanceStore;
+    const App = ctx.BalanceApp;
+    S.register('tester', 'password1');
+    S.setKcalGoal(1800);
+    App.bindSettings();
+    ctx.document.querySelector('#exportDataBtn').dispatch('click');
+    const toast = ctx.document.querySelector('#toastWrap').children;
+    assert.ok(toast.some(t => t.textContent.includes('数据已导出')));
+    ctx.document.querySelector('#resetSettingsBtn').dispatch('click');
+    assert.equal(S.getKcalGoal(), null);
+  });
+
+  test('renderRecipes 提供「做过了」入口并更新完成状态', () => {
+    const ctx = createContext();
+    const S = ctx.BalanceStore;
+    S.register('tester', 'password1');
+    const menu = ['早餐', '午餐', '晚餐', '加餐'].map(m => MEAL(m));
+    ctx.BalanceApp.renderRecipes(menu);
+    const grid = ctx.document.querySelector('#recipeGrid');
+    assert.equal((grid.innerHTML.match(/recipe-done/g) || []).length, 4);
+    assert.equal(S.getDoneRecipes().length, 0);
   });
 });

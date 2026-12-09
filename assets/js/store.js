@@ -22,7 +22,10 @@
     WATER: 'balance_water',
     WATER_GOAL: 'balance_water_goal',
     FAVORITES: 'balance_favorites',
-    SHOPPING: 'balance_shopping'
+    SHOPPING: 'balance_shopping',
+    THEME: 'balance_theme',
+    RECIPE_DONE: 'balance_recipe_done',
+    BADGES: 'balance_badges'
   };
 
   function read(key, fallback) {
@@ -65,14 +68,28 @@
     return { ok: true };
   }
 
+  /** 本地用户名：1-24 位，排除会污染对象原型的特殊键 */
+  function checkName(name) {
+    if (typeof name !== 'string' || name.trim().length < 1 || name.length > 24) {
+      return { ok: false, msg: '用户名需为 1-24 位字符' };
+    }
+    const forbidden = ['__proto__', 'prototype', 'constructor'];
+    if (forbidden.indexOf(name.trim()) >= 0) return { ok: false, msg: '用户名不合法' };
+    return { ok: true };
+  }
+
   const Store = {
     // ---- 用户 ----
     getUsers() { return read(KEY.USERS, {}); },
     minPasswordLength: MIN_PASSWORD_LEN,
     checkPassword: checkPassword,
+    checkName: checkName,
     register(name, password) {
+      const nameCheck = checkName(name);
+      if (!nameCheck.ok) return nameCheck;
       const pwdCheck = checkPassword(password);
       if (!pwdCheck.ok) return pwdCheck;
+      name = name.trim();
       const users = this.getUsers();
       if (users[name]) return { ok: false, msg: '该用户名已存在' };
       users[name] = { name, pass: hash(password), createdAt: Date.now() };
@@ -81,8 +98,11 @@
       return { ok: true, user: { name } };
     },
     login(name, password) {
+      const nameCheck = checkName(name);
+      if (!nameCheck.ok) return nameCheck;
       const pwdCheck = checkPassword(password);
       if (!pwdCheck.ok) return pwdCheck;
+      name = name.trim();
       const users = this.getUsers();
       if (!users[name]) return { ok: false, msg: '用户不存在' };
       if (users[name].pass !== hash(password)) return { ok: false, msg: '密码错误' };
@@ -99,7 +119,16 @@
     },
 
     // ---- 分用户数据 ----
-    _userKey(base) { return base + '::' + (this.currentUser() || 'guest'); },
+    /** 当前数据隔离身份：优先 WorkBuddy 云账号，其次本地账号，最后 guest */
+    dataUserId() {
+      try {
+        const C = global.BalanceCommunityCloud;
+        const u = C && typeof C.user === 'function' ? C.user() : null;
+        if (u && u.id) return 'cloud:' + u.id;
+      } catch (e) { /* 云组件未加载时忽略 */ }
+      return this.currentUser() || 'guest';
+    },
+    _userKey(base) { return base + '::' + this.dataUserId(); },
     savePlan(plan) { return write(this._userKey(KEY.PLAN), plan); },
     getPlan() { return read(this._userKey(KEY.PLAN), null); },
     saveMenu(menu, version) {
@@ -124,6 +153,15 @@
     addPost(post) {
       const posts = this.getPosts();
       posts.unshift(post);
+      write(KEY.POSTS, posts);
+      return posts;
+    },
+    addPostComment(postId, comment) {
+      const posts = this.getPosts();
+      const p = posts.find(x => x.id === postId);
+      if (!p) return posts;
+      p.comments = p.comments || [];
+      p.comments.push(comment);
       write(KEY.POSTS, posts);
       return posts;
     },
@@ -300,6 +338,68 @@
     clearShopping(checkedOnly) {
       const list = checkedOnly ? this.getShoppingList().filter(i => !i.checked) : [];
       return this.saveShoppingList(list);
+    },
+
+    // ---- 主题偏好（浏览器级设置，不按用户隔离）----
+    // 兼容旧值 light/dark；新增 system 表示跟随设备外观
+    getTheme() {
+      const t = read(KEY.THEME, null);
+      return t === 'dark' || t === 'light' || t === 'system' ? t : 'system';
+    },
+    setTheme(mode) {
+      const t = mode === 'dark' || mode === 'light' || mode === 'system' ? mode : 'system';
+      write(KEY.THEME, t);
+      return t;
+    },
+
+    // ---- 成就：完成食谱与徽章（按用户隔离）----
+    getDoneRecipes() {
+      const list = read(this._userKey(KEY.RECIPE_DONE), []);
+      return Array.isArray(list) ? list : [];
+    },
+    isRecipeDone(recipe) {
+      if (!recipe || !recipe.name) return false;
+      const key = recipe.name + '|' + (recipe.meal || '');
+      return this.getDoneRecipes().some(r => r.key === key);
+    },
+    markRecipeDone(recipe) {
+      if (!recipe || !recipe.name) return this.getDoneRecipes();
+      const key = recipe.name + '|' + (recipe.meal || '');
+      const list = this.getDoneRecipes();
+      const entry = {
+        key, name: recipe.name, meal: recipe.meal || '',
+        kcal: recipe.kcal || 0, doneAt: Date.now()
+      };
+      const i = list.findIndex(r => r.key === key);
+      if (i >= 0) list[i] = entry; else list.unshift(entry);
+      write(this._userKey(KEY.RECIPE_DONE), list.slice(0, 100));
+      return list;
+    },
+    getBadges() {
+      const badges = read(this._userKey(KEY.BADGES), {});
+      return badges && typeof badges === 'object' && !Array.isArray(badges) ? badges : {};
+    },
+    unlockBadge(id, at) {
+      const badges = this.getBadges();
+      if (!id || badges[id]) return false;
+      badges[id] = Number(at) || Date.now();
+      write(this._userKey(KEY.BADGES), badges);
+      return true;
+    },
+
+    /** 导出当前账号的个人数据快照（不含社区共享内容） */
+    exportData() {
+      return {
+        exportedAt: new Date().toISOString(),
+        user: this.dataUserId(),
+        theme: this.getTheme(),
+        plan: this.getPlan(), menu: this.getMenu(), menuVersion: this.getMenuVersion(),
+        exercise: this.getExercise(), logs: this.getLog(), foodLog: this.getFoodLog(),
+        weights: this.getWeights(), weightGoal: this.getWeightGoal(), kcalGoal: this.getKcalGoal(),
+        waterLog: this.getWaterLog(), waterGoal: this.getWaterGoal(),
+        favorites: this.getFavorites(), shopping: this.getShoppingList(),
+        doneRecipes: this.getDoneRecipes(), badges: this.getBadges()
+      };
     },
 
     resetAll() {
