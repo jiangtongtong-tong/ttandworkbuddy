@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="balance — 个性化健康与体重管理平台。首页拍照估算热量，定制饮食与运动计划，运动打卡与地图轨迹，饮食与运动分享社区。" />
   <title>balance — 找到你的健康平衡</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%231d1d1f'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle' fill='white' font-family='Arial'%3Eb%3C/text%3E%3C/svg%3E" />
+  <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
   <link rel="stylesheet" href="assets/css/style.css" />
   <!-- 在首屏绘制前恢复主题，避免深色偏好下出现白屏闪烁 -->
   <script>
@@ -48,6 +50,8 @@
         <a href="#fitness" data-nav="fitness">运动打卡</a>
         <a href="#wellness" data-nav="wellness">健康工具</a>
         <a href="#sport-community" data-nav="sport-community">运动社区</a>
+        <a href="#market" data-nav="market">运动集市</a>
+        <a href="#coach" data-nav="coach">AI 教练</a>
       </nav>
       <div class="nav-actions">
         <button type="button" class="settings-btn" id="settingsBtn" data-nav="settings" aria-label="打开设置">设置</button>
@@ -187,7 +191,7 @@
           <p class="eyebrow">选择你想使用的功能</p>
           <h2>一站式的健康管理</h2>
         </div>
-        <div class="feature-grid feature-grid-5">
+        <div class="feature-grid feature-grid-auto">
           <article class="feature-card reveal" data-nav="plan" tabindex="0" role="button">
             <div class="f-icon">◎</div>
             <h3>专属计划</h3>
@@ -217,6 +221,12 @@
             <h3>运动社区</h3>
             <p>求助运动问题，分享小心得，和伙伴一起保持节奏。</p>
             <span class="f-link">去交流 →</span>
+          </article>
+          <article class="feature-card reveal" data-nav="market" tabindex="0" role="button">
+            <div class="f-icon">🛍️</div>
+            <h3>运动集市</h3>
+            <p>跑鞋、装备、营养补剂一站选购，下单直接送到家。</p>
+            <span class="f-link">去逛逛 →</span>
           </article>
         </div>
       </div>
@@ -643,6 +653,123 @@
       </div>
     </section>
 
+    <!-- ==================== 运动集市 ==================== -->
+    <section class="page section section-alt" id="market">
+      <!-- 主题头图 -->
+      <div class="mk-hero reveal">
+        <div class="mk-hero-copy">
+          <span class="mk-hero-kicker">SPORT MARKET · 运动集市</span>
+          <h2>装备好一点，<br />坚持更容易</h2>
+          <p>跑鞋、服饰、器材、营养补剂，为你挑好每一件。选对了装备，运动这件事就更轻松一点。</p>
+          <div class="mk-hero-points">
+            <span>✓ 正品保障</span><span>✓ 满 199 包邮</span><span>✓ 7 天无理由退换</span>
+          </div>
+        </div>
+        <div class="mk-hero-art" aria-hidden="true">
+          <div class="mk-hero-card h1"><img src="assets/images/market/1.jpg" alt="" /></div>
+          <div class="mk-hero-card h2"><img src="assets/images/market/7.jpg" alt="" /></div>
+          <div class="mk-hero-card h3"><img src="assets/images/market/8.jpg" alt="" /></div>
+          <span class="mk-hero-ring"></span>
+        </div>
+      </div>
+
+      <!-- 工具条 -->
+      <div class="market-bar reveal">
+        <div class="market-search">
+          <input type="search" id="marketSearch" placeholder="搜索商品、品牌或关键词" aria-label="搜索商品" />
+        </div>
+        <select id="marketSort" class="market-sort" aria-label="排序方式">
+          <option value="default">综合推荐</option>
+          <option value="sales">销量优先</option>
+          <option value="price_asc">价格从低到高</option>
+          <option value="price_desc">价格从高到低</option>
+          <option value="rating">评分最高</option>
+        </select>
+        <button type="button" class="market-cart-btn" id="marketCartBtn" aria-label="查看购物车">
+          🛒 购物车 <span class="cart-count" id="cartCount">0</span>
+        </button>
+      </div>
+
+      <div class="market-cats reveal" id="marketCats" role="tablist" aria-label="商品分类"></div>
+
+      <!-- 两栏主体：商品 + 购物车/下单 -->
+      <div class="market-layout reveal">
+        <div class="market-main">
+          <div class="mk-main-head">
+            <h3>为你精选 <span id="mkResultCount">全部商品</span></h3>
+            <span class="mk-main-hint">点击商品查看详情与评价</span>
+          </div>
+          <div class="market-grid" id="marketGrid">
+            <div class="market-loading">商品加载中…</div>
+          </div>
+        </div>
+
+        <aside class="market-side" id="marketSide">
+          <div class="mk-side-card">
+            <div class="mk-side-tabs">
+              <button type="button" class="mk-side-tab active" data-tab="cart">🛒 购物车 <span class="cart-count" id="cartCountSide">0</span></button>
+              <button type="button" class="mk-side-tab" data-tab="orders">📦 我的订单</button>
+            </div>
+
+            <!-- 购物车 -->
+            <div class="mk-side-pane" id="mkCartPane">
+              <div class="mk-cart-list" id="mkCartList"></div>
+              <div class="mk-cart-summary" id="mkCartSummary"></div>
+              <form class="mk-checkout-form" id="mkCheckoutForm">
+                <div class="mk-form-title">收货信息</div>
+                <div class="mk-form-row">
+                  <label>收货人<input name="receiver" placeholder="姓名" required maxlength="30" /></label>
+                  <label>手机号<input name="phone" type="tel" placeholder="11 位手机号" required pattern="1[0-9]{10}" /></label>
+                </div>
+                <label>收货地址<input name="address" placeholder="省市区 + 详细地址" required maxlength="120" /></label>
+                <label>备注（选填）<input name="remark" placeholder="订单备注" maxlength="100" /></label>
+                <button type="submit" class="btn-primary btn-block" id="mkCheckoutBtn">提交订单 · <span id="mkCheckoutTotal">¥0.00</span></button>
+                <p class="mk-form-note">提交后生成订单并扣减库存，此 Demo 不涉及真实支付。</p>
+              </form>
+            </div>
+
+            <!-- 我的订单 -->
+            <div class="mk-side-pane" id="mkOrdersPane" hidden>
+              <div class="mk-orders-list" id="mkOrdersList"></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- 服务保障 -->
+      <div class="mk-service reveal">
+        <div class="mk-service-item"><span class="mk-service-ico">✓</span><div><strong>正品保障</strong><p>官方渠道，放心入手</p></div></div>
+        <div class="mk-service-item"><span class="mk-service-ico">🚚</span><div><strong>满 199 包邮</strong><p>全国配送，快速送达</p></div></div>
+        <div class="mk-service-item"><span class="mk-service-ico">↩</span><div><strong>7 天无理由</strong><p>不满意可申请退换</p></div></div>
+        <div class="mk-service-item"><span class="mk-service-ico">☎</span><div><strong>贴心客服</strong><p>选购问题随时解答</p></div></div>
+      </div>
+    </section>
+
+    <!-- ==================== AI 教练 ==================== -->
+    <section class="page section section-alt" id="coach">
+      <div class="section-head reveal">
+        <p class="eyebrow">10 · AI 教练</p>
+        <h2>有疑问，<br />随时问问你的教练</h2>
+        <p class="section-desc">饮食、运动、平台使用都可以问。回答仅供参考，不构成医疗建议。</p>
+      </div>
+      <div class="coach-panel reveal">
+        <div class="coach-context" id="coachContext">未设置每日目标，回答将以通用建议为主。</div>
+        <div class="coach-messages" id="coachMessages">
+          <div class="coach-msg bot">你好，我是 balance AI 教练。想问点什么？比如「减脂期晚餐怎么吃」或「跑步后多久进食」。</div>
+        </div>
+        <div class="coach-quick" id="coachQuick">
+          <button type="button" class="chip-example" data-q="减脂期晚餐怎么吃比较合适？">减脂期晚餐怎么吃？</button>
+          <button type="button" class="chip-example" data-q="一周运动三次，怎么安排比较合理？">一周三次怎么练？</button>
+          <button type="button" class="chip-example" data-q="如何坚持每天喝水？">怎么坚持喝水？</button>
+        </div>
+        <form class="coach-form" id="coachForm">
+          <input type="text" id="coachInput" maxlength="300" placeholder="输入你的问题…" autocomplete="off" />
+          <button type="submit" class="btn-dark" id="coachSend">发送</button>
+        </form>
+        <p class="form-note">需在当前应用开通 AI 能力；未开通或网络异常时会给出提示。</p>
+      </div>
+    </section>
+
     <!-- ==================== 设置 ==================== -->
     <section class="page section" id="settings">
       <div class="section-head reveal">
@@ -717,6 +844,11 @@
         <label>用户名<input type="text" id="authName" placeholder="输入用户名" required autocomplete="username" /></label>
         <label>密码<input type="password" id="authPass" placeholder="至少 7 位" minlength="7" required autocomplete="current-password" /></label>
         <p class="auth-pwd-hint">密码必须大于 6 位（至少 7 位）· 本地账号可正常发帖互动</p>
+        <div class="auth-demo-tip">
+          <div class="auth-demo-title">🎬 演示账号（任何设备都能登录）</div>
+          <div class="auth-demo-line">用户名：<b>demo</b>　密码：<b>demo123456</b></div>
+          <button type="button" class="auth-demo-fill" id="demoFillBtn">一键填入演示账号 →</button>
+        </div>
         <button type="submit" class="btn-primary btn-block" id="authSubmit">登录本地账号</button>
       </form>
       <p class="auth-note" style="margin-top:14px;line-height:1.7">本地账号的计划、打卡与社区动态只保存在此浏览器，可正常发帖、评论、点赞；如需跨设备云端共享，请登录 WorkBuddy 账号。</p>
@@ -725,6 +857,9 @@
 
   <!-- Toast -->
   <div class="toast-wrap" id="toastWrap"></div>
+
+  <!-- 运动集市浮层 -->
+  <div class="mk-overlay" id="mkOverlay" hidden></div>
 
   <!-- 云服务 SDK（本地打包，免密钥大模型调用，用于拍照 AI 识别） -->
   <script src="assets/js/workbuddy-cloud-sdk.js"></script>
@@ -735,6 +870,9 @@
   <script src="assets/js/community-cloud.js"></script>
   <script src="assets/js/map-tracker.js"></script>
   <script src="assets/js/wellness.js"></script>
+  <script src="assets/js/market-cloud.js"></script>
   <script src="assets/js/app.js"></script>
+  <script src="assets/js/market-ui.js"></script>
+  <script src="assets/js/coach-ui.js"></script>
 </body>
 </html>

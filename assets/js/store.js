@@ -59,6 +59,9 @@
     return 'h' + Math.abs(h).toString(36);
   }
 
+  // 内置演示账号：写死在前端，任何人任何设备打开链接都能登录，方便演示
+  const DEMO_ACCOUNT = { name: 'demo', pass: 'demo123456' };
+
   // 密码长度要求：必须大于 6 位（至少 7 位）
   const MIN_PASSWORD_LEN = 7;
   function checkPassword(password) {
@@ -103,6 +106,11 @@
       const pwdCheck = checkPassword(password);
       if (!pwdCheck.ok) return pwdCheck;
       name = name.trim();
+      // 内置演示账号：任何设备打开链接都能登录，不依赖本机 users 表
+      if (name === DEMO_ACCOUNT.name && password === DEMO_ACCOUNT.pass) {
+        this.setSession(name);
+        return { ok: true, user: { name } };
+      }
       const users = this.getUsers();
       if (!users[name]) return { ok: false, msg: '用户不存在' };
       if (users[name].pass !== hash(password)) return { ok: false, msg: '密码错误' };

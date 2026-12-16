@@ -925,6 +925,16 @@
         const pass = $('#authPass');
         if (pass) pass.setAttribute('autocomplete', this.authMode === 'register' ? 'new-password' : 'current-password');
       }));
+      // 演示账号：一键填入，切到登录模式
+      const demoFill = $('#demoFillBtn');
+      if (demoFill) demoFill.addEventListener('click', () => {
+        const loginTab = $('.auth-tab[data-tab="login"]');
+        if (loginTab) loginTab.click();
+        const name = $('#authName'); const pass = $('#authPass');
+        if (name) name.value = 'demo';
+        if (pass) pass.value = 'demo123456';
+      });
+
       const form = $('#authForm');
       if (form) form.addEventListener('submit', e => {
         e.preventDefault();
