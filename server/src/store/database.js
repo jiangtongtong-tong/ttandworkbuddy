@@ -21,7 +21,13 @@ const COLLECTION_DEFS = {
   follows: { uniqueFields: [], timestamps: true },
   challenges: { uniqueFields: [], timestamps: true },
   challengeMembers: { uniqueFields: [], timestamps: true },
-  badges: { uniqueFields: [], timestamps: true }
+  badges: { uniqueFields: [], timestamps: true },
+  // 健康集市
+  marketProducts: { uniqueFields: [], timestamps: true },
+  marketCategories: { uniqueFields: ['slug'], timestamps: true },
+  marketCarts: { uniqueFields: ['userId'], timestamps: true },
+  marketOrders: { uniqueFields: [], timestamps: true },
+  marketReviews: { uniqueFields: [], timestamps: true }
 };
 
 function createDatabase(dataDir, options) {

@@ -63,10 +63,14 @@ function registerHealthRoutes(router, app) {
     const body = ctx.jsonBody();
     const date = body.date || dateKey();
     const delta = Number(body.delta || body.ml || 0);
-    const record = c.waterLogs.upsert({ userId: uid, date }, {
+    if (!Number.isFinite(delta)) throw new ValidationError('饮水量必须为数字');
+    const match = { userId: uid, date };
+    const existing = c.waterLogs.findOne(match);
+    const currentMl = Math.max(0, Number((existing || {}).ml) || 0);
+    const record = c.waterLogs.upsert(match, {
       userId: uid,
       date,
-      ml: Math.max(0, (c.waterLogs.findOne(r => r.userId === uid && r.date === date) || {}).ml || 0 + delta)
+      ml: Math.max(0, currentMl + delta)
     });
     return { date, ml: record.ml };
   });

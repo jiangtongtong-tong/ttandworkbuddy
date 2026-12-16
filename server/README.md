@@ -37,7 +37,7 @@ npm run test:server
 cd server && npm test
 ```
 
-46 个测试覆盖：密码哈希、JWT、文件存储、集合操作、路由匹配、认证/注册/发帖/评论/点赞/关注/通知隔离/健康数据/计划等端到端流程。
+60 个测试覆盖：密码哈希、JWT、文件存储、集合操作（含 upsert 对象匹配回归）、路由匹配、认证/注册/发帖/评论/点赞/关注/通知隔离/健康数据/计划/饮水累加/资料更新，以及健康集市完整流程（分类/商品/购物车/订单/评价/库存回滚/统计）。
 
 ## API 概览
 
@@ -51,6 +51,15 @@ cd server && npm test
 - 通知：`GET /api/notifications`、`GET .../unread-count`、`POST .../:id/read`、`POST .../read-all`
 - 健康：`GET|POST /api/health/logs`、`GET|POST /api/health/water`、`GET|POST /api/health/weight`、`GET /api/health/summary`
 - 计划：`GET|POST /api/plans`、`GET|PATCH|DELETE /api/plans/:id`、`GET|POST /api/recipes`、`GET|POST /api/challenges`
+- **健康集市**：
+  - 分类：`GET /api/market/categories`、`POST /api/market/categories`（管理员）
+  - 商品：`GET /api/market/products`（支持 `category/q/sort/minPrice/maxPrice/featured/分页`）、`GET .../products/:id`（含相关推荐）、`POST|PATCH|DELETE .../products`（管理员）
+  - 购物车：`GET|POST|DELETE /api/market/cart`、`PATCH /api/market/cart/:productId`
+  - 订单：`POST|GET /api/market/orders`、`GET .../orders/:id`、`POST .../orders/:id/status`（管理员，状态流转含库存回滚）
+  - 评价：`GET|POST /api/market/products/:id/reviews`、`DELETE /api/market/reviews/:id`
+  - 统计：`GET /api/market/stats`
+
+集市首次启动自动种入 5 个分类与 9 件示例商品（`seedProducts: false` 可关闭）。商品评分由评价实时计算，下单自动扣库存/累加销量，取消订单回滚库存与销量。所有价格以元为单位、保留两位小数。
 
 ## 架构
 
@@ -66,8 +75,8 @@ server/src/
   middleware/        CORS / 请求ID / 访问日志 / 限流 / 认证 / 校验 / 错误处理
   security/          密码哈希(scrypt) / JWT(HMAC) / 密钥管理
   store/             文件存储 / 集合抽象 / 数据库初始化
-  services/          认证服务 / 通知服务
-  routes/            各业务路由
+  services/          认证服务 / 通知服务 / 健康集市服务(marketService)
+  routes/            各业务路由（含 marketRoutes）
 ```
 
 数据按用户 ID 隔离；通知以 `recipientId` 为唯一读取边界，从根本上避免跨用户泄露。

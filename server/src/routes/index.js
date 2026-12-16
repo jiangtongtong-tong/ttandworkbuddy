@@ -6,6 +6,7 @@ const { registerPostRoutes } = require('./postRoutes');
 const { registerNotificationRoutes } = require('./notificationRoutes');
 const { registerHealthRoutes } = require('./healthRoutes');
 const { registerPlanRoutes } = require('./planRoutes');
+const { registerMarketRoutes } = require('./marketRoutes');
 
 function registerRoutes(router, app) {
   registerAuthRoutes(router, app);
@@ -14,6 +15,7 @@ function registerRoutes(router, app) {
   registerNotificationRoutes(router, app);
   registerHealthRoutes(router, app);
   registerPlanRoutes(router, app);
+  registerMarketRoutes(router, app);
 
   router.get('/health', async ctx => ({
     status: 'ok',

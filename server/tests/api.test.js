@@ -212,3 +212,30 @@ test('请求带 requestId 响应头', async () => {
   assert.ok(res.headers['x-request-id']);
   await s.close(); s.cleanup();
 });
+
+test('饮水记录：同一天多次累加（回归 upsert 对象匹配 bug）', async () => {
+  const s = await setup();
+  const user = await register(s.port, 'wateruser');
+  const body = { date: '2026-12-16', delta: 250 };
+  const first = await request(s.port, 'POST', '/api/health/water', { token: user.token, body });
+  assert.equal(first.status, 200, first.text);
+  assert.equal(first.json.data.ml, 250);
+  const second = await request(s.port, 'POST', '/api/health/water', { token: user.token, body });
+  assert.equal(second.status, 200, second.text);
+  assert.equal(second.json.data.ml, 500, '两次 +250 应累加为 500');
+  const got = await request(s.port, 'GET', '/api/health/water?date=2026-12-16', { token: user.token });
+  assert.equal(got.json.data.ml, 500);
+  await s.close(); s.cleanup();
+});
+
+test('用户资料：PATCH profile 可更新且持久化（回归 upsert bug）', async () => {
+  const s = await setup();
+  const user = await register(s.port, 'profileuser');
+  const res = await request(s.port, 'PATCH', '/api/users/' + user.user.id + '/profile', {
+    token: user.token, body: { goal: 'lose', bio: 'hello' }
+  });
+  assert.equal(res.status, 200, res.text);
+  assert.equal(res.json.data.profile.goal, 'lose');
+  assert.equal(res.json.data.profile.bio, 'hello');
+  await s.close(); s.cleanup();
+});
