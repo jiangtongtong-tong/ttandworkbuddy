@@ -18,6 +18,7 @@ const { createErrorHandler } = require('./middleware/errorHandler');
 const { createAuth } = require('./middleware/auth');
 const { createAuthService } = require('./services/authService');
 const { createNotificationService } = require('./services/notificationService');
+const { createMarketService } = require('./services/marketService');
 const { registerRoutes } = require('./routes');
 const { shortId, now } = require('./util');
 
@@ -36,7 +37,8 @@ class Server {
       passwordMaxLength: this.config.passwordMaxLength
     });
     this.notifications = createNotificationService(this.db);
-    this.services = { auth: this.authService, notifications: this.notifications };
+    this.market = createMarketService(this.db, { seedProducts: opts.seedProducts !== false });
+    this.services = { auth: this.authService, notifications: this.notifications, market: this.market };
     this.router = new Router();
     this.globalMiddlewares = [];
     this.errorHandler = createErrorHandler(this.logger);
@@ -113,7 +115,9 @@ class Server {
   }
 
   listen(port, host) {
-    const p = port || this.config.port;
+    // 注意：端口 0 表示由操作系统分配随机端口（测试常用），不能用 `||` 兜底，
+    // 否则 0 会被误判为 falsy 而回退到默认端口，导致并行测试端口冲突。
+    const p = port != null ? port : this.config.port;
     const h = host || this.config.host;
     this.httpServer = http.createServer((req, res) => { this.handle(req, res); });
     return new Promise(resolve => {

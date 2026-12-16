@@ -15,9 +15,9 @@ class Collection {
 
   all() { return this.store.read(this.name); }
 
-  find(predicate) { return this.all().filter(predicate); }
+  find(predicate) { return this.all().filter(toPredicate(predicate)); }
 
-  findOne(predicate) { return this.all().find(predicate) || null; }
+  findOne(predicate) { return this.all().find(toPredicate(predicate)) || null; }
 
   findById(id) { return this.findOne(r => r[this.idField] === id); }
 
@@ -107,4 +107,15 @@ class Collection {
   }
 }
 
-module.exports = { Collection };
+// 将函数或“字段匹配对象”统一转换为 predicate 函数。
+//  upsert(matchObject, input) 这类调用会传对象，需支持按字段精确匹配。
+function toPredicate(match) {
+  if (typeof match === 'function') return match;
+  if (match && typeof match === 'object') {
+    const entries = Object.keys(match);
+    return record => entries.every(key => record[key] === match[key]);
+  }
+  return () => false;
+}
+
+module.exports = { Collection, toPredicate };
