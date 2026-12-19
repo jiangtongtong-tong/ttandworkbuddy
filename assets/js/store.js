@@ -25,8 +25,7 @@
     SHOPPING: 'balance_shopping',
     THEME: 'balance_theme',
     RECIPE_DONE: 'balance_recipe_done',
-    BADGES: 'balance_badges',
-    CHALLENGES: 'balance_challenges'
+    BADGES: 'balance_badges'
   };
 
   function read(key, fallback) {
@@ -59,6 +58,9 @@
     for (let i = 0; i < str.length; i++) { h = (h << 5) - h + str.charCodeAt(i); h |= 0; }
     return 'h' + Math.abs(h).toString(36);
   }
+
+  // 内置演示账号：写死在前端，任何人任何设备打开链接都能登录，方便演示
+  const DEMO_ACCOUNT = { name: 'demo', pass: 'demo123456' };
 
   // 密码长度要求：必须大于 6 位（至少 7 位）
   const MIN_PASSWORD_LEN = 7;
@@ -104,6 +106,11 @@
       const pwdCheck = checkPassword(password);
       if (!pwdCheck.ok) return pwdCheck;
       name = name.trim();
+      // 内置演示账号：任何设备打开链接都能登录，不依赖本机 users 表
+      if (name === DEMO_ACCOUNT.name && password === DEMO_ACCOUNT.pass) {
+        this.setSession(name);
+        return { ok: true, user: { name } };
+      }
       const users = this.getUsers();
       if (!users[name]) return { ok: false, msg: '用户不存在' };
       if (users[name].pass !== hash(password)) return { ok: false, msg: '密码错误' };
@@ -210,6 +217,26 @@
       p.comments = p.comments || [];
       p.comments.push(comment);
       write(KEY.SPORT_POSTS, posts);
+      return posts;
+    },
+
+    /** 本地帖子的通用互动切换：like / save / share，状态写回本机 */
+    toggleInteraction(board, postId, cat) {
+      const isSport = board === 'sport';
+      const posts = isSport ? this.getSportPosts() : this.getPosts();
+      const p = posts.find(x => String(x.id) === String(postId));
+      if (!p) return posts;
+      if (cat === 'like') {
+        p.liked = !p.liked;
+        p.likes = Math.max(0, (Number(p.likes) || 0) + (p.liked ? 1 : -1));
+      } else if (cat === 'save') {
+        p.saved = !p.saved;
+        p.saves = Math.max(0, (Number(p.saves) || 0) + (p.saved ? 1 : -1));
+      } else if (cat === 'share') {
+        p.shared = !p.shared;
+        p.shares = Math.max(0, (Number(p.shares) || 0) + (p.shared ? 1 : -1));
+      }
+      write(isSport ? KEY.SPORT_POSTS : KEY.POSTS, posts);
       return posts;
     },
 
@@ -388,21 +415,6 @@
       return true;
     },
 
-    // ---- 挑战赛参与（个人，按用户隔离）----
-    getChallenges() { return read(this._userKey(KEY.CHALLENGES), []); },
-    joinChallenge(id) {
-      if (!id) return this.getChallenges();
-      const list = this.getChallenges();
-      if (list.indexOf(id) < 0) list.push(id);
-      write(this._userKey(KEY.CHALLENGES), list);
-      return list;
-    },
-    leaveChallenge(id) {
-      const list = this.getChallenges().filter(x => x !== id);
-      write(this._userKey(KEY.CHALLENGES), list);
-      return list;
-    },
-
     /** 导出当前账号的个人数据快照（不含社区共享内容） */
     exportData() {
       return {
@@ -414,8 +426,7 @@
         weights: this.getWeights(), weightGoal: this.getWeightGoal(), kcalGoal: this.getKcalGoal(),
         waterLog: this.getWaterLog(), waterGoal: this.getWaterGoal(),
         favorites: this.getFavorites(), shopping: this.getShoppingList(),
-        doneRecipes: this.getDoneRecipes(), badges: this.getBadges(),
-        challenges: this.getChallenges()
+        doneRecipes: this.getDoneRecipes(), badges: this.getBadges()
       };
     },
 

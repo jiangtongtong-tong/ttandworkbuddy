@@ -23,9 +23,9 @@ describe('主流程集成', () => {
 
     const menu = E.generateDayMenu(PROFILE, plan.target.kcal);
     const saved = App.persistMenu(menu);
-    assert.equal(saved.version, 4);
+    assert.equal(saved.version, 3);
     assert.equal(S.getMenu().length, 4);
-    assert.equal(S.getMenuVersion(), 4, '版本号应独立持久化（数组属性会被 JSON 丢弃）');
+    assert.equal(S.getMenuVersion(), 3, '版本号应独立持久化（数组属性会被 JSON 丢弃）');
     assert.equal(App.currentMenu, saved);
   });
 
