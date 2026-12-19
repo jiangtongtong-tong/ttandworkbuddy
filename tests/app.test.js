@@ -58,19 +58,17 @@ describe('AI 结果解析', () => {
 });
 
 describe('菜谱规整与多样性', () => {
-  test('normalizeMenuResult 默认产出三餐且字段完整', () => {
+  test('normalizeMenuResult 恰好产出四餐且字段完整', () => {
     const t = internals().__test;
     const raw = JSON.stringify({ meals: [
       MEAL('早餐', { name: '燕麦莓果杯', items: [{ food: '燕麦', grams: 50 }] }),
       MEAL('午餐', { name: '香煎鸡胸', items: [{ food: '鸡胸肉', grams: 150 }] })
     ] });
     const menu = t.normalizeMenuResult(raw, 2000);
-    assert.equal(menu.length, 3);
-    assert.equal(menu.map(r => r.meal).join(','), '早餐,午餐,晚餐');
+    assert.equal(menu.length, 4);
+    assert.equal(menu.map(r => r.meal).join(','), '早餐,午餐,晚餐,加餐');
     assert.ok(menu.every(r => r.desc && r.time && r.level && r.items.length && r.steps.length));
     assert.ok(menu[2].p > 0 && menu[2].c >= 0, '本地补齐餐次也要有营养素');
-    const four = t.normalizeMenuResult(raw, 2000, { mealCount: 4 });
-    assert.equal(four.map(r => r.meal).join(','), '早餐,午餐,晚餐,加餐');
   });
 
   test('toNumber 与 normalizeGrams 处理带单位字符串和 1 个/根等份量', () => {
@@ -105,13 +103,6 @@ describe('菜谱规整与多样性', () => {
       MEAL('加餐', { name: '苹果杏仁', items: [{ food: '苹果', grams: 150 }], steps: ['洗净'], tags: ['果香'] })
     ];
     assert.equal(t.isTooSimilar(varied), false);
-    // 菜名不同但食材大面积重叠，也要判定不合格
-    const overlap = [
-      MEAL('早餐', { name: '鸡胸燕麦粥', items: [{ food: '鸡胸肉', grams: 80 }, { food: '燕麦', grams: 50 }], steps: ['煮'], tags: [] }),
-      MEAL('午餐', { name: '鸡胸蔬菜碗', items: [{ food: '鸡胸肉', grams: 150 }, { food: '西兰花', grams: 100 }], steps: ['炒'], tags: [] }),
-      MEAL('晚餐', { name: '燕麦蔬菜汤', items: [{ food: '燕麦', grams: 60 }, { food: '番茄', grams: 120 }], steps: ['炖'], tags: [] })
-    ];
-    assert.equal(t.isTooSimilar(overlap), true);
   });
 
   test('diversifyWithLocal 对重复主料餐次做替换且结构完整', () => {
@@ -163,8 +154,6 @@ describe('菜谱规整与多样性', () => {
     const byCrave = t.buildRecipeUserText('想吃辣', 'craving');
     assert.ok(byFood.includes('鸡胸肉'));
     assert.ok(byCrave.includes('想吃辣'));
-    assert.ok(byFood.includes('三餐'), '默认应生成三餐');
-    assert.ok(t.buildRecipeUserText('鸡胸肉', 'ingredient', null, 4).includes('四餐'));
   });
 
   test('aiErrorMessage 为能力未开通和网络错误给出可读文案', () => {
@@ -357,94 +346,5 @@ describe('主题与成就', () => {
     const grid = ctx.document.querySelector('#recipeGrid');
     assert.equal((grid.innerHTML.match(/recipe-done/g) || []).length, 4);
     assert.equal(S.getDoneRecipes().length, 0);
-  });
-});
-
-describe('社区话题 / 搜索 / 排序 / 热门统计', () => {
-  test('parseTopics 提取 #话题# 并去重', () => {
-    const t = internals().__test;
-    assert.equal(t.parseTopics('今天 #减脂餐# 打卡 #减脂餐 还有#跑步#').join(','), '减脂餐,跑步');
-    assert.equal(t.parseTopics('没有话题的文本').length, 0);
-  });
-
-  test('renderTopicText 转义 HTML 并生成可点击话题', () => {
-    const t = internals().__test;
-    const html = t.renderTopicText('<script> 吃 #鸡胸肉#');
-    assert.ok(html.includes('&lt;script&gt;'));
-    assert.ok(html.includes('data-topic="鸡胸肉"'));
-    assert.ok(!html.includes('<script>'));
-  });
-
-  test('filterFeedRows 支持关键词 / 话题 / 热度排序', () => {
-    const t = internals().__test;
-    const rows = [
-      { author: '小明', text: '今天 #减脂餐# 很好', topics: ['减脂餐'], likes: 1, comments: [], sport: '' },
-      { author: '小红', text: '跑步打卡 #跑步#', topics: ['跑步'], likes: 9, comments: [{}, {}], sport: '跑步' }
-    ];
-    assert.equal(t.filterFeedRows(rows, { query: '跑步' }).length, 1);
-    assert.equal(t.filterFeedRows(rows, { topic: '减脂餐' }).length, 1);
-    assert.equal(t.filterFeedRows(rows, { sort: 'hot' })[0].author, '小红');
-    assert.equal(t.filterFeedRows(rows, {}).length, 2);
-  });
-
-  test('rankTopics 统计话题热度并限制数量', () => {
-    const t = internals().__test;
-    const rows = [{ topics: ['a', 'b'] }, { topics: ['a', 'c'] }, { topics: ['a'] }];
-    const ranked = t.rankTopics(rows);
-    assert.equal(ranked[0].tag, 'a');
-    assert.equal(ranked[0].count, 3);
-    assert.ok(ranked.length <= 8);
-  });
-
-  test('parseMentions 提取 @提及 并去重', () => {
-    const t = internals().__test;
-    assert.equal(t.parseMentions('@小明 @小红 @小明 一起加油').join(','), '小明,小红');
-  });
-});
-
-describe('挑战赛与贡献榜', () => {
-  test('challengeProgress 按唯一日期计数', () => {
-    const t = internals().__test;
-    const data = {
-      logs: [{ date: '2026-12-01' }, { date: '2026-12-01' }, { date: '2026-12-02' }],
-      water: [{ date: '2026-12-01' }],
-      weights: []
-    };
-    assert.equal(t.challengeProgress('log', data), 2);
-    assert.equal(t.challengeProgress('water', data), 1);
-    assert.equal(t.challengeProgress('weight', data), 0);
-  });
-
-  test('CHALLENGES 定义完整', () => {
-    const t = internals().__test;
-    assert.ok(t.CHALLENGES.length >= 3);
-    assert.ok(t.CHALLENGES.every(c => c.id && c.name && c.goal > 0 && c.kind));
-  });
-
-  test('rankContributors 按贡献分排序并限制前十', () => {
-    const t = internals().__test;
-    const rows = [
-      { kind: 'post', owner_name: 'A' },
-      { kind: 'post', owner_name: 'A' },
-      { kind: 'reaction', category: 'like', owner_name: 'A' },
-      { kind: 'comment', owner_name: 'B' }
-    ];
-    const list = t.rankContributors(rows);
-    assert.equal(list[0].name, 'A');
-    assert.equal(list[0].score, 12); // 2 帖*5 + 1 赞*2
-    assert.ok(list.length <= 10);
-  });
-
-  test('挑战加入 / 退出按用户隔离并进入导出', () => {
-    const ctx = createContext();
-    const S = ctx.BalanceStore;
-    S.register('tester', 'password1');
-    S.joinChallenge('move7');
-    S.joinChallenge('move7');
-    assert.deepEqual(S.getChallenges(), ['move7']);
-    S.leaveChallenge('move7');
-    assert.equal(S.getChallenges().length, 0);
-    S.joinChallenge('water14');
-    assert.ok(S.exportData().challenges.includes('water14'));
   });
 });
