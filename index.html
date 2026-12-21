@@ -23,18 +23,23 @@
   </script>
 
   <!-- 高德地图 JS API 2.0（自申请 Key 模式）
-       现状：下面两个值为当前部署实际使用的 Key / jscode，并非占位符；已配置域名白名单，
-       仅对白名单域名生效。公开前端无法彻底隐藏 Key，需按 review/02 的要求尽快轮换并改为构建时注入。
-       未配置 Key 时轨迹模块自动降级为「轨迹示意图」，仍可记录距离 / 速度 / 热量，不影响打卡。
-       自行申请与替换步骤：
+       安全策略：密钥不再硬编码在公开仓库。默认值为空占位符，地图模块自动降级为
+       「轨迹示意图」，距离 / 速度 / 热量仍可记录，不影响打卡。
+       本地开发：复制 assets/js/local-config.example.js 为 assets/js/local-config.js，
+       填入你自己的 Key 与安全密钥 jscode；该文件已被 .gitignore 忽略，不会入库。
+       生产部署：若需真正隐藏密钥，请改用服务端代理或部署平台的环境变量注入，
+       切勿把真实 Key 提交到公开仓库。详见 docs/03-运行环境及部署步骤.md。
+       自行申请 Key 步骤：
          1) 打开 https://lbs.amap.com/ 注册开发者账号；
          2) 控制台 → 应用管理 → 创建新应用 → 添加 Key，服务平台选择「Web端(JS API)」；
          3) 配置域名白名单（如 balance-health.app.workbuddy.host）；
-         4) 把下面两个值分别替换为申请到的 Key 和安全密钥 jscode（2021-12-02 后的 Key 必须配套 jscode）。 -->
+         4) 把申请到的 Key 与 jscode 填入本地配置文件（2021-12-02 后的 Key 必须配套 jscode）。 -->
   <script type="text/javascript">
-    window.BALANCE_AMAP_KEY = 'REDACTED_AMAP_KEY';
-    window.BALANCE_AMAP_SECURITY_CODE = 'REDACTED_AMAP_SECURITY_CODE';
+    window.BALANCE_AMAP_KEY = window.BALANCE_AMAP_KEY || '';
+    window.BALANCE_AMAP_SECURITY_CODE = window.BALANCE_AMAP_SECURITY_CODE || '';
   </script>
+  <!-- 本地密钥配置（可选，文件不存在时静默跳过，地图自动降级） -->
+  <script src="assets/js/local-config.js"></script>
 </head>
 <body>
 

@@ -54,6 +54,8 @@ node --check assets/js/app.js
 node --check assets/js/store.js
 npm test
 npm run test:coverage          # 必须 >= 50%
+npm run test:server            # 后端改动时
+git check-ignore assets/js/local-config.js   # 确认密钥文件不入库
 git status --short
 ```
 
@@ -64,4 +66,4 @@ git status --short
 - 本项目是纯静态应用，**没有构建与类型检查**，评审要格外关注运行时错误与浏览器兼容。
 - 云端 AI / 社区失败是常态场景，必须验证降级路径。
 - 用户健康与体重数据敏感，任何上传行为都要明确评审。
-- 当前公开仓库 `index.html` 含明文高德 Key，每次评审都要确认未新增其他密钥泄露。
+- 高德 Key 已改为被 gitignore 的本地配置注入；每次评审都要确认 `index.html` 无明文 Key、未新增其他密钥泄露，且历史泄露的旧 Key 已登记轮换。

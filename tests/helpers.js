@@ -30,6 +30,17 @@ const SOURCE_ORDER = [
   'app.js'
 ];
 
+/**
+ * 可选增强模块：运动集市与 AI 教练。
+ * 它们依赖 community-cloud（云客户端 / 登录态）与 app（包装 goPage），
+ * 且加载时带 DOM 副作用，因此默认不加载；仅在 loadExtras 时追加，避免影响既有测试。
+ */
+const EXTRA_SOURCE_ORDER = [
+  'market-cloud.js',
+  'market-ui.js',
+  'coach-ui.js'
+];
+
 /** 极简 localStorage 替身，行为与浏览器一致（字符串存取、key/length/removeItem） */
 function createLocalStorage() {
   const store = new Map();
@@ -113,6 +124,7 @@ function createDocument() {
  *   - document: 自定义 document（默认新建）
  *   - fetch: 自定义 fetch（默认抛错，测试云端逻辑时注入）
  *   - exposeInternals: 是否把 app.js 内部纯函数暴露到 sandbox.__test（仅测试用，不改磁盘源码）
+ *   - loadExtras: 是否追加加载集市/教练模块并暴露其内部纯函数到 sandbox.__marketTest / __coachTest
  *   - now: 固定 Date.now / new Date 的时间戳（可选）
  */
 function createContext(options = {}) {
@@ -120,7 +132,7 @@ function createContext(options = {}) {
   const document = options.document || createDocument();
   const sandbox = {
     console: { log() {}, warn() {}, error() {} },
-    Math, JSON, Date, Number, String, Array, Object, RegExp, Error, SyntaxError,
+    Symbol, Math, JSON, Date, Number, String, Array, Object, RegExp, Error, SyntaxError,
     Boolean, Set, Map, Promise, Intl, isNaN, parseInt, parseFloat, encodeURIComponent, decodeURIComponent,
     setTimeout, clearTimeout, setInterval, clearInterval,
     localStorage, document,
@@ -144,7 +156,10 @@ function createContext(options = {}) {
     Image: function Image() {},
     FileReader: function FileReader() {},
     Blob: function Blob() {},
-    URL: { createObjectURL() { return 'blob:test'; }, revokeObjectURL() {} }
+    URL: { createObjectURL() { return 'blob:test'; }, revokeObjectURL() {} },
+    TextDecoder: typeof TextDecoder !== 'undefined' ? TextDecoder : function TextDecoder() {
+      return { decode() { return ''; } };
+    }
   };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
@@ -163,7 +178,8 @@ function createContext(options = {}) {
 
   vm.createContext(sandbox);
 
-  for (const file of SOURCE_ORDER) {
+  const order = options.loadExtras ? SOURCE_ORDER.concat(EXTRA_SOURCE_ORDER) : SOURCE_ORDER;
+  for (const file of order) {
     const filename = path.join(SRC, file);
     let code = fs.readFileSync(filename, 'utf8');
     if (options.exposeInternals && file === 'map-tracker.js') {
@@ -193,6 +209,33 @@ function createContext(options = {}) {
           '    esc, isImageFile, validateImageFile, buildOfflineFeedRows, pad2',
           '  };',
           '  global.BalanceApp = App;'
+        ].join('\n')
+      );
+    }
+    if (options.exposeInternals && file === 'market-cloud.js') {
+      code = code.replace(
+        '  global.BalanceMarketCloud = Market;',
+        [
+          '  global.__marketCloudTest = { localMode, localRead, localWrite, localName, unwrap, num };',
+          '  global.BalanceMarketCloud = Market;'
+        ].join('\n')
+      );
+    }
+    if (options.exposeInternals && file === 'market-ui.js') {
+      code = code.replace(
+        '  global.BalanceMarketUI = {',
+        [
+          '  global.__marketTest = { esc, money, productEmoji, visibleProducts, cartLines, cartTotal, renderReviews, productCard, state, loadProducts, renderGrid, renderCats, switchSideTab, loadOrders, renderOrders, updateCartCount, refreshCart, marketReady };',
+          '  global.BalanceMarketUI = {'
+        ].join('\n')
+      );
+    }
+    if (options.exposeInternals && file === 'coach-ui.js') {
+      code = code.replace(
+        "  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', onReady);",
+        [
+          '  global.__coachTest = { answerFromSSE, collectAnswer, aiErrorMessage, buildContext, askCoach };',
+          "  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', onReady);"
         ].join('\n')
       );
     }

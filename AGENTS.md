@@ -6,7 +6,7 @@
 ## 0. 不可协商项
 
 1. **不改动 `workbuddy-cloud-sdk.js`**：这是压缩产物，升级只能整体替换。
-2. **不把密钥写进公开文档或日志**：高德 Key、安全密钥、publishableKey 只在配置/HTML 中维护；文档里用占位符。
+2. **不把密钥写进公开文档、日志或仓库**：高德 Key / jscode 只放在被 gitignore 的 `assets/js/local-config.js`；`index.html` 仅保留空占位符；publishableKey 可在 `cloud-config.js` 明文；文档一律用占位符。
 3. **不引入运行时依赖 / 构建步骤**：项目必须保持双击 `index.html` 即可运行。
 4. **不直接发布到线上**：任何线上覆盖都必须先运行测试，再经用户确认。
 5. **不删除用户数据**：localStorage 数据按用户隔离，清理逻辑只能由用户显式触发。
@@ -14,27 +14,31 @@
 
 ## 1. 项目定位
 
-纯静态、零依赖的减脂健康管理平台。七个功能模块：首页今日总览、专属计划、AI 菜谱、健康工具（饮水/收藏/购物清单/周报）、饮食社区、运动打卡（含地图轨迹）、运动社区。
+纯静态、零运行时依赖的减脂健康管理平台。前端十个页面分区：首页今日总览、专属计划、AI 菜谱、健康工具（饮水/收藏/购物清单/周报/成就徽章）、饮食社区、运动打卡（含地图轨迹与瘦局部训练）、运动社区、运动集市（商品/购物车/订单/评价）、AI 教练、设置。另有一个**可选**的零依赖 Node 后端（`server/`），用于补齐纯静态架构做不到的通知隔离与服务端口数据层。
 
 技术栈：原生 HTML / CSS / JavaScript（IIFE + 全局命名空间），Node 内置测试工具，WorkBuddy 云服务（LLM / Vision / DB），高德地图 JS API 2.0。
+
+当前版本：v1.2.0。功能基线以 `docs/01-需求分析.md` 为准，实际细节以代码为准。
 
 ## 2. 目录职责
 
 | 路径 | 职责 | 详情 |
 | --- | --- | --- |
-| `index.html` | 单页入口与六分区 DOM | 见本级规约第 3 节 |
-| `assets/js/` | 全部 JS 逻辑 | [子目录规约](assets/js/AGENTS.md) |
+| `index.html` | 单页入口与十分区 DOM | 见本级规约第 3 节 |
+| `assets/js/` | 全部前端 JS 逻辑 | [子目录规约](assets/js/AGENTS.md) |
 | `assets/css/` | 全部样式 | [子目录规约](assets/css/AGENTS.md) |
 | `assets/images/` | 本地配图 | [子目录规约](assets/images/AGENTS.md) |
 | `docs/` | 需求 / 计划 / 部署 / 架构 | [子目录规约](docs/AGENTS.md) |
-| `tests/` | 单元测试与覆盖率 | [子目录规约](tests/AGENTS.md) |
+| `tests/` | 前端单元测试与覆盖率 | [子目录规约](tests/AGENTS.md) |
 | `review/` | 项目评审规范 | [子目录规约](review/AGENTS.md) |
+| `server/` | 可选零依赖 Node 后端（通知隔离 / 服务端数据层） | [README](server/README.md) |
 | `.codebuddy/` | CodeBuddy AI 规则 | [子目录规约](.codebuddy/AGENTS.md) |
 
 ## 3. 开发约定
 
 ### 3.1 命名
-- 全局对象统一 `window.BalanceXxx`：`BalanceApp` / `BalanceEngine` / `BalanceStore` / `BalanceData` / `BalanceMapTracker` / `BalanceCommunityCloud` / `BalanceCloudConfig`。
+- 全局对象统一 `window.BalanceXxx`：`BalanceApp` / `BalanceEngine` / `BalanceStore` / `BalanceData` / `BalanceMapTracker` / `BalanceCommunityCloud` / `BalanceCloudConfig` / `BalanceWellness` / `BalanceMarketCloud` / `BalanceMarketUI`。
+- 高德地图配置键为 `window.BALANCE_AMAP_KEY` / `window.BALANCE_AMAP_SECURITY_CODE`，来自被 gitignore 的 `assets/js/local-config.js`，不写入公开文档或日志。
 - 私有函数用 camelCase；常量用 UPPER_SNAKE（如 `RECIPE_SCHEMA_VERSION`）。
 - DOM id 用语义化 camelCase（如 `recipeKcal`、`weightChart`、`diaryDate`）。
 
@@ -42,9 +46,13 @@
 `index.html` 中顺序固定，不可颠倒：
 
 ```
+（head）local-config.js 可选本地密钥 → 占位符兜底
 workbuddy-cloud-sdk.js → cloud-config.js → data.js → engine.js
-→ store.js → community-cloud.js → map-tracker.js → wellness.js → app.js
+→ store.js → community-cloud.js → map-tracker.js → wellness.js
+→ market-cloud.js → app.js → market-ui.js → coach-ui.js
 ```
+
+> 说明：`market-ui.js` / `coach-ui.js` 通过包装 `BalanceApp.goPage` 接入，必须放在 `app.js` 之后；`market-cloud.js` 依赖 `community-cloud.js` 的客户端，须在 `app.js` 之前加载。
 
 ### 3.3 状态与持久化
 - 所有个人数据走 `BalanceStore`，键格式 `{业务键}::{用户名}`，未登录归到 `guest`。
@@ -67,11 +75,12 @@ workbuddy-cloud-sdk.js → cloud-config.js → data.js → engine.js
 1. **理解**：先读需求文档与相关模块规约，确认影响范围。
 2. **实现**：最小改动；不重构无关代码。
 3. **验证**：
-   ```bash
-   npm test
-   npm run test:coverage
-   node --check assets/js/<改动文件>.js
-   ```
+```bash
+npm test                 # 前端用例（当前 140+，含 extras.test.js）
+npm run test:coverage    # 前端覆盖率（≥ 50%）
+npm run test:server      # 后端用例（当前 60）
+node --check assets/js/<改动文件>.js
+```
    涉及 UI 变动时用 Chrome headless 截图确认无重叠/截断。
 4. **同步**：把改动同步到 Git 仓库目录（部署源与仓库目录保持一致的 JS/CSS/HTML）。
 5. **发布**：经用户确认后部署到现有应用；用 curl 校验线上脚本/HTML 含新逻辑。
@@ -81,7 +90,9 @@ workbuddy-cloud-sdk.js → cloud-config.js → data.js → engine.js
 ## 5. 测试要求
 
 - 新功能必须有对应测试；纯逻辑优先单元测试，跨模块流程用集成测试。
+- 集市 / 教练模块带加载副作用，测试时用 `createContext({ loadExtras: true, exposeInternals: true })` 按需加载（默认不加载，避免影响既有用例）。
 - 沙箱替身在 `tests/helpers.js`；不要为每个测试文件重复造 DOM/fetch 替身。
+- 配置文件（`local-config*.js`）不计入覆盖率统计。
 - 断言注意跨 realm：vm 沙箱里的数组/对象与测试文件不是同一原型，用 `join()` 或逐字段比较代替 `deepEqual`。
 - 覆盖率只统计 `assets/js/*.js`；阈值 50%。
 

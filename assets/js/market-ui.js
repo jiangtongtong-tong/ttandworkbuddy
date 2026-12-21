@@ -436,12 +436,14 @@
     renderCats();
     // 包装 goPage：进入集市时加载商品、购物车与登录提示
     const App = global.BalanceApp;
-    if (App && App.goPage) {
+    if (App && App.goPage && !App.__marketPatched) {
       const orig = App.goPage.bind(App);
       App.goPage = function (id, push) {
-        orig(id, push);
+        const r = orig(id, push);
         if (id === 'market') { loadProducts(); refreshCart(); }
+        return r;
       };
+      App.__marketPatched = true;
     }
     if ((location.hash || '').slice(1) === 'market') { loadProducts(); refreshCart(); }
   }

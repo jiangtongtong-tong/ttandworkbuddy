@@ -11,3 +11,7 @@ Thumbs.db
 
 # 依赖（如未来引入）
 node_modules/
+
+# 本地密钥配置（含高德 Key / jscode，禁止入库；部署时用环境变量或服务端代理注入）
+assets/js/local-config.js
+config.local.js

@@ -14,9 +14,13 @@
 | `community-cloud.js` | 社区云同步 | SDK + config |
 | `map-tracker.js` | 高德地图轨迹 | 高德 SDK（可选） |
 | `wellness.js` | 饮水/食材/周报纯计算 | 无 DOM；数据由 app/store 传入 |
+| `market-cloud.js` | 运动集市云/本地数据层（商品/购物车/订单/评价） | community-cloud（客户端）、store（本地账号名） |
 | `app.js` | 主控与 UI | 以上全部 |
+| `market-ui.js` | 运动集市 UI（分类/搜索/购物车/下单/评价） | market-cloud、community-cloud、app（包装 goPage） |
+| `coach-ui.js` | AI 教练自由对话 | community-cloud（LLM）、config、store、app（包装 goPage） |
+| `local-config.example.js` | 高德密钥配置模板（占位符） | 无；复制为 `local-config.js`（gitignore）后生效 |
 
-所有文件都是 `(function (global) { ... })(window)` 形式的 IIFE，末尾挂 `global.BalanceXxx`。新增模块必须沿用该模式，并在 `index.html` 中按依赖顺序引入。
+所有文件都是 `(function (global) { ... })(window)` 形式的 IIFE，末尾挂 `global.BalanceXxx`。新增模块必须沿用该模式，并在 `index.html` 中按依赖顺序引入。`market-ui.js` / `coach-ui.js` 通过包装 `BalanceApp.goPage` 接入，必须排在 `app.js` 之后。
 
 ## 2. engine.js 规约
 
@@ -72,6 +76,22 @@
 - `publishableKey` 可下发前端；服务端按 Origin 校验，不要在此放私密密钥。
 - 模型名用 `auto`，避免绑定具体模型导致下线后调用失败。
 - 社区失败不影响本地使用；本地种子数据始终可用。
+
+## 6b. market-cloud.js / market-ui.js 规约
+
+- 商品表公共读；购物车 / 订单 / 评价按 `owner_id` 隔离；未登录云账号时落到本地存储，键格式 `balance_market_*`。
+- 下单流程：写订单 → 逐件扣库存 / 加销量（失败不回滚，仅记录）→ 清空购物车；数量一律 `Math.max(0, Math.floor(n))`。
+- 所有用户可控文本（商品名、评价、昵称）渲染前经 `esc()` 转义。
+- `market-ui.js` 通过包装 `goPage` 接入，重复进入集市不应重复加载（`state.loaded` 去重）。
+- 库存 / 售罄 / 云失败都有兜底文案，不静默失败。
+
+## 6c. coach-ui.js 规约
+
+- AI 教练复用 community-cloud 的云客户端，模型名跟随 `recipeModel`（默认 `auto`），自由文本对话不加 `response_format`。
+- 流式返回兼容 ReadableStream / async iterable / Promise 三种形态，统一走 `collectAnswer`。
+- 系统提示词注入用户热量 / 饮水目标（来自 store），明确「不做医疗诊断、不编造数据、200 字以内」。
+- 错误码经 `aiErrorMessage` 映射为友好文案；`SDK_UNAVAILABLE` / `capability_disabled` 单独提示。
+- 通过包装 `goPage` 在进入 `#coach` 时刷新上下文，不侵入 `app.js`。
 
 ## 7. 修改后自检
 
