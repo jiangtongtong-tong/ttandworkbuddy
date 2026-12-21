@@ -10,7 +10,7 @@
 3. **不引入运行时依赖 / 构建步骤**：项目必须保持双击 `index.html` 即可运行。
 4. **不直接发布到线上**：任何线上覆盖都必须先运行测试，再经用户确认。
 5. **不删除用户数据**：localStorage 数据按用户隔离，清理逻辑只能由用户显式触发。
-6. **测试必须先通过再提交**：`npm test` 全绿、`npm run test:coverage` ≥ 50%。
+6. **测试必须先通过再提交**：`npm test` 全绿、`npm run test:coverage` ≥ 50%、`npm run check:secrets` 无明文密钥。
 
 ## 1. 项目定位
 
@@ -79,6 +79,7 @@ workbuddy-cloud-sdk.js → cloud-config.js → data.js → engine.js
 npm test                 # 前端用例（当前 140+，含 extras.test.js）
 npm run test:coverage    # 前端覆盖率（≥ 50%）
 npm run test:server      # 后端用例（当前 60）
+npm run check:secrets    # 密钥泄露检测（工作区 + git 历史，发布前必跑）
 node --check assets/js/<改动文件>.js
 ```
    涉及 UI 变动时用 Chrome headless 截图确认无重叠/截断。
