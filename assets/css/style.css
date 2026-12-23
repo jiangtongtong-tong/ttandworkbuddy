@@ -1805,9 +1805,10 @@ textarea { resize: vertical; }
 .page-home .bm-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--bg-alt); }
 .page-home .bm-tab { padding: 5px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 600; color: var(--ink-2); }
 .page-home .bm-tab.active { background: var(--ink); color: var(--bg); }
-.page-home .bm-form { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; align-items: end; }
-.page-home .bm-form label { font-size: 11px; color: var(--ink-3); display: flex; flex-direction: column; gap: 5px; }
-.page-home .bm-form input { width: 100%; padding: 9px 8px; border: 1px solid var(--line); border-radius: 9px; background: #fff; font-size: 13px; min-width: 0; }
+.page-home .bm-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.page-home .bm-form label { font-size: 11px; line-height: 18px; color: var(--ink-3); display: block; }
+.page-home .bm-form label .unit { font-size: 11px; line-height: 18px; }
+.page-home .bm-form input { display: block; width: 100%; height: 38px; margin-top: 5px; padding: 9px 8px; border: 1px solid var(--line); border-radius: 9px; background: #fff; font-size: 13px; min-width: 0; }
 .page-home .bm-form .btn-dark { grid-column: 1 / -1; padding: 9px 16px; font-size: 13px; }
 .page-home .bm-chart { margin-top: 12px; }
 .page-home .bm-delta { font-size: 12px; color: var(--ink-2); margin-bottom: 4px; }
@@ -1858,7 +1859,6 @@ textarea { resize: vertical; }
 [data-theme="dark"] .page-home .wb-intake.over { background: linear-gradient(180deg, #e05a5a, #c0392b); }
 
 @media (max-width: 900px) {
-  .page-home .bm-form { grid-template-columns: repeat(2, 1fr); }
   .page-home .wb-metrics { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 720px) {
