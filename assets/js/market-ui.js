@@ -162,7 +162,15 @@
       renderCats();
       renderGrid();
     } catch (e) {
-      if (grid) grid.innerHTML = '<div class="empty-state wide"><div class="empty-icon">⚠️</div><h3>商品加载失败</h3><p>' + esc(e && e.message || '请稍后重试') + '</p></div>';
+      const detail = String(e && e.message || '');
+      const hint = /market_products|schema cache|42P01/i.test(detail)
+        ? '商品目录尚未就绪，请稍后重试'
+        : /network|fetch|timeout|Failed to/i.test(detail)
+          ? '网络连接不稳定，请检查网络后重试'
+          : '请稍后重试，或刷新页面重新加载';
+      if (grid) grid.innerHTML = '<div class="empty-state wide" title="' + esc(detail) + '"><div class="empty-icon">⚠️</div><h3>商品加载失败</h3><p>' + esc(hint) + '</p><button type="button" class="btn-outline" id="marketRetry">重新加载</button></div>';
+      const retry = $('#marketRetry');
+      if (retry) retry.addEventListener('click', () => { state.loaded = false; loadProducts(true); });
     } finally { state.loading = false; }
   }
 

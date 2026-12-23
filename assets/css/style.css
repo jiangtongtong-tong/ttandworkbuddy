@@ -1572,3 +1572,162 @@ textarea { resize: vertical; }
   .coach-form { flex-direction: column; }
   .coach-form button { padding: 12px 24px; }
 }
+
+/* ============================================================
+   社区视觉重做（饮食社区 · 运动分享社区）
+   ============================================================ */
+.community-page { padding-top: 48px; }
+.community-hero {
+  position: relative; overflow: hidden; max-width: var(--maxw); margin: 0 auto 32px;
+  padding: 40px 46px; border-radius: 26px; border: 1px solid rgba(48,178,110,.16);
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 28px;
+  background: linear-gradient(125deg, #fff5ea 0%, #fef9f3 46%, #eef8f1 100%);
+}
+.sport-community .community-hero {
+  border-color: rgba(42,166,201,.18);
+  background: linear-gradient(125deg, #e9f7f6 0%, #f3f9f6 48%, #eef3ff 100%);
+}
+.community-hero-glow {
+  position: absolute; right: -60px; top: -110px; width: 380px; height: 380px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(48,178,110,.16) 0%, rgba(48,178,110,0) 70%);
+  pointer-events: none;
+}
+.sport-community .community-hero-glow {
+  background: radial-gradient(circle, rgba(42,166,201,.18) 0%, rgba(42,166,201,0) 70%);
+}
+.community-hero-copy, .community-hero-side { position: relative; z-index: 1; }
+.community-kicker {
+  display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .1em;
+  color: #1c8a52; background: rgba(48,178,110,.12); padding: 6px 13px; border-radius: 999px; margin-bottom: 16px;
+}
+.sport-community .community-kicker { color: #167e9c; background: rgba(42,166,201,.13); }
+.community-hero-copy h2 { font-size: 34px; line-height: 1.24; font-weight: 700; letter-spacing: -.03em; margin-bottom: 12px; }
+.community-hero-copy p { font-size: 14px; color: var(--ink-2); line-height: 1.7; max-width: 600px; }
+.community-topics { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.community-topics span {
+  font-size: 12px; font-weight: 600; color: var(--ink-2); background: rgba(255,255,255,.72);
+  border: 1px solid rgba(0,0,0,.05); padding: 6px 12px; border-radius: 999px;
+}
+.community-hero-side { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; flex-shrink: 0; }
+.community-hero-side .note-entry-btn { margin: 0; padding: 13px 22px; border-radius: 14px; box-shadow: 0 8px 20px rgba(0,0,0,.12); }
+.community-sync-note { font-size: 11.5px; color: var(--ink-3); }
+
+.community-layout { grid-template-columns: 340px minmax(0, 1fr); gap: 24px; }
+.post-composer {
+  background: var(--card); border: 1px solid var(--line); border-radius: 20px;
+  padding: 22px; box-shadow: var(--shadow-sm); position: sticky; top: 84px;
+}
+.composer-head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.composer-head h3 { font-size: 17px; font-weight: 700; margin: 0; letter-spacing: -.01em; }
+.composer-head p { font-size: 12px; color: var(--ink-3); margin-top: 2px; }
+.composer-icon {
+  width: 42px; height: 42px; border-radius: 13px; flex-shrink: 0; font-size: 20px;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #fff1df, #e5f6ec);
+}
+.sport-community .composer-icon { background: linear-gradient(135deg, #e5f6f6, #e8eeff); }
+.post-composer .upload-zone { border-radius: 14px; padding: 22px 16px; background: var(--bg-alt); border: 1.5px dashed var(--line-2); }
+.post-composer .upload-zone:hover { background: transparent; border-color: var(--green); }
+.post-composer .upload-icon { font-size: 26px; margin-bottom: 6px; }
+.post-composer textarea { margin-top: 14px; border-radius: 12px; background: var(--field, var(--bg-alt)); }
+.post-composer .composer-row { margin-top: 12px; }
+.post-composer .composer-row select { border-radius: 12px; background: var(--field, var(--bg-alt)); }
+.post-composer .composer-row .btn-dark { border-radius: 12px; padding: 11px 18px; font-size: 13.5px; }
+#sportCategorySeg .seg-opt { padding: 8px 10px; font-size: 12px; white-space: nowrap; }
+
+.community-main { min-width: 0; }
+.feed-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.feed-tabs {
+  display: flex; flex-wrap: wrap; gap: 4px; padding: 5px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-sm);
+}
+.feed-tab { padding: 8px 15px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--ink-2); transition: background .18s, color .18s; }
+.feed-tab:hover { color: var(--ink); background: var(--bg-alt); }
+.feed-tab.active { background: var(--ink); color: var(--bg); box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+.feed-count { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.feed { gap: 18px; }
+.post-card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 20px;
+  padding: 22px 24px 16px; box-shadow: var(--shadow-sm); overflow: hidden;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.post-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.post-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  background: linear-gradient(90deg, #30b26e, #f0b27a); opacity: .7;
+}
+.sport-community .post-card::before { background: linear-gradient(90deg, #2aa6c9, #5bc8a8); }
+.post-head { gap: 12px; margin-bottom: 12px; }
+.post-avatar {
+  width: 44px; height: 44px; border-radius: 14px; font-size: 17px; font-weight: 700;
+  background: var(--av-bg, linear-gradient(135deg, #3a3a3c, #6e6e73));
+  box-shadow: 0 4px 12px rgba(0,0,0,.08);
+}
+.post-meta b { font-size: 14.5px; font-weight: 700; letter-spacing: -.01em; }
+.post-meta span { font-size: 11.5px; color: var(--ink-3); margin-top: 2px; }
+.post-own-badge {
+  position: static; display: inline-block; margin-left: 8px; padding: 2px 8px;
+  font-size: 10px; font-weight: 700; color: var(--green); background: rgba(48,178,110,.12);
+  border-radius: 999px; vertical-align: 1px;
+}
+.post-goal, .sport-cat {
+  margin-left: auto; font-size: 11px; font-weight: 700; letter-spacing: .01em;
+  padding: 6px 12px; border-radius: 999px; white-space: nowrap;
+}
+.post-goal { color: #1c8a52; background: rgba(48,178,110,.11); }
+.sport-cat.help { color: #c27019; background: rgba(240,162,64,.14); }
+.sport-cat.tip { color: #167e9c; background: rgba(42,166,201,.13); }
+.sport-cat.share { color: #1c8a52; background: rgba(48,178,110,.12); }
+.post-text { font-size: 14.5px; line-height: 1.75; margin-bottom: 14px; color: var(--ink); }
+.post-emoji {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 118px;
+  font-size: 62px; border-radius: 14px; margin-bottom: 14px;
+  background: linear-gradient(135deg, rgba(48,178,110,.08), rgba(240,178,122,.12));
+}
+.sport-community .post-emoji { background: linear-gradient(135deg, rgba(42,166,201,.09), rgba(91,200,168,.11)); }
+.post-image { border-radius: 14px; border: 1px solid var(--line); margin-bottom: 14px; }
+.sport-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.sport-stats span {
+  display: flex; align-items: center; justify-content: center; gap: 5px; flex-wrap: wrap;
+  background: var(--bg-alt); border-radius: 12px; padding: 10px 8px; font-size: 12px; color: var(--ink-2);
+}
+.sport-stats b { color: var(--ink); font-size: 14px; font-weight: 700; }
+.post-actions { display: flex; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
+.post-action {
+  padding: 7px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 600;
+  color: var(--ink-2); transition: background .18s, color .18s;
+}
+.post-action:hover { background: var(--bg-alt); color: var(--ink); }
+.post-action.liked { color: #e0245e; background: rgba(224,36,94,.09); }
+.post-action.saved { color: #b8860b; background: rgba(184,134,11,.09); }
+.post-action.shared { color: #2563eb; background: rgba(37,99,235,.09); }
+.feed-empty-inline, .community-main .empty-state {
+  background: var(--card); border: 1px dashed var(--line-2); border-radius: 20px;
+  padding: 48px 24px; text-align: center; color: var(--ink-3);
+}
+
+[data-theme="dark"] .community-hero { background: linear-gradient(125deg, #242322, #1f2523 55%, #1e242c); border-color: var(--line); }
+[data-theme="dark"] .sport-community .community-hero { background: linear-gradient(125deg, #1d272a, #1e2624 55%, #20232d); }
+[data-theme="dark"] .community-topics span { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.08); }
+[data-theme="dark"] .feed-tab.active { background: var(--accent); color: var(--accent-ink); }
+[data-theme="dark"] .post-card:hover { box-shadow: 0 16px 40px rgba(0,0,0,.32); }
+[data-theme="dark"] .post-action:hover { background: var(--field); }
+[data-theme="dark"] .composer-icon { background: linear-gradient(135deg, #3a322b, #26362d); }
+[data-theme="dark"] .sport-community .composer-icon { background: linear-gradient(135deg, #24383c, #2a3040); }
+
+@media (max-width: 900px) {
+  .community-layout { grid-template-columns: 1fr; }
+  .post-composer { position: static; }
+  .community-hero { flex-direction: column; align-items: flex-start; padding: 32px 28px; }
+  .community-hero-side { align-items: flex-start; }
+}
+@media (max-width: 600px) {
+  .community-page { padding-top: 32px; }
+  .community-hero { padding: 26px 20px; border-radius: 20px; }
+  .community-hero-copy h2 { font-size: 26px; }
+  .post-card { padding: 18px 16px 12px; }
+  .post-text { font-size: 14px; }
+  .sport-stats { grid-template-columns: 1fr; }
+  .post-actions { flex-wrap: wrap; }
+  .feed-tab { padding: 7px 11px; font-size: 12px; }
+}

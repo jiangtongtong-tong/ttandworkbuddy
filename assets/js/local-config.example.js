@@ -18,6 +18,6 @@
  */
 (function (global) {
   'use strict';
-  global.BALANCE_AMAP_KEY = 'YOUR_AMAP_KEY';            // 替换为你的高德 Key
-  global.BALANCE_AMAP_SECURITY_CODE = 'YOUR_AMAP_SECURITY_CODE'; // 替换为你的安全密钥 jscode
+  global.BALANCE_AMAP_KEY = '请自行在高德开放平台申请 Key 并替换此占位符';
+  global.BALANCE_AMAP_SECURITY_CODE = '请自行在高德开放平台申请安全密钥 jscode 并替换此占位符';
 })(window);

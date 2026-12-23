@@ -1483,6 +1483,12 @@
 
     /* ---------- 饮食社区（云端） ---------- */
     bindCommunity() {
+      this.foodFilter = 'all';
+      $$('#foodFeedTabs .feed-tab').forEach(btn => btn.addEventListener('click', () => {
+        $$('#foodFeedTabs .feed-tab').forEach(b => b.classList.toggle('active', b === btn));
+        this.foodFilter = btn.getAttribute('data-filter');
+        this.renderFeed();
+      }));
       const postFile = $('#postImage');
       let postDataUrl = null;
       postFile.addEventListener('change', e => {
@@ -1583,11 +1589,22 @@
       const comments = (p.comments || []).map(c =>
         `<div class="comment-item"><b>${esc(c.author)}</b>${esc(c.text)}<small>${esc(c.time)}</small></div>`
       ).join('');
+      const avatarGradients = [
+        'linear-gradient(135deg,#30b26e,#7ed6a5)',
+        'linear-gradient(135deg,#2aa6c9,#7cd3e8)',
+        'linear-gradient(135deg,#e8963e,#f4c48c)',
+        'linear-gradient(135deg,#d96686,#f0a2b6)',
+        'linear-gradient(135deg,#7568e8,#b1a8fa)',
+        'linear-gradient(135deg,#3a3a3c,#6e6e73)'
+      ];
+      let hash = 0;
+      const author = String(p.author || 'B');
+      for (let i = 0; i < author.length; i++) hash = (hash * 31 + author.charCodeAt(i)) >>> 0;
+      const badge = p.offline ? '<span class="post-own-badge">离线示例</span>' : (p.own ? '<span class="post-own-badge">我的</span>' : '');
       return `<article class="post-card" data-id="${p.id}" data-offline="${p.offline ? '1' : '0'}" data-raw-id="${esc(p.rawId || p.id)}">
-        ${p.offline ? '<span class="post-own-badge">离线示例</span>' : (p.own ? '<span class="post-own-badge">我的</span>' : '')}
         <div class="post-head">
-          <div class="post-avatar">${esc((p.author || 'B').charAt(0).toUpperCase())}</div>
-          <div class="post-meta"><b>${esc(p.author)}</b><span>${esc(p.time)}${!isFood && p.sport ? ' · ' + esc(p.sport) : ''}</span></div>
+          <div class="post-avatar" style="--av-bg:${avatarGradients[hash % avatarGradients.length]}">${esc(author.charAt(0).toUpperCase())}</div>
+          <div class="post-meta"><b>${esc(author)}</b><span>${esc(p.time)}${!isFood && p.sport ? ' · ' + esc(p.sport) : ''}${badge}</span></div>
           ${cat}
         </div>
         ${p.text ? `<p class="post-text">${esc(p.text)}</p>` : ''}
@@ -1675,14 +1692,16 @@
     renderFeed() {
       const container = $('#feed');
       if (!container) return;
-      if (!this.cloudCache || !this.cloudCache.length) {
-        container.innerHTML = '<div class="feed-empty-inline">' + (this.offlineFeed ? '本地示例为空，请检查本地存储或稍后重试。' : '还没有动态，登录后来发第一条吧。') + '</div>';
+      const all = this.cloudCache && this.cloudCache.length ? this.feedRows('food') : [];
+      const filter = this.foodFilter || 'all';
+      const posts = filter === 'all' ? all : all.filter(p => p.category === filter);
+      const count = $('#foodFeedCount');
+      if (count) count.textContent = posts.length ? posts.length + ' 条动态' : '';
+      if (!posts.length) {
+        container.innerHTML = '<div class="feed-empty-inline">' + (this.offlineFeed ? '本地示例为空，请检查本地存储或稍后重试。' : (filter === 'all' ? '还没有动态，登录后来发第一条吧。' : '这个分类还没有动态，来发第一条吧。')) + '</div>';
         return;
       }
-      const posts = this.feedRows('food');
-      container.innerHTML = posts.length
-        ? posts.map(p => this.postCardHTML(p, 'food')).join('')
-        : '<div class="feed-empty-inline">饮食社区还没有动态，来发第一条吧。</div>';
+      container.innerHTML = posts.map(p => this.postCardHTML(p, 'food')).join('');
     },
 
     /* ---------- 首页今日总览 ---------- */
@@ -2854,6 +2873,8 @@
       if (!container) return;
       let posts = this.feedRows('sport');
       if (filter && filter !== 'all') posts = posts.filter(p => p.category === filter);
+      const count = $('#sportFeedCount');
+      if (count) count.textContent = posts.length ? posts.length + ' 条动态' : '';
       container.innerHTML = posts.length
         ? posts.map(p => this.postCardHTML(p, 'sport')).join('')
         : '<div class="empty-state wide"><div class="empty-icon">🏃</div><h3>这个分类还没有动态</h3><p>来发第一条吧。</p></div>';

@@ -23,17 +23,18 @@
   </script>
 
   <!-- 高德地图 JS API 2.0（自申请 Key 模式）
-       安全策略：密钥不再硬编码在公开仓库。默认值为空占位符，地图模块自动降级为
+       安全策略：密钥不硬编码在公开仓库，代码中仅保留占位符；未配置时地图模块自动降级为
        「轨迹示意图」，距离 / 速度 / 热量仍可记录，不影响打卡。
        本地开发：复制 assets/js/local-config.example.js 为 assets/js/local-config.js，
        填入你自己的 Key 与安全密钥 jscode；该文件已被 .gitignore 忽略，不会入库。
-       生产部署：若需真正隐藏密钥，请改用服务端代理或部署平台的环境变量注入，
-       切勿把真实 Key 提交到公开仓库。详见 docs/03-运行环境及部署步骤.md。
+       生产部署：把填好新 Key 的 local-config.js 放入部署源目录后重新发布即可生效（文件不存在时静默降级）；
+       个人使用必须配置 Referer 域名白名单，商用请改用服务端代理，切勿把真实 Key 提交到公开仓库。
+       详见 docs/03-运行环境及部署步骤.md 与 docs/05-密钥轮换指南.md。
        自行申请 Key 步骤：
          1) 打开 https://lbs.amap.com/ 注册开发者账号；
          2) 控制台 → 应用管理 → 创建新应用 → 添加 Key，服务平台选择「Web端(JS API)」；
-         3) 配置域名白名单（如 balance-health.app.workbuddy.host）；
-         4) 把申请到的 Key 与 jscode 填入本地配置文件（2021-12-02 后的 Key 必须配套 jscode）。 -->
+         3) 配置域名白名单（如 balance-ai-recipes.app.workbuddy.host）；
+         4) 把申请到的 Key 与 jscode 填入 local-config.js（2021-12-02 后的 Key 必须配套 jscode）。 -->
   <script type="text/javascript">
     window.BALANCE_AMAP_KEY = window.BALANCE_AMAP_KEY || '';
     window.BALANCE_AMAP_SECURITY_CODE = window.BALANCE_AMAP_SECURITY_CODE || '';
@@ -444,26 +445,36 @@
     </section>
 
     <!-- ==================== 饮食社区 ==================== -->
-    <section class="page section section-alt" id="community">
-      <div class="section-head reveal">
-        <p class="eyebrow">03 · 饮食社区</p>
-        <h2>和同路的人，<br />一起坚持得更容易</h2>
-        <p class="section-desc">分享你的健康餐与进步，给彼此一点鼓励。真实同步，登录后可发帖互动。</p>
-        <button type="button" class="btn-dark note-entry-btn" data-focus="postText">✎ 写一条饮食笔记</button>
+    <section class="page section section-alt community-page food-community" id="community">
+      <div class="community-hero reveal">
+        <div class="community-hero-glow" aria-hidden="true"></div>
+        <div class="community-hero-copy">
+          <span class="community-kicker">03 · 饮食社区</span>
+          <h2>和同路的人，<br />一起坚持得更容易</h2>
+          <p>分享你的健康餐与进步，给彼此一点鼓励。真实同步，登录后可发帖互动。</p>
+          <div class="community-topics"><span>🥗 今日轻食</span><span>💪 增肌餐盘</span><span>🔥 坚持日记</span></div>
+        </div>
+        <div class="community-hero-side">
+          <button type="button" class="btn-dark note-entry-btn" data-focus="postText">✎ 写一条饮食笔记</button>
+          <p class="community-sync-note">☁️ 云端同步 · 只公开你主动发布的内容</p>
+        </div>
       </div>
       <div class="community-layout">
         <form class="post-composer reveal" id="postForm">
-          <h3>分享这一餐</h3>
+          <div class="composer-head">
+            <span class="composer-icon">🍽️</span>
+            <div><h3>分享这一餐</h3><p>记录一餐，也记录一份好心情</p></div>
+          </div>
           <div class="composer-login-hint" id="postLoginHint" hidden></div>
           <label class="upload-zone" id="postUploadZone">
             <input type="file" id="postImage" class="file-input-native" accept="image/*" aria-label="选择餐食照片" />
             <span class="upload-icon">＋</span>
-            <span id="postUploadText">点击上传你的餐食照片（可选）</span>
+            <span id="postUploadText">添加餐食照片（可选）</span>
           </label>
           <img id="postPreview" class="post-preview" alt="预览" hidden />
           <textarea id="postText" rows="3" placeholder="今天吃了什么？分享你的心情和心得…"></textarea>
           <div class="composer-row">
-            <select id="postGoal">
+            <select id="postGoal" aria-label="目标标签">
               <option value="减脂">减脂</option>
               <option value="增肌">增肌</option>
               <option value="塑形">塑形</option>
@@ -473,7 +484,18 @@
           <p class="form-note">☁️ 云端共享：所有登录用户可见；照片上传到云存储，不占用你的浏览器空间。</p>
         </form>
 
-        <div class="feed" id="feed"></div>
+        <div class="community-main reveal">
+          <div class="feed-toolbar" id="foodFeedTabs">
+            <div class="feed-tabs">
+              <button type="button" class="feed-tab active" data-filter="all">全部动态</button>
+              <button type="button" class="feed-tab" data-filter="减脂">减脂</button>
+              <button type="button" class="feed-tab" data-filter="增肌">增肌</button>
+              <button type="button" class="feed-tab" data-filter="塑形">塑形</button>
+            </div>
+            <span class="feed-count" id="foodFeedCount"></span>
+          </div>
+          <div class="feed" id="feed"></div>
+        </div>
       </div>
     </section>
 
@@ -602,16 +624,26 @@
     </section>
 
     <!-- ==================== 运动分享社区 ==================== -->
-    <section class="page section section-alt" id="sport-community">
-      <div class="section-head reveal">
-        <p class="eyebrow">05 · 运动分享社区</p>
-        <h2>一个人的坚持很难，<br />一群人的步伐更稳</h2>
-        <p class="section-desc">求助运动问题、分享小心得，或晒出刚完成的打卡记录。真实同步，登录后可发帖互动。</p>
-        <button type="button" class="btn-dark note-entry-btn" data-focus="sportPostText">✎ 写一篇运动笔记</button>
+    <section class="page section section-alt community-page sport-community" id="sport-community">
+      <div class="community-hero reveal">
+        <div class="community-hero-glow" aria-hidden="true"></div>
+        <div class="community-hero-copy">
+          <span class="community-kicker">05 · 运动分享社区</span>
+          <h2>一个人的坚持很难，<br />一群人的步伐更稳</h2>
+          <p>求助运动问题、分享小心得，或晒出刚完成的打卡记录。真实同步，登录后可发帖互动。</p>
+          <div class="community-topics"><span>🙋 运动答疑</span><span>💡 经验心得</span><span>🏃 打卡晒单</span></div>
+        </div>
+        <div class="community-hero-side">
+          <button type="button" class="btn-dark note-entry-btn" data-focus="sportPostText">✎ 写一篇运动笔记</button>
+          <p class="community-sync-note">☁️ 云端同步 · 轨迹坐标永不公开</p>
+        </div>
       </div>
       <div class="community-layout">
         <form class="post-composer reveal" id="sportPostForm">
-          <h3>发个运动动态</h3>
+          <div class="composer-head">
+            <span class="composer-icon">🏃</span>
+            <div><h3>发个运动动态</h3><p>把今天的汗水，变成大家的动力</p></div>
+          </div>
           <div class="composer-login-hint" id="sportPostLoginHint" hidden></div>
           <div class="form-row">
             <label>分类
@@ -640,7 +672,7 @@
           <label class="upload-zone" id="sportPostUploadZone">
             <input type="file" id="sportPostImage" class="file-input-native" accept="image/*" aria-label="选择运动照片" />
             <span class="upload-icon">＋</span>
-            <span id="sportPostUploadText">点击上传运动照片（可选）</span>
+            <span id="sportPostUploadText">添加运动照片（可选）</span>
           </label>
           <img id="sportPostPreview" class="post-preview" alt="预览" hidden />
           <div class="form-row">
@@ -650,12 +682,15 @@
           <p class="form-note">☁️ 云端共享：照片上传到云存储；只分享汇总数据，不会公开你的位置轨迹。</p>
         </form>
 
-        <div class="sport-feed-wrap reveal">
-          <div class="feed-tabs" id="sportFeedTabs">
-            <button type="button" class="feed-tab active" data-filter="all">全部</button>
-            <button type="button" class="feed-tab" data-filter="help">🙋 求助</button>
-            <button type="button" class="feed-tab" data-filter="tip">💡 心得</button>
-            <button type="button" class="feed-tab" data-filter="share">🏃 打卡分享</button>
+        <div class="community-main sport-feed-wrap reveal">
+          <div class="feed-toolbar">
+            <div class="feed-tabs" id="sportFeedTabs">
+              <button type="button" class="feed-tab active" data-filter="all">全部</button>
+              <button type="button" class="feed-tab" data-filter="help">🙋 求助</button>
+              <button type="button" class="feed-tab" data-filter="tip">💡 心得</button>
+              <button type="button" class="feed-tab" data-filter="share">🏃 打卡分享</button>
+            </div>
+            <span class="feed-count" id="sportFeedCount"></span>
           </div>
           <div class="feed" id="sportFeed"></div>
         </div>
