@@ -1,7 +1,7 @@
 /**
  * balance · AI 教练（独立模块）
  * 复用 community-cloud 的云客户端调用免密钥大模型，做自由文本对话。
- * 不侵入 app.js：通过包装 BalanceApp.goPage 在进入 #coach 时刷新上下文。
+ * 悬浮入口：右下角图标点击打开对话抽屉，不打断当前页面；兼容 #coach hash。
  */
 (function (global, doc) {
   'use strict';
@@ -132,7 +132,37 @@
     return collectAnswer(cloud.llm.chat.completions.create(Object.assign({ stream: true }, base)));
   }
 
+  function openCoach() {
+    const drawer = $('#coachDrawer');
+    const fab = $('#coachFab');
+    if (drawer) { drawer.hidden = false; drawer.classList.add('open'); }
+    if (fab) fab.setAttribute('aria-expanded', 'true');
+    refreshContext();
+    const input = $('#coachInput');
+    if (input && typeof input.focus === 'function') input.focus();
+  }
+
+  function closeCoach() {
+    const drawer = $('#coachDrawer');
+    const fab = $('#coachFab');
+    if (drawer) { drawer.hidden = true; drawer.classList.remove('open'); }
+    if (fab) fab.setAttribute('aria-expanded', 'false');
+  }
+
   function bind() {
+    const fab = $('#coachFab');
+    if (fab) fab.addEventListener('click', () => {
+      const drawer = $('#coachDrawer');
+      if (drawer && !drawer.hidden) closeCoach();
+      else openCoach();
+    });
+    doc.querySelectorAll('[data-coach-close]').forEach(el => {
+      el.addEventListener('click', closeCoach);
+    });
+    doc.addEventListener('keydown', e => {
+      if ((e.key === 'Escape' || e.key === 'Esc') && $('#coachDrawer') && !$('#coachDrawer').hidden) closeCoach();
+    });
+
     const form = $('#coachForm');
     const quick = $('#coachQuick');
     if (quick) quick.addEventListener('click', e => {
@@ -175,15 +205,18 @@
     });
   }
 
-  /** 包装 goPage：进入 coach 页时刷新目标上下文 */
+  /** 包装 goPage：#coach 改为打开悬浮抽屉，其余页面切换时关闭抽屉 */
   function patchGoPage() {
     const App = global.BalanceApp;
     if (!App || typeof App.goPage !== 'function' || App.__coachPatched) return;
     const orig = App.goPage.bind(App);
     App.goPage = function (id, push) {
-      const r = orig(id, push);
-      try { if (id === 'coach') refreshContext(); } catch (e) {}
-      return r;
+      if (id === 'coach') {
+        openCoach();
+        return;
+      }
+      closeCoach();
+      return orig(id, push);
     };
     App.__coachPatched = true;
   }
@@ -192,10 +225,11 @@
     patchGoPage();
     bind();
     refreshContext();
-    // hash 直接进入 #coach 的场景
-    if (location.hash === '#coach') refreshContext();
+    // 兼容旧书签 #coach：直接打开悬浮抽屉
+    if (location.hash === '#coach') openCoach();
     global.addEventListener('hashchange', () => {
-      if (location.hash === '#coach') refreshContext();
+      if (location.hash === '#coach') openCoach();
+      else closeCoach();
     });
   }
 

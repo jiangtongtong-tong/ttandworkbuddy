@@ -81,26 +81,14 @@ img { max-width: 100%; display: block; }
   display: flex; align-items: center; justify-content: space-between; gap: 20px;
 }
 .brand { font-size: 22px; font-weight: 700; letter-spacing: -.04em; flex-shrink: 0; }
-/* 宽屏时导航容器居中留白，Logo 左移 24px 与页面主体内容左边缘对齐；窄屏容器已满宽，保持原边距避免贴边 */
-@media (min-width: 1121px) { .brand { margin-left: -24px; } }
 .brand-dot { color: var(--green); }
 .nav-links {
-  display: flex; gap: 22px;
+  display: flex; gap: 22px; margin-left: 28px;
   flex: 1 1 auto; min-width: 0; overflow-x: auto; -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
 }
 .nav-links::-webkit-scrollbar { display: none; }
 .nav-links a { font-size: 14px; color: var(--ink-2); transition: color .2s; position: relative; white-space: nowrap; flex-shrink: 0; }
-/* AI 教练是核心亮点：做成吸附在导航右端的绿色胶囊，链接区滚动时也始终可见 */
-.nav-links a[data-nav="coach"] {
-  position: sticky; right: 0; z-index: 2;
-  display: inline-flex; align-items: center;
-  color: #fff !important; background: var(--green); font-weight: 700;
-  padding: 6px 13px; border-radius: 999px;
-  box-shadow: 0 2px 10px rgba(48,178,110,.28);
-}
-.nav-links a[data-nav="coach"]::before { content: '✦'; margin-right: 5px; font-size: 11px; }
-.nav-links a[data-nav="coach"].active::after { display: none; }
 .nav-links a:hover, .nav-links a.active { color: var(--ink); }
 .nav-links a.active::after {
   content: ''; position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%);
@@ -415,7 +403,7 @@ textarea { resize: vertical; }
 
 /* ---------- 社区 ---------- */
 .community-layout { display: grid; grid-template-columns: 360px 1fr; gap: 32px; align-items: start; }
-.post-composer { background: #fff; border-radius: var(--radius); padding: 26px; box-shadow: var(--shadow-md); position: sticky; top: 76px; }
+.post-composer { background: #fff; border-radius: var(--radius); padding: 26px; box-shadow: var(--shadow-md); }
 .post-composer h3 { font-size: 19px; margin-bottom: 18px; font-weight: 700; }
 .post-preview { width: 100%; border-radius: 12px; margin-top: 10px; max-height: 200px; object-fit: cover; }
 .post-preview[hidden] { display: none; }
@@ -1550,27 +1538,67 @@ textarea { resize: vertical; }
 }
 
 /* ============================================================
-   AI 教练 (coach)
+   AI 教练（右下角悬浮图标 + 对话抽屉）
    ============================================================ */
-.coach-panel { max-width: 760px; margin: 0 auto; background: var(--card, #fff); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px; box-shadow: var(--shadow-sm); }
-.coach-context { font-size: 12px; color: var(--ink-2); background: var(--bg-alt); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; }
-.coach-messages { display: flex; flex-direction: column; gap: 12px; min-height: 280px; max-height: 420px; overflow-y: auto; margin-bottom: 16px; }
-.coach-msg { max-width: 82%; padding: 12px 16px; border-radius: 16px; line-height: 1.7; font-size: 14px; white-space: pre-wrap; }
+.coach-fab {
+  position: fixed; right: 28px; bottom: 28px; z-index: 120;
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 12px 20px 12px 14px; border-radius: 999px;
+  background: var(--ink); color: #fff; font-size: 14px; font-weight: 700;
+  box-shadow: 0 10px 30px rgba(0,0,0,.22), 0 0 0 4px rgba(48,178,110,.14);
+  transition: transform .22s ease, box-shadow .22s ease;
+}
+.coach-fab:hover { transform: translateY(-3px); box-shadow: 0 16px 36px rgba(0,0,0,.26), 0 0 0 6px rgba(48,178,110,.18); }
+.coach-fab-ico {
+  width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #30b26e, #2aa889); color: #fff; font-size: 16px;
+}
+.coach-drawer {
+  position: fixed; inset: 0; z-index: 210;
+  display: flex; align-items: flex-end; justify-content: flex-end; padding: 24px;
+}
+.coach-drawer[hidden] { display: none !important; }
+.coach-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.3); backdrop-filter: blur(3px); animation: fade .2s; }
+.coach-sheet {
+  position: relative; z-index: 1;
+  width: min(420px, calc(100vw - 32px)); height: min(620px, calc(100vh - 110px));
+  display: flex; flex-direction: column;
+  background: var(--card, #fff); border: 1px solid var(--line); border-radius: 22px;
+  padding: 20px; box-shadow: var(--shadow-lg); animation: fadeUp .28s ease;
+}
+.coach-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+.coach-sheet-title { display: flex; align-items: center; gap: 10px; }
+.coach-sheet-ico {
+  width: 36px; height: 36px; border-radius: 12px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #30b26e, #2aa889); color: #fff; font-size: 17px;
+}
+.coach-sheet-title strong { display: block; font-size: 16px; font-weight: 700; }
+.coach-sheet-title small { display: block; font-size: 11.5px; color: var(--ink-3); margin-top: 2px; }
+.coach-close { width: 32px; height: 32px; border-radius: 10px; font-size: 22px; line-height: 1; color: var(--ink-3); transition: background .18s, color .18s; }
+.coach-close:hover { background: var(--bg-alt); color: var(--ink); }
+.coach-context { font-size: 12px; color: var(--ink-2); background: var(--bg-alt); border-radius: 10px; padding: 9px 12px; margin-bottom: 12px; flex-shrink: 0; }
+.coach-messages { display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-bottom: 12px; padding-right: 2px; }
+.coach-msg { max-width: 86%; padding: 11px 14px; border-radius: 16px; line-height: 1.65; font-size: 13.5px; white-space: pre-wrap; }
 .coach-msg.bot { background: var(--bg-alt); align-self: flex-start; border-bottom-left-radius: 4px; }
 .coach-msg.me { background: var(--ink); color: var(--bg, #fff); align-self: flex-end; border-bottom-right-radius: 4px; }
 .coach-msg.wait { color: var(--ink-3); }
-.coach-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-.coach-form { display: flex; gap: 10px; }
-.coach-form input { flex: 1; min-width: 0; margin: 0; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 12px; font-size: 14px; background: var(--field, var(--card)); color: var(--ink); outline: none; }
+.coach-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; flex-shrink: 0; }
+.coach-quick .chip-example { font-size: 11.5px; padding: 6px 10px; }
+.coach-form { display: flex; gap: 8px; flex-shrink: 0; }
+.coach-form input { flex: 1; min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 12px; font-size: 13.5px; background: var(--field, var(--card)); color: var(--ink); outline: none; }
 .coach-form input:focus { border-color: var(--ink); }
-.coach-form button { white-space: nowrap; padding: 0 24px; border-radius: 12px; }
+.coach-form button { white-space: nowrap; padding: 0 18px; border-radius: 12px; font-size: 13.5px; }
 .coach-form button:disabled { opacity: .5; cursor: not-allowed; }
-[data-theme="dark"] .coach-panel { background: var(--card); }
+.coach-sheet .form-note { margin-top: 8px; font-size: 11px; flex-shrink: 0; }
+[data-theme="dark"] .coach-fab { background: var(--accent); color: var(--accent-ink); }
 [data-theme="dark"] .coach-msg.me { background: var(--accent); color: var(--accent-ink); }
 @media (max-width: 680px) {
-  .coach-panel { padding: 18px; }
-  .coach-form { flex-direction: column; }
-  .coach-form button { padding: 12px 24px; }
+  .coach-fab { right: 18px; bottom: 18px; padding: 0; width: 54px; height: 54px; justify-content: center; }
+  .coach-fab-txt { display: none; }
+  .coach-drawer { padding: 12px; }
+  .coach-sheet { width: 100%; height: min(620px, calc(100vh - 24px)); padding: 16px; }
 }
 
 /* ============================================================
@@ -1615,7 +1643,7 @@ textarea { resize: vertical; }
 .community-layout { grid-template-columns: 340px minmax(0, 1fr); gap: 24px; }
 .post-composer {
   background: var(--card); border: 1px solid var(--line); border-radius: 20px;
-  padding: 22px; box-shadow: var(--shadow-sm); position: sticky; top: 84px;
+  padding: 22px; box-shadow: var(--shadow-sm);
 }
 .composer-head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .composer-head h3 { font-size: 17px; font-weight: 700; margin: 0; letter-spacing: -.01em; }
@@ -1647,6 +1675,7 @@ textarea { resize: vertical; }
 .feed-count { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
 .feed { gap: 18px; }
 .post-card {
+  position: relative;
   background: var(--card); border: 1px solid var(--line); border-radius: 20px;
   padding: 22px 24px 16px; box-shadow: var(--shadow-sm); overflow: hidden;
   transition: transform .2s ease, box-shadow .2s ease;
@@ -1717,7 +1746,6 @@ textarea { resize: vertical; }
 
 @media (max-width: 900px) {
   .community-layout { grid-template-columns: 1fr; }
-  .post-composer { position: static; }
   .community-hero { flex-direction: column; align-items: flex-start; padding: 32px 28px; }
   .community-hero-side { align-items: flex-start; }
 }
@@ -1731,3 +1759,6 @@ textarea { resize: vertical; }
   .post-actions { flex-wrap: wrap; }
   .feed-tab { padding: 7px 11px; font-size: 12px; }
 }
+
+/* 统一网格：灰底页内容、白底页内容、导航 Logo 共用同一条左对齐线 */
+.section-alt > * { max-width: calc(var(--maxw) - 48px); }
