@@ -442,3 +442,139 @@ describe('AI 教练模块', () => {
     assert.equal(answer, '多运动');
   });
 });
+
+describe('运动集市 · 支付、配送与物流闭环', () => {
+  const items = [{ id: 1, name: '轻量跑鞋', price: 150, qty: 1 }];
+  const shipping = { receiver: '张三', phone: '13800138000', address: '北京市朝阳区建国路1号' };
+
+  test('本地模式：下单计算运费 → 模拟支付 → 发货 → 签收', async () => {
+    const M = extrasContext().BalanceMarketCloud;
+    const order = await M.createOrder(items, 150, shipping, '放门口', 'sf');
+    assert.equal(order.status, 'pending');
+    assert.equal(order.subtotal, 150);
+    assert.equal(order.fee, 12);
+    assert.equal(order.total, 162);
+    assert.equal(order.shipping.delivery, 'sf');
+    assert.equal(order.shipping.payment, null);
+
+    const paid = await M.payOrder(order.order_no, 'wechat');
+    assert.equal(paid.status, 'paid');
+    assert.equal(paid.shipping.payment.method_name, '微信支付');
+    assert.equal(paid.shipping.payment.demo, true);
+    assert.equal(paid.shipping.tracking.events[0].title, '支付成功');
+
+    const shipped = await M.advanceOrder(order.order_no, 'shipped');
+    assert.equal(shipped.status, 'shipped');
+    assert.ok(shipped.shipping.tracking.events.some(e => e.title === '仓库已出库'));
+    assert.ok(shipped.shipping.tracking.tracking_no.startsWith('SF'));
+
+    const done = await M.advanceOrder(order.order_no, 'completed');
+    assert.equal(done.status, 'completed');
+    assert.equal(done.shipping.tracking.events[0].title, '已签收');
+    await assert.rejects(() => M.payOrder(order.order_no, 'wechat'), /无法支付/);
+    await assert.rejects(() => M.advanceOrder(order.order_no, 'cancelled'), /不能变更/);
+  });
+
+  test('本地模式：满额免邮、取消待支付订单生成退款记录', async () => {
+    const M = extrasContext().BalanceMarketCloud;
+    const order = await M.createOrder(items, 240, shipping, '', 'sf');
+    assert.equal(order.fee, 0);
+    assert.equal(order.total, 240);
+    const paid = await M.payOrder(order.order_no, 'alipay');
+    assert.equal(paid.shipping.payment.method_name, '支付宝');
+    const cancelled = await M.advanceOrder(order.order_no, 'cancelled');
+    assert.equal(cancelled.status, 'cancelled');
+    assert.equal(cancelled.shipping.refund.amount, 240);
+    assert.equal(cancelled.shipping.refund.demo, true);
+
+    const pending = await M.createOrder(items, 150, shipping, '', 'pickup');
+    assert.equal(pending.fee, 0);
+    assert.equal(pending.shipping.delivery, 'pickup');
+    const c2 = await M.advanceOrder(pending.order_no, 'cancelled');
+    assert.equal(c2.status, 'cancelled');
+  });
+
+  test('地址簿：校验、去重、读取与删除', async () => {
+    const M = extrasContext().BalanceMarketCloud;
+    await assert.rejects(() => M.saveAddress({ receiver: '张三' }), /手机号/);
+    const a = await M.saveAddress(shipping);
+    const b = await M.saveAddress(shipping);
+    assert.equal(a.id, b.id);
+    assert.equal((await M.listAddresses()).length, 1);
+    await M.saveAddress({ receiver: '李四', phone: '13900139000', address: '上海市浦东新区世纪大道1号' });
+    assert.equal((await M.listAddresses()).length, 2);
+    await M.deleteAddress(a.id);
+    assert.equal((await M.listAddresses()).length, 1);
+  });
+
+  test('云端模式：支付与发货写入 shipping 与 status', async () => {
+    const ctx = extrasContext();
+    const tables = {
+      market_orders: [{
+        id: 9, order_no: 'SMCLOUD1', owner_id: 'u1', owner_name: '张三',
+        items, subtotal: 150, total: 162, status: 'pending',
+        shipping: Object.assign({}, shipping, { delivery: 'sf', fee: 12, subtotal: 150 }),
+        remark: '', created_at: '2026-12-23T00:00:00Z'
+      }]
+    };
+    ctx.BalanceCommunityCloud.client = () => ({ database: fakeDb(tables) });
+    ctx.BalanceCommunityCloud.isLoggedIn = () => true;
+    ctx.BalanceCommunityCloud.user = () => ({ id: 'u1', name: '张三' });
+    const M = ctx.BalanceMarketCloud;
+    const paid = await M.payOrder('SMCLOUD1', 'card');
+    assert.equal(paid.status, 'paid');
+    assert.equal(tables.market_orders[0].status, 'paid');
+    assert.equal(tables.market_orders[0].shipping.payment.method_name, '银行卡');
+    const shipped = await M.advanceOrder('SMCLOUD1', 'shipped');
+    assert.equal(shipped.status, 'shipped');
+    assert.ok(tables.market_orders[0].shipping.tracking.events.some(e => e.title === '仓库已出库'));
+  });
+
+  test('UI：配送选项、费用明细与订单状态进度渲染', () => {
+    const ctx = extrasContext();
+    const t = ctx.__marketTest;
+    t.state.products = [{ id: 1, name: '轻量跑鞋', price: 150, stock: 10 }];
+    t.state.cart = [{ product_id: 1, quantity: 1 }];
+    t.state.delivery = 'sf';
+    t.renderCart();
+    const delivery = ctx.document.querySelector('#mkDeliveryOptions');
+    assert.ok(delivery.innerHTML.includes('顺丰速运') && delivery.innerHTML.includes('满 ¥199.00 免邮'));
+    const fee = ctx.document.querySelector('#mkFeeSummary');
+    assert.ok(fee.innerHTML.includes('商品小计') && fee.innerHTML.includes('¥162.00'));
+    assert.equal(ctx.document.querySelector('#mkCheckoutTotal').textContent, '¥162.00');
+
+    t.state.orders = [{
+      order_no: 'SMUI1', status: 'shipped', subtotal: 150, fee: 12, total: 162,
+      created_at: '2026-12-23T00:00:00Z', items: [{ name: '轻量跑鞋', price: 150, qty: 1 }],
+      shipping: Object.assign({}, shipping, { delivery: 'sf', fee: 12, tracking: {
+        carrier: '顺丰速运', tracking_no: 'SF123456', eta: '12月25日–12月26日',
+        events: [{ title: '仓库已出库', desc: '已揽收', time: '2026-12-23T00:00:00Z' }]
+      } })
+    }];
+    t.renderOrders();
+    const html = ctx.document.querySelector('#mkOrdersList').innerHTML;
+    assert.ok(html.includes('SMUI1') && html.includes('已发货'));
+    assert.ok(html.includes('SF123456') && html.includes('查看物流') && html.includes('确认收货'));
+    assert.ok(html.includes('mk-step done'));
+    assert.ok(ctx.document.querySelector('#mkOrderFilters').innerHTML.includes('待付款'));
+  });
+
+  test('UI：收银台与物流详情弹窗包含支付与轨迹信息', () => {
+    const ctx = extrasContext();
+    const t = ctx.__marketTest;
+    const order = {
+      order_no: 'SMUI2', status: 'pending', subtotal: 240, total: 240,
+      shipping: Object.assign({}, shipping, { delivery: 'pickup', fee: 0, payment: { method_name: '微信支付', pay_no: 'PAY1', demo: true },
+        tracking: { carrier: 'balance 运动体验店', tracking_no: 'ZT123', eta: '今日可自提',
+          events: [{ title: '支付成功', desc: '演示支付', time: '2026-12-23T00:00:00Z' }] } })
+    };
+    t.openCheckout(order);
+    const pay = ctx.document.querySelector('#mkOverlay').innerHTML;
+    assert.ok(pay.includes('收银台') && pay.includes('¥240.00') && pay.includes('微信支付'));
+    assert.ok(pay.includes('演示支付') && pay.includes('SMUI2'));
+    t.openTracking(order);
+    const track = ctx.document.querySelector('#mkOverlay').innerHTML;
+    assert.ok(track.includes('物流详情') && track.includes('ZT123') && track.includes('支付成功'));
+    assert.ok(track.includes('演示支付'));
+  });
+});

@@ -1,7 +1,7 @@
 /**
  * balance · 运动集市 UI 层
- * 负责分类/搜索/排序、商品网格、页面内联购物车/下单/订单、商品详情与评价。
- * 数据来自 BalanceMarketCloud；登录态来自 BalanceCommunityCloud。
+ * 负责分类/搜索/排序、商品网格、购物车/配送/收银台支付/订单与物流轨迹、商品详情与评价。
+ * 数据来自 BalanceMarketCloud；支付与物流规则来自 BalanceMarketLogistics；登录态来自 BalanceCommunityCloud。
  * 以最小侵入方式接入：包装 BalanceApp.goPage，进入 #market 时渲染。
  */
 (function (global) {
@@ -9,6 +9,7 @@
 
   const M = global.BalanceMarketCloud;
   const C = global.BalanceCommunityCloud;
+  const L = global.BalanceMarketLogistics || {};
   if (!M) { console.warn('[market-ui] 云数据层未加载'); return; }
 
   const $ = sel => document.querySelector(sel);
@@ -27,7 +28,10 @@
     loaded: false,
     loading: false,
     ordersLoaded: false,
-    formFilled: false
+    formFilled: false,
+    delivery: 'sf',
+    orderFilter: 'all',
+    addresses: []
   };
 
   /* ---------- 通用 ---------- */
@@ -161,6 +165,7 @@
       state.loaded = true;
       renderCats();
       renderGrid();
+      renderCart(); // 商品目录就绪后补全购物车行项目与运费，避免并行加载时先渲染为空
     } catch (e) {
       const detail = String(e && e.message || '');
       const hint = /market_products|schema cache|42P01/i.test(detail)
@@ -223,11 +228,13 @@
 
     if (form) form.hidden = false;
     fillFormOnce();
+    renderAddressBook();
+    renderDeliveryOptions();
 
     const lines = cartLines();
     if (!lines.length) {
       listEl.innerHTML = '<div class="mk-cart-empty"><div class="empty-icon">🛍️</div><h4>购物车是空的</h4><p>从左侧挑几件装备吧，加入后可直接在这里结算。</p></div>';
-      sumEl.innerHTML = '';
+      renderFeeSummary();
       if (totalEl) totalEl.textContent = money(0);
       const btn = $('#mkCheckoutBtn'); if (btn) btn.disabled = true;
       return;
@@ -245,8 +252,9 @@
       '</div>'
     ).join('');
 
-    sumEl.innerHTML = '<div class="mk-total"><span>共 ' + lines.reduce((s, l) => s + l.qty, 0) + ' 件</span><span>合计 <strong>' + money(cartTotal()) + '</strong></span></div>';
-    if (totalEl) totalEl.textContent = money(cartTotal());
+    renderFeeSummary();
+    const amt = currentAmount();
+    if (totalEl) totalEl.textContent = money(amt.total);
     const btn = $('#mkCheckoutBtn'); if (btn) btn.disabled = false;
 
     listEl.querySelectorAll('.mk-qty button, .mk-cart-remove').forEach(b => {
@@ -279,6 +287,106 @@
     state.formFilled = true;
   }
 
+  /* ---------- 配送 / 运费 / 地址簿 ---------- */
+  function currentAmount() {
+    const sub = cartTotal();
+    if (L.calcOrderAmount) return L.calcOrderAmount(sub, state.delivery);
+    return { subtotal: sub, fee: 0, total: sub, free: false, saved: 0, delivery: { name: '普通快递', days: '3–5 天', fee: 0 }, gap: 0 };
+  }
+
+  function etaFor(key) {
+    return L.etaText ? L.etaText(key, cartTotal()) : '3–5 天';
+  }
+
+  function renderDeliveryOptions() {
+    const el = $('#mkDeliveryOptions');
+    if (!el) return;
+    const options = L.DELIVERY_OPTIONS || [];
+    const sub = cartTotal();
+    el.innerHTML = options.map(d => {
+      const calc = L.calcShipping ? L.calcShipping(sub, d.key) : { fee: d.fee, free: false, gap: d.freeAt };
+      const feeText = calc.free ? '免运费' : money(d.fee);
+      const promo = d.freeAt > 0 ? (calc.free ? '已满足免邮' : '满 ' + money(d.freeAt) + ' 免邮') : '始终免费';
+      return '<button type="button" class="mk-delivery' + (state.delivery === d.key ? ' active' : '') + '" data-delivery="' + d.key + '" role="radio" aria-checked="' + (state.delivery === d.key) + '">' +
+        '<span class="mk-dl-ico">' + d.icon + '</span>' +
+        '<span class="mk-dl-main"><b>' + esc(d.name) + '</b><small>' + esc(d.desc) + ' · ' + esc(d.days) + '</small><em>' + esc(promo) + '</em></span>' +
+        '<span class="mk-dl-fee' + (calc.free ? ' free' : '') + '">' + feeText + '</span>' +
+      '</button>';
+    }).join('');
+    el.querySelectorAll('.mk-delivery').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.delivery = btn.getAttribute('data-delivery');
+        renderDeliveryOptions();
+        renderFeeSummary();
+      });
+    });
+  }
+
+  function renderFeeSummary() {
+    const el = $('#mkFeeSummary');
+    const totalEl = $('#mkCheckoutTotal');
+    const btn = $('#mkCheckoutBtn');
+    if (!el) return;
+    const lines = cartLines();
+    const a = currentAmount();
+    const qty = lines.reduce((s, l) => s + l.qty, 0);
+    if (!qty) {
+      el.innerHTML = '';
+      if (totalEl) totalEl.textContent = money(0);
+      if (btn) btn.disabled = true;
+      return;
+    }
+    const tip = a.delivery.key === 'pickup'
+      ? '凭订单号到店自提 · 今日可取'
+      : '预计 ' + esc(etaFor(state.delivery)) + ' 送达' + (a.gap > 0 && !a.free ? ' · 再买 ' + money(a.gap) + ' 免运费' : '');
+    el.innerHTML = '<div class="mk-fee-row"><span>商品小计（' + qty + ' 件）</span><span>' + money(a.subtotal) + '</span></div>' +
+      '<div class="mk-fee-row"><span>配送费 · ' + esc(a.delivery.name) + '</span><span>' +
+        (a.free ? '<del>' + money(a.delivery.fee) + '</del> <b class="mk-free">免运费</b>' : money(a.fee)) + '</span></div>' +
+      '<div class="mk-fee-row mk-fee-eta"><span>🚚 ' + tip + '</span></div>' +
+      '<div class="mk-fee-row mk-fee-total"><span>应付合计</span><strong>' + money(a.total) + '</strong></div>';
+    if (totalEl) totalEl.textContent = money(a.total);
+    if (btn) btn.disabled = false;
+  }
+
+  function renderAddressBook() {
+    const el = $('#mkAddrBook');
+    if (!el) return;
+    const list = state.addresses || [];
+    if (!list.length) { el.innerHTML = ''; return; }
+    const form = $('#mkCheckoutForm');
+    if (form && form.receiver && form.phone && form.address && list[0] &&
+        !form.receiver.value && !form.phone.value && !form.address.value) {
+      const first = list[0];
+      form.receiver.value = first.receiver || '';
+      form.phone.value = first.phone || '';
+      form.address.value = first.address || '';
+      if (form.zip) form.zip.value = first.zip || '';
+    }
+    el.innerHTML = list.map(a =>
+      '<div class="mk-addr-chip" data-id="' + esc(a.id) + '">' +
+        '<button type="button" class="mk-addr-pick" title="' + esc(a.address) + '"><b>' + esc(a.tag || '常用') + '</b> ' + esc(a.receiver) + ' · ' + esc(String(a.phone || '').slice(-4)) + '</button>' +
+        '<button type="button" class="mk-addr-del" data-id="' + esc(a.id) + '" aria-label="删除地址">×</button>' +
+      '</div>'
+    ).join('');
+    el.querySelectorAll('.mk-addr-pick').forEach(btn => btn.addEventListener('click', () => {
+      const a = list.find(x => String(x.id) === String(btn.closest('.mk-addr-chip').getAttribute('data-id')));
+      const form = $('#mkCheckoutForm');
+      if (!a || !form) return;
+      form.receiver.value = a.receiver || '';
+      form.phone.value = a.phone || '';
+      form.address.value = a.address || '';
+      if (form.zip) form.zip.value = a.zip || '';
+      form.receiver.focus();
+    }));
+    el.querySelectorAll('.mk-addr-del').forEach(btn => btn.addEventListener('click', async () => {
+      try {
+        state.addresses = await M.deleteAddress(btn.getAttribute('data-id'));
+        renderAddressBook();
+        toast('已删除常用地址');
+      } catch (e) { toast('删除失败'); }
+    }));
+  }
+
   /* ---------- 侧栏 tab ---------- */
   function switchSideTab(tab) {
     state.sideTab = tab;
@@ -296,53 +404,280 @@
     catch (e) { state.orders = []; }
     renderOrders();
   }
+  function orderFilters() {
+    return [
+      { key: 'all', name: '全部' },
+      { key: 'pending', name: '待付款' },
+      { key: 'paid', name: '待发货' },
+      { key: 'shipped', name: '已发货' },
+      { key: 'completed', name: '已完成' },
+      { key: 'cancelled', name: '已取消' }
+    ];
+  }
+
+  function renderOrderFilters() {
+    const el = $('#mkOrderFilters');
+    if (!el) return;
+    el.innerHTML = orderFilters().map(f => {
+      const n = f.key === 'all' ? state.orders.length : state.orders.filter(o => o.status === f.key).length;
+      return '<button type="button" class="mk-order-filter' + (state.orderFilter === f.key ? ' active' : '') + '" data-filter="' + f.key + '" role="tab">' + f.name + (n ? '<span>' + n + '</span>' : '') + '</button>';
+    }).join('');
+    el.querySelectorAll('.mk-order-filter').forEach(btn => btn.addEventListener('click', () => {
+      state.orderFilter = btn.getAttribute('data-filter');
+      renderOrderFilters();
+      renderOrders();
+    }));
+  }
+
+  function stepsHTML(meta) {
+    const steps = L.STEPS || ['下单', '付款', '发货', '签收'];
+    return '<div class="mk-steps">' + steps.map((s, i) =>
+      '<div class="mk-step' + (meta.step > i ? ' done' : '') + (meta.step === i + 1 ? ' current' : '') + '"><span class="mk-step-dot">' + (meta.step > i ? '✓' : i + 1) + '</span><small>' + s + '</small></div>'
+    ).join('') + '</div>';
+  }
+
+  function orderFeeHTML(o) {
+    const sub = Number(o.subtotal != null ? o.subtotal : o.total) || 0;
+    const fee = Number(o.fee != null ? o.fee : (o.shipping && o.shipping.fee) || 0) || 0;
+    const total = Number(o.total) || 0;
+    const d = (L.deliveryOf && L.deliveryOf(o.shipping && o.shipping.delivery)) || { name: '快递' };
+    return '<div class="mk-order-fee">' +
+      '<span>商品 ' + money(sub) + ' · ' + esc(d.name) + (fee ? ' + 运费 ' + money(fee) : ' 免运费') + '</span>' +
+      '<strong>实付 ' + money(total) + '</strong></div>';
+  }
+
+  function orderActionsHTML(o, meta) {
+    const no = esc(o.order_no);
+    const btns = [];
+    if (meta.action === 'pay') btns.push('<button type="button" class="mk-oa primary" data-act="pay" data-no="' + no + '">继续支付</button>');
+    if (meta.action === 'ship') btns.push('<button type="button" class="mk-oa primary" data-act="ship" data-no="' + no + '">演示发货</button>');
+    if (meta.action === 'receive') btns.push('<button type="button" class="mk-oa primary" data-act="receive" data-no="' + no + '">确认收货</button>');
+    if (o.status === 'pending' || o.status === 'paid') btns.push('<button type="button" class="mk-oa" data-act="cancel" data-no="' + no + '">取消订单</button>');
+    if (o.shipping && o.shipping.tracking) btns.push('<button type="button" class="mk-oa" data-act="track" data-no="' + no + '">查看物流</button>');
+    if (o.status === 'completed' || o.status === 'cancelled') btns.push('<button type="button" class="mk-oa" data-act="rebuy" data-no="' + no + '">再次购买</button>');
+    return btns.length ? '<div class="mk-order-actions">' + btns.join('') + '</div>' : '';
+  }
+
   function renderOrders() {
     const el = $('#mkOrdersList');
     if (!el) return;
-    const statusMap = { pending: '待发货', paid: '已付款', shipped: '已发货', completed: '已完成', cancelled: '已取消' };
-    el.innerHTML = state.orders.length ? state.orders.map(o => {
+    renderOrderFilters();
+    const list = state.orderFilter === 'all'
+      ? state.orders
+      : state.orders.filter(o => o.status === state.orderFilter);
+    if (!state.orders.length) {
+      el.innerHTML = '<div class="mk-cart-empty"><div class="empty-icon">📦</div><h4>还没有订单</h4><p>挑好装备，在购物车里提交订单吧。</p></div>';
+      return;
+    }
+    if (!list.length) {
+      el.innerHTML = '<div class="mk-cart-empty"><div class="empty-icon">🔎</div><h4>该状态下暂无订单</h4><p>切换上方状态查看其他订单。</p></div>';
+      return;
+    }
+    el.innerHTML = list.map(o => {
       const items = Array.isArray(o.items) ? o.items : [];
+      const meta = L.statusMeta ? L.statusMeta(o.status) : { label: esc(o.status), tone: 'muted', step: 0, hint: '', action: '' };
+      const sh = o.shipping || {};
+      const tracking = sh.tracking;
+      const latest = tracking && tracking.events && tracking.events[0];
+      const d = (L.deliveryOf && L.deliveryOf(sh.delivery)) || { name: '快递', carrier: '快递' };
+      const when = o.created_at ? new Date(o.created_at).toLocaleString('zh-CN') : '';
       return '<div class="mk-order-card">' +
-        '<div class="mk-order-head"><span>' + esc(o.order_no) + '</span><span class="mk-status">' + (statusMap[o.status] || esc(o.status)) + '</span></div>' +
+        '<div class="mk-order-head"><span>' + esc(o.order_no) + '</span><span class="mk-status tone-' + esc(meta.tone) + '">' + esc(meta.label) + '</span></div>' +
+        '<p class="mk-order-hint">' + esc(meta.hint) + '</p>' +
+        stepsHTML(meta) +
         '<div class="mk-order-items">' + items.map(it =>
           '<div class="mk-order-line"><span>' + esc(it.name) + ' × ' + it.qty + '</span><strong>' + money(it.price * it.qty) + '</strong></div>'
         ).join('') + '</div>' +
-        '<div class="mk-order-foot"><span>' + new Date(o.created_at).toLocaleString('zh-CN') + '</span><strong>合计 ' + money(o.total) + '</strong></div>' +
+        orderFeeHTML(o) +
+        (sh.payment ? '<div class="mk-order-pay">💳 ' + esc(sh.payment.method_name) + ' · 流水号 ' + esc(sh.payment.pay_no) + ' <span>演示支付</span></div>' : '') +
+        (tracking ? '<div class="mk-order-track"><span>🚚 ' + esc(tracking.carrier) + ' · ' + esc(tracking.tracking_no) + '</span>' +
+          (latest ? '<small>' + esc(latest.title) + (L.formatDate ? ' · ' + esc(L.formatDate(latest.time)) : '') + '</small>' : '') +
+          (tracking.eta ? '<small>预计 ' + esc(tracking.eta) + '</small>' : '') + '</div>' : '') +
+        (sh.refund ? '<div class="mk-order-refund">↩ 已退款 ' + money(sh.refund.amount) + '（' + esc(sh.refund.method) + ' · 演示）</div>' : '') +
+        '<div class="mk-order-foot"><span>' + esc(when) + '</span><strong>' + esc(d.name) + '</strong></div>' +
+        orderActionsHTML(o, meta) +
       '</div>';
-    }).join('') : '<div class="mk-cart-empty"><div class="empty-icon">📦</div><h4>还没有订单</h4><p>挑好装备，在购物车里提交订单吧。</p></div>';
+    }).join('');
+
+    el.querySelectorAll('.mk-oa').forEach(btn => btn.addEventListener('click', () => {
+      orderAction(btn.getAttribute('data-no'), btn.getAttribute('data-act'));
+    }));
   }
 
-  /* ---------- 结算下单 ---------- */
+  async function orderAction(orderNo, act) {
+    const o = state.orders.find(x => String(x.order_no) === String(orderNo));
+    if (!o) return;
+    if (act === 'pay') { openCheckout(o); return; }
+    if (act === 'track') { openTracking(o); return; }
+    if (act === 'rebuy') {
+      for (const it of (o.items || [])) {
+        const p = state.products.find(x => x.id === Number(it.id));
+        if (!p || p.stock <= 0) continue;
+        const line = state.cart.find(c => Number(c.product_id) === Number(it.id));
+        const qty = Math.min(p.stock, (line ? Number(line.quantity) : 0) + Number(it.qty || 1));
+        try { await M.setCartItem(it.id, qty); } catch (e) {}
+      }
+      await refreshCart();
+      switchSideTab('cart');
+      toast('已加入购物车，可修改数量后结算');
+      return;
+    }
+    if (act === 'cancel' && !confirm('确定取消订单 ' + o.order_no + '？已支付款项将模拟原路退回。')) return;
+    const target = act === 'ship' ? 'shipped' : act === 'receive' ? 'completed' : act === 'cancel' ? 'cancelled' : null;
+    if (!target) return;
+    try {
+      await M.advanceOrder(o.order_no, target);
+      state.ordersLoaded = false;
+      await loadOrders(true);
+      toast(target === 'shipped' ? '已模拟发货，可查看物流轨迹' : target === 'completed' ? '已确认收货，订单完成' : '订单已取消，款项已退回');
+    } catch (e) { toast(e && e.message || '操作失败'); }
+  }
+
+  /* ---------- 结算下单与收银台 ---------- */
   function bindCheckout() {
     const form = $('#mkCheckoutForm');
     if (!form) return;
+    const save = $('#mkAddrSave');
+    if (save) save.addEventListener('click', async () => {
+      try {
+        const addr = {
+          receiver: form.receiver.value.trim(),
+          phone: form.phone.value.trim(),
+          address: form.address.value.trim(),
+          zip: form.zip ? form.zip.value.trim() : '',
+          tag: '常用'
+        };
+        const err = L.validateAddress ? L.validateAddress(addr) : '';
+        if (err) { toast(err); return; }
+        state.addresses = await M.saveAddress(addr);
+        renderAddressBook();
+        toast('已保存为常用地址');
+      } catch (e) { toast(e && e.message || '保存失败'); }
+    });
     form.addEventListener('submit', async e => {
       e.preventDefault();
       if (!requireLogin()) return;
       const lines = cartLines();
       if (!lines.length) { toast('购物车为空'); return; }
-      const btn = $('#mkCheckoutBtn');
-      if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
-      const items = lines.map(l => ({ id: l.p.id, name: l.p.name, price: l.p.price, qty: l.qty, image: l.p.image }));
       const shipping = {
         receiver: form.receiver.value.trim(),
         phone: form.phone.value.trim(),
-        address: form.address.value.trim()
+        address: form.address.value.trim(),
+        zip: form.zip ? form.zip.value.trim() : ''
       };
+      const err = L.validateAddress ? L.validateAddress(shipping) : '';
+      if (err) { toast(err); return; }
+      const btn = $('#mkCheckoutBtn');
+      if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
+      const items = lines.map(l => ({ id: l.p.id, name: l.p.name, price: l.p.price, qty: l.qty, image: l.p.image }));
       try {
-        const order = await M.createOrder(items, cartTotal(), shipping, form.remark.value.trim());
+        const order = await M.createOrder(items, cartTotal(), shipping, form.remark.value.trim(), state.delivery);
         await loadProducts(true);
         await refreshCart();
         state.ordersLoaded = false;
-        switchSideTab('orders');
-        toast('下单成功，订单号 ' + (order && order.order_no || ''));
         form.reset(); state.formFilled = false; fillFormOnce();
-      } catch (err) {
-        toast(err && err.message || '下单失败，请重试');
+        toast('订单已生成，请完成支付');
+        openCheckout(order);
+      } catch (err2) {
+        toast(err2 && err2.message || '下单失败，请重试');
       } finally {
-        if (btn) btn.textContent = '提交订单 · ' + money(cartTotal());
+        const amt = currentAmount();
+        if (btn) btn.textContent = '提交订单 · ' + money(amt.total);
         if (btn) btn.disabled = !cartLines().length;
       }
+    });
+  }
+
+  /** 收银台：选择支付方式并完成模拟支付 */
+  function openCheckout(order) {
+    if (!order) return;
+    const sh = order.shipping || {};
+    const d = (L.deliveryOf && L.deliveryOf(sh.delivery)) || { name: '普通快递', days: '3–5 天' };
+    const sub = Number(order.subtotal != null ? order.subtotal : order.total) || 0;
+    const fee = Number(sh.fee || 0) || 0;
+    const amount = Number(order.total) || 0;
+    const payOpts = L.PAYMENT_OPTIONS || [];
+    openOverlay(
+      '<div class="mk-panel mk-pay-panel">' +
+        '<div class="mk-panel-head"><h3>收银台</h3><button type="button" class="mk-close" data-close>✕</button></div>' +
+        '<div class="mk-pay-body">' +
+          '<div class="mk-pay-amount"><small>应付金额</small><strong>' + money(amount) + '</strong><span>订单号 ' + esc(order.order_no) + '</span></div>' +
+          '<div class="mk-pay-meta"><div><span>配送</span><b>' + esc(d.name) + ' · ' + esc(d.days) + '</b></div>' +
+            '<div><span>收货</span><b>' + esc(sh.receiver || '') + ' ' + esc(sh.phone || '') + ' · ' + esc(sh.address || '') + '</b></div>' +
+            '<div><span>费用</span><b>商品 ' + money(sub) + ' + 运费 ' + (fee ? money(fee) : '免运费') + '</b></div></div>' +
+          '<div class="mk-pay-title">选择支付方式</div>' +
+          '<div class="mk-pay-methods" id="mkPayMethods">' + payOpts.map((p, i) =>
+            '<button type="button" class="mk-pay-method' + (i === 0 ? ' active' : '') + '" data-method="' + p.key + '" role="radio" aria-checked="' + (i === 0) + '">' +
+              '<span class="mk-pm-ico">' + p.icon + '</span><span><b>' + esc(p.name) + '</b><small>' + esc(p.desc) + '</small></span><span class="mk-pm-check">' + (i === 0 ? '✓' : '') + '</span>' +
+            '</button>'
+          ).join('') + '</div>' +
+          '<p class="mk-demo-note">🔒 演示支付：不会跳转真实支付网关，也不会产生真实扣款。</p>' +
+          '<button type="button" class="btn-primary btn-block mk-pay-confirm" id="mkPayConfirm">确认支付 · ' + money(amount) + '</button>' +
+        '</div>' +
+      '</div>'
+    );
+    const o = overlay();
+    if (!o) return;
+    let method = payOpts[0] ? payOpts[0].key : 'wechat';
+    o.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeOverlay));
+    o.querySelectorAll('.mk-pay-method').forEach(btn => btn.addEventListener('click', () => {
+      method = btn.getAttribute('data-method');
+      o.querySelectorAll('.mk-pay-method').forEach(b => {
+        const on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-checked', String(on));
+        b.querySelector('.mk-pm-check').textContent = on ? '✓' : '';
+      });
+    }));
+    const confirm = $('#mkPayConfirm');
+    if (confirm) confirm.addEventListener('click', async () => {
+      confirm.disabled = true; confirm.textContent = '支付处理中…';
+      try {
+        await M.payOrder(order.order_no, method);
+        closeOverlay();
+        state.ordersLoaded = false;
+        switchSideTab('orders');
+        toast('支付成功，仓库正在备货');
+      } catch (e) {
+        toast(e && e.message || '支付失败，请重试');
+        confirm.disabled = false; confirm.textContent = '确认支付 · ' + money(amount);
+      }
+    });
+  }
+
+  /** 物流详情弹窗：承运商、运单号、预计送达与时间轴 */
+  function openTracking(order) {
+    if (!order) return;
+    const sh = order.shipping || {};
+    const t = sh.tracking || (L.buildTracking ? L.buildTracking(order, order.status) : null);
+    if (!t) { toast('暂无物流信息'); return; }
+    const events = t.events || [];
+    openOverlay(
+      '<div class="mk-panel mk-track-panel">' +
+        '<div class="mk-panel-head"><h3>物流详情</h3><button type="button" class="mk-close" data-close>✕</button></div>' +
+        '<div class="mk-track-body">' +
+          '<div class="mk-track-no"><div><small>承运商</small><b>' + esc(t.carrier) + '</b></div>' +
+            '<div><small>运单号</small><b id="mkWaybill">' + esc(t.tracking_no) + '</b></div>' +
+            '<button type="button" class="btn-outline mk-copy-no" id="mkCopyNo">复制</button></div>' +
+          (t.eta ? '<div class="mk-track-eta">预计送达：<b>' + esc(t.eta) + '</b> · 订单号 ' + esc(order.order_no) + '</div>' : '') +
+          '<div class="mk-timeline">' + events.map((ev, i) =>
+            '<div class="mk-tl-item' + (i === 0 ? ' latest' : '') + '"><span class="mk-tl-dot"></span>' +
+              '<div><b>' + esc(ev.title) + '</b><p>' + esc(ev.desc || '') + '</p>' +
+              '<small>' + esc(L.formatDate ? L.formatDate(ev.time) : ev.time) + '</small></div></div>'
+          ).join('') + '</div>' +
+          '<div class="mk-track-addr"><b>收货地址</b><p>' + esc(sh.receiver || '') + ' ' + esc(sh.phone || '') + ' · ' + esc(sh.address || '') + '</p></div>' +
+          (sh.payment ? '<div class="mk-track-addr"><b>支付信息</b><p>' + esc(sh.payment.method_name || '在线支付') + ' · ' + esc(sh.payment.pay_no || '') + '（演示支付）</p></div>' : '') +
+        '</div>' +
+      '</div>'
+    );
+    const o = overlay();
+    if (!o) return;
+    o.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeOverlay));
+    const copy = $('#mkCopyNo');
+    if (copy) copy.addEventListener('click', () => {
+      const no = t.tracking_no || '';
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(no);
+      toast('运单号已复制：' + no);
     });
   }
 
@@ -434,14 +769,21 @@
     // 登录状态变化时刷新购物车与订单
     if (C && C.onAuthChange) C.onAuthChange(() => {
       state.loaded = false; state.ordersLoaded = false; state.formFilled = false;
-      loadProducts(true); refreshCart();
+      loadProducts(true); refreshCart(); loadAddresses();
       if (state.sideTab === 'orders') loadOrders(true);
     });
+  }
+
+  async function loadAddresses() {
+    try { state.addresses = await M.listAddresses(); }
+    catch (e) { state.addresses = []; }
+    renderAddressBook();
   }
 
   function init() {
     bind();
     renderCats();
+    loadAddresses();
     // 包装 goPage：进入集市时加载商品、购物车与登录提示
     const App = global.BalanceApp;
     if (App && App.goPage && !App.__marketPatched) {
@@ -462,6 +804,7 @@
   global.BalanceMarketUI = {
     openOrders: () => switchSideTab('orders'),
     openCart: () => switchSideTab('cart'),
-    reload: () => loadProducts(true)
+    reload: () => loadProducts(true),
+    openCheckout, openTracking
   };
 })(window);

@@ -3,9 +3,12 @@
  * 基于 WorkBuddy Cloud Service 的 Database 模块。
  * 表：market_products(公共读) / market_cart(本人) / market_orders(本人) / market_reviews(公共读+本人写)。
  * 复用 community-cloud 的客户端实例与登录态，不重复创建 client。
+ * 支付 / 配送 / 物流信息保存在 market_orders.shipping(jsonb) 与 status 中，无需改表结构。
  */
 (function (global) {
   'use strict';
+
+  const L = global.BalanceMarketLogistics || {};
 
   const T = {
     products: 'market_products',
@@ -20,7 +23,8 @@
   const LK = {
     cart: 'balance_market_cart',
     orders: 'balance_market_orders',
-    reviews: 'balance_market_reviews'
+    reviews: 'balance_market_reviews',
+    addresses: 'balance_market_addresses'
   };
 
   function localMode() {
@@ -52,6 +56,20 @@
     return res || {};
   }
   function num(v, d) { const n = Number(v); return Number.isFinite(n) ? n : (d || 0); }
+
+  /** 统一订单字段：兼容旧订单（无小计/运费/支付/物流） */
+  function normalizeOrder(o) {
+    const x = Object.assign({}, o || {});
+    x.shipping = Object.assign({}, x.shipping || {});
+    x.subtotal = num(x.subtotal != null ? x.subtotal : x.total);
+    x.fee = num(x.shipping.fee || 0);
+    if (!x.shipping.delivery) x.shipping.delivery = 'express';
+    x.status = x.status || 'pending';
+    if (!x.shipping.tracking && L.buildTracking && ['paid', 'shipped', 'completed'].includes(x.status)) {
+      x.shipping.tracking = L.buildTracking(x, x.status);
+    }
+    return x;
+  }
 
   const Market = {
     TABLES: T,
@@ -142,19 +160,30 @@
       return res.data;
     },
 
-    /** 下单：写入订单 + 扣减库存 + 累加销量 + 清空购物车 */
-    async createOrder(items, total, shipping, remark) {
+    /** 下单：写入待付款订单 + 扣减库存 + 累加销量 + 清空购物车 */
+    async createOrder(items, subtotal, shipping, remark, deliveryKey) {
       if (!items || !items.length) throw new Error('购物车为空');
       const orderNo = 'SM' + Date.now() + Math.random().toString(36).slice(2, 6).toUpperCase();
+      const key = deliveryKey || (shipping && shipping.delivery);
+      const amount = key && L.calcOrderAmount
+        ? L.calcOrderAmount(subtotal, key)
+        : { subtotal: num(subtotal), fee: 0, total: num(subtotal) };
+      const ship = Object.assign({}, shipping || {});
+      ship.delivery = key || 'express';
+      ship.fee = amount.fee;
+      ship.subtotal = amount.subtotal;
+      ship.payment = null;
+      ship.tracking = null;
       // 本地账号/未登录：订单落在本浏览器，不写云端库存
       if (localMode()) {
         const order = {
           order_no: orderNo,
           owner_name: localName(),
           items: items,
-          total: num(total),
+          subtotal: amount.subtotal,
+          total: amount.total,
           status: 'pending',
-          shipping: shipping || {},
+          shipping: ship,
           remark: String(remark || '').slice(0, 200),
           created_at: new Date().toISOString(),
           local: true
@@ -163,7 +192,7 @@
         orders.unshift(order);
         localWrite(LK.orders, orders.slice(0, 200));
         await this.clearCart();
-        return order;
+        return normalizeOrder(order);
       }
       const d = db();
       const a = auth();
@@ -174,9 +203,10 @@
         order_no: orderNo,
         owner_name: user.name || null,
         items: items,
-        total: num(total),
+        subtotal: amount.subtotal,
+        total: amount.total,
         status: 'pending',
-        shipping: shipping || {},
+        shipping: ship,
         remark: String(remark || '').slice(0, 200)
       };
       const res = unwrap(await d.from(T.orders).insert(order).select());
@@ -194,7 +224,130 @@
         } catch (e) {}
       }
       await this.clearCart();
-      return created;
+      return normalizeOrder(created);
+    },
+
+    /** 模拟支付：待付款 → 待发货，写入支付流水与初始物流轨迹 */
+    async payOrder(orderNo, method) {
+      const found = await this._findOrder(orderNo);
+      if (!found) throw new Error('订单不存在');
+      const order = normalizeOrder(found.order);
+      if (order.status !== 'pending') throw new Error('该订单当前状态无法支付');
+      const pay = L.makePayment ? L.makePayment(method, order.total) : {
+        method: method || 'wechat', method_name: '在线支付', pay_no: 'PAY' + Date.now(),
+        amount: order.total, paid_at: new Date().toISOString(), demo: true
+      };
+      order.shipping.payment = pay;
+      order.status = 'paid';
+      order.shipping.tracking = L.buildTracking ? L.buildTracking(order, 'paid') : null;
+      await this._saveOrder(found, order);
+      return normalizeOrder(order);
+    },
+
+    /** 推进订单：paid→shipped / shipped→completed / pending|paid→cancelled */
+    async advanceOrder(orderNo, target) {
+      if (!['shipped', 'completed', 'cancelled'].includes(target)) throw new Error('不支持的订单操作');
+      const found = await this._findOrder(orderNo);
+      if (!found) throw new Error('订单不存在');
+      const order = normalizeOrder(found.order);
+      if (L.canTransition && !L.canTransition(order.status, target)) {
+        throw new Error('订单状态不能变更为「' + target + '」');
+      }
+      order.status = target;
+      if (target === 'cancelled') {
+        order.shipping.refund = {
+          amount: order.total,
+          method: (order.shipping.payment && order.shipping.payment.method_name) || '原路退回',
+          at: new Date().toISOString(),
+          demo: true
+        };
+      } else {
+        order.shipping.tracking = L.buildTracking ? L.buildTracking(order, target) : null;
+      }
+      await this._saveOrder(found, order);
+      if (target === 'cancelled' && !found.local) await this._restoreStock(order.items);
+      return normalizeOrder(order);
+    },
+
+    /** 查询单笔订单（本地或云） */
+    async _findOrder(orderNo) {
+      const no = String(orderNo || '');
+      if (localMode()) {
+        const list = localRead(LK.orders, []);
+        const order = list.find(o => String(o.order_no) === no);
+        return order ? { local: true, order } : null;
+      }
+      const d = db();
+      if (!d) throw new Error('云组件未就绪');
+      const res = unwrap(await d.from(T.orders).select('*').eq('order_no', no).maybeSingle());
+      return res.data ? { local: false, order: res.data } : null;
+    },
+
+    /** 保存订单变更（仅更新 status / shipping，避免覆盖其他列） */
+    async _saveOrder(found, order) {
+      if (found.local) {
+        const list = localRead(LK.orders, []);
+        const i = list.findIndex(o => String(o.order_no) === String(order.order_no));
+        if (i >= 0) list[i] = Object.assign({}, list[i], { status: order.status, shipping: order.shipping });
+        localWrite(LK.orders, list);
+        return;
+      }
+      const d = db();
+      if (!d) throw new Error('云组件未就绪');
+      unwrap(await d.from(T.orders)
+        .update({ status: order.status, shipping: order.shipping })
+        .eq('id', found.order.id)
+        .select());
+    },
+
+    /** 取消订单回滚库存与销量 */
+    async _restoreStock(items) {
+      const d = db();
+      if (!d) return;
+      for (const it of (items || [])) {
+        try {
+          const p = unwrap(await d.from(T.products).select('stock,sales').eq('id', it.id).maybeSingle());
+          if (p.data) {
+            await d.from(T.products).update({
+              stock: num(p.data.stock) + num(it.qty),
+              sales: Math.max(0, num(p.data.sales) - num(it.qty))
+            }).eq('id', it.id);
+          }
+        } catch (e) {}
+      }
+    },
+
+    /** 常用收货地址簿（浏览器本地，最多 20 条） */
+    async listAddresses() {
+      const list = localRead(LK.addresses, []);
+      return Array.isArray(list) ? list : [];
+    },
+
+    async saveAddress(addr) {
+      const clean = {
+        receiver: String(addr && addr.receiver || '').trim().slice(0, 30),
+        phone: String(addr && addr.phone || '').trim().slice(0, 20),
+        address: String(addr && addr.address || '').trim().slice(0, 120),
+        zip: String(addr && addr.zip || '').trim().slice(0, 10),
+        tag: String(addr && addr.tag || '家').trim().slice(0, 8)
+      };
+      if (L.validateAddress) {
+        const err = L.validateAddress(clean);
+        if (err) throw new Error(err);
+      }
+      const list = await this.listAddresses();
+      const dup = list.find(a => a.receiver === clean.receiver && a.phone === clean.phone && a.address === clean.address);
+      if (dup) return dup;
+      const row = Object.assign({ id: 'ADDR' + Date.now() + Math.random().toString(36).slice(2, 5).toUpperCase() }, clean);
+      list.unshift(row);
+      localWrite(LK.addresses, list.slice(0, 20));
+      return row;
+    },
+
+    async deleteAddress(id) {
+      const list = (await this.listAddresses()).filter(a => String(a.id) !== String(id));
+      localWrite(LK.addresses, list);
+      return list;
     },
 
     async listOrders() {
@@ -205,7 +358,8 @@
         : [];
       const localOrders = localMode() ? localRead(LK.orders, []) : [];
       return cloudOrders.concat(localOrders)
-        .sort((x, y) => new Date(y.created_at || 0) - new Date(x.created_at || 0));
+        .sort((x, y) => new Date(y.created_at || 0) - new Date(x.created_at || 0))
+        .map(normalizeOrder);
     },
 
     async listReviews(productId) {

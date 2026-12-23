@@ -36,6 +36,7 @@ const SOURCE_ORDER = [
  * 且加载时带 DOM 副作用，因此默认不加载；仅在 loadExtras 时追加，避免影响既有测试。
  */
 const EXTRA_SOURCE_ORDER = [
+  'market-logistics.js',
   'market-cloud.js',
   'market-ui.js',
   'coach-ui.js'
@@ -226,7 +227,7 @@ function createContext(options = {}) {
       code = code.replace(
         '  global.BalanceMarketUI = {',
         [
-          '  global.__marketTest = { esc, money, productEmoji, visibleProducts, cartLines, cartTotal, renderReviews, productCard, state, loadProducts, renderGrid, renderCats, switchSideTab, loadOrders, renderOrders, updateCartCount, refreshCart, marketReady };',
+          '  global.__marketTest = { esc, money, productEmoji, visibleProducts, cartLines, cartTotal, renderReviews, productCard, state, loadProducts, renderGrid, renderCats, switchSideTab, loadOrders, renderOrders, updateCartCount, refreshCart, marketReady, renderCart, currentAmount, renderDeliveryOptions, renderFeeSummary, renderAddressBook, renderOrderFilters, stepsHTML, orderFeeHTML, orderActionsHTML, orderAction, openCheckout, openTracking, loadAddresses };',
           '  global.BalanceMarketUI = {'
         ].join('\n')
       );
