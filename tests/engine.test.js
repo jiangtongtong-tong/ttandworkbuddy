@@ -263,4 +263,36 @@ describe('智能引擎', () => {
       assert.equal(animalNames.has(i.food), false, '素食菜谱不应含动物蛋白：' + i.food);
     }));
   });
+
+  test('weekBudget 汇总 7 天热量预算、达标天数与体重变化', () => {
+    const E = createContext().BalanceEngine;
+    const now = new Date(2026, 11, 23, 12, 0, 0).getTime();
+    const days = ['2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23'];
+    const foodLog = [
+      { date: days[1], kcal: 1500 }, { date: days[2], kcal: 1700 },
+      { date: days[3], kcal: 2200 }, { date: days[4], kcal: 1600 },
+      { date: days[6], kcal: 1500 }
+    ];
+    const logs = [{ date: days[2], kcal: 200 }, { date: days[4], kcal: 300 }];
+    const weights = [{ date: days[1], weight: 70.4 }, { date: days[6], weight: 69.8 }];
+    const r = E.weekBudget({ foodLog, logs, weights, targetKcal: 1800, now });
+    assert.equal(r.days, 7);
+    assert.equal(r.start, days[0]);
+    assert.equal(r.end, days[6]);
+    assert.equal(r.rows.length, 7);
+    assert.equal(r.loggedDays, 5);
+    // 预算 = 目标 1800 + 当日运动：d1 1500/1800、d2 1700/2000、d3 2200/1800 超、d4 1600/2100、d6 1500/1800 → 4 天达标
+    assert.equal(r.hitDays, 4);
+    assert.equal(r.avgIntake, Math.round((1500 + 1700 + 2200 + 1600 + 1500) / 5));
+    assert.equal(r.avgBurn, Math.round(500 / 7));
+    assert.equal(r.weightDelta, -0.6);
+    assert.ok(r.note.includes('本周日均'));
+    assert.ok(r.note.includes('体重变化'));
+
+    const empty = E.weekBudget({ now });
+    assert.equal(empty.rows.length, 7);
+    assert.equal(empty.loggedDays, 0);
+    assert.equal(empty.avgDeficit, 0);
+    assert.ok(empty.note.includes('记录几天饮食'));
+  });
 });

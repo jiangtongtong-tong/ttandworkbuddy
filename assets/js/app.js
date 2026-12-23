@@ -631,6 +631,8 @@
    */
   function weightChartSVG(points, options) {
     const opts = options || {};
+    const valueKey = opts.valueKey || 'weight';
+    const label = opts.label || '体重';
     let list = (points || []).slice();
     if (opts.days > 0) {
       const d = new Date();
@@ -640,14 +642,15 @@
     } else {
       list = list.slice(-30);
     }
+    list = list.filter(p => p && Number.isFinite(Number(p[valueKey])));
     if (!list.length) {
-      return '<div class="chart-empty">' + (opts.days > 0 ? '所选时间范围内还没有体重记录。' : '还没有体重记录，用上面的表单记一次就能看到趋势。') + '</div>';
+      return '<div class="chart-empty">' + (opts.emptyText || (opts.days > 0 ? '所选时间范围内还没有' + label + '记录。' : '还没有' + label + '记录，用上面的表单记一次就能看到趋势。')) + '</div>';
     }
     const w = 320, h = 118, padX = 22, padY = 20;
     const goal = Number(opts.goal);
     const hasGoal = Number.isFinite(goal) && goal >= 20 && goal <= 300;
-    const vals = list.map(p => Number(p.weight)).filter(Number.isFinite);
-    if (!vals.length) return '<div class="chart-empty">体重数据异常，请重新记录。</div>';
+    const vals = list.map(p => Number(p[valueKey]));
+    if (!vals.length) return '<div class="chart-empty">' + esc(label) + '数据异常，请重新记录。</div>';
     let lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
     const showGoal = hasGoal && goal >= lo - 5 && goal <= hi + 5;
     if (showGoal) { lo = Math.min(lo, goal); hi = Math.max(hi, goal); }
@@ -657,7 +660,7 @@
     const stepX = list.length > 1 ? (w - padX * 2) / (list.length - 1) : 0;
     const xy = list.map((p, i) => ({
       x: list.length > 1 ? padX + i * stepX : w / 2,
-      y: toY(Number(p.weight)), p
+      y: toY(Number(p[valueKey])), p
     }));
     const first = xy[0], last = xy[xy.length - 1];
     const line = xy.map((pt, i) => (i ? 'L' : 'M') + pt.x.toFixed(1) + ' ' + pt.y.toFixed(1)).join(' ');
@@ -667,8 +670,8 @@
       ? `<line x1="${padX}" y1="${toY(goal).toFixed(1)}" x2="${w - padX}" y2="${toY(goal).toFixed(1)}" stroke="#ff9f0a" stroke-width="1" stroke-dasharray="4 3" />` +
         `<text x="${w - padX}" y="${(toY(goal) - 5).toFixed(1)}" font-size="10" fill="#c77d00" text-anchor="end">目标 ${goal.toFixed(1)}</text>`
       : '';
-    const valueLabel = `<text x="${Math.min(w - padX, last.x + 6).toFixed(1)}" y="${Math.max(10, last.y - 7).toFixed(1)}" font-size="11" font-weight="600" fill="#1d1d1f">${esc(last.p.weight)}</text>`;
-    return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="体重趋势折线图">
+    const valueLabel = `<text x="${Math.min(w - padX, last.x + 6).toFixed(1)}" y="${Math.max(10, last.y - 7).toFixed(1)}" font-size="11" font-weight="600" fill="#1d1d1f">${esc(last.p[valueKey])}${opts.unit ? esc(opts.unit) : ''}</text>`;
+    return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${esc(label)}趋势折线图">
       <path d="${area}" fill="#f2f2f7" stroke="none" />
       ${goalLine}
       <path d="${line}" fill="none" stroke="#1d1d1f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
@@ -694,6 +697,27 @@
     if (!e) return '';
     const p = Number(e.p) || 0, c = Number(e.c) || 0, f = Number(e.f) || 0;
     return (p || c || f) ? 'P ' + p + ' / C ' + c + ' / F ' + f + ' g' : '';
+  }
+
+  const MEAL_ORDER = ['早餐', '午餐', '加餐', '晚餐'];
+
+  /** 今日三大营养素目标：优先专属计划，手填热量覆盖时按同口径重算 */
+  function macroTargets() {
+    const plan = S.getPlan();
+    const manual = S.getKcalGoal();
+    const planTarget = plan && plan.target ? plan.target : null;
+    const kcal = manual || (planTarget && planTarget.kcal) || 0;
+    if (!kcal) return null;
+    if (planTarget && !manual && planTarget.protein != null && planTarget.carbs != null && planTarget.fat != null) {
+      return { protein: Math.round(planTarget.protein), carbs: Math.round(planTarget.carbs), fat: Math.round(planTarget.fat), kcal, fromPlan: true };
+    }
+    const profile = plan && plan.profile ? plan.profile : null;
+    const proteinPerKg = profile && profile.goal === 'maintain' ? 1.4 : 1.8;
+    const weight = profile ? Number(profile.weight) || 0 : 0;
+    const protein = weight ? Math.round(weight * proteinPerKg) : Math.round(kcal * 0.30 / 4);
+    const fat = Math.round(kcal * 0.28 / 9);
+    const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
+    return { protein, carbs, fat, kcal, fromPlan: false };
   }
 
   /** 本周检查：以当前计划画像 + 本地饮食/运动/体重记录计算自适应目标建议 */
@@ -2142,6 +2166,40 @@
         this.weightRange = Number(btn.getAttribute('data-days')) || 0;
         this.renderWeightCard();
       }));
+
+      // 围度与体脂
+      $$('#bmMetricTabs .bm-tab').forEach(btn => btn.addEventListener('click', () => {
+        this.bodyMetric = btn.getAttribute('data-metric') || 'waist';
+        this.renderBodyMetrics();
+      }));
+      const bmForm = $('#bodyMetricForm');
+      if (bmForm) {
+        $('#bmDate').value = todayStr();
+        bmForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const res = S.addBodyMetric({
+            date: $('#bmDate').value,
+            waist: $('#bmWaist').value,
+            hip: $('#bmHip').value,
+            bodyFat: $('#bmBodyFat').value
+          });
+          if (!res.ok) { this.showToast(res.msg || '保存失败', 'warn'); return; }
+          $('#bmWaist').value = ''; $('#bmHip').value = ''; $('#bmBodyFat').value = '';
+          this.renderDashboard();
+          this.showToast('围度与体脂已记录', 'success');
+        });
+      }
+      const bmRecords = $('#bodyMetricRecords');
+      if (bmRecords) bmRecords.addEventListener('click', e => {
+        const del = e.target.closest('.bm-record-del');
+        if (!del) return;
+        const date = del.getAttribute('data-date');
+        const metric = this.bodyMetric || 'waist';
+        if (!date || !confirm('删除 ' + date + ' 的该条指标记录？')) return;
+        S.deleteBodyMetric(date, metric);
+        this.renderBodyMetrics();
+        this.showToast('已删除该条指标记录');
+      });
       const weightRecords = $('#weightRecords');
       if (weightRecords) weightRecords.addEventListener('click', e => {
         const del = e.target.closest('.weight-record-del');
@@ -2223,6 +2281,51 @@
           this.showToast('已补记到饮食日记', 'success');
         });
       }
+
+      // 一键复用：复制前一天饮食 / 常吃餐模板
+      const copyBtn = $('#diaryCopyYesterday');
+      if (copyBtn) copyBtn.addEventListener('click', () => {
+        const date = ($('#diaryDate') && $('#diaryDate').value) || todayStr();
+        const d = new Date(date + 'T12:00:00');
+        d.setDate(d.getDate() - 1);
+        const prev = dateStr(d);
+        const entries = S.getFoodsByDate(prev);
+        if (!entries.length) { this.showToast(prev + ' 没有饮食记录可复制', 'warn'); return; }
+        entries.slice().reverse().forEach(e => S.addFoodEntry({
+          ...e,
+          id: 'f' + Date.now() + Math.random().toString(36).slice(2, 6),
+          date, source: 'copy'
+        }));
+        this.renderDashboard();
+        this.showToast('已复制 ' + entries.length + ' 条 ' + prev + ' 的记录到 ' + date, 'success');
+      });
+      const tplToggle = $('#diaryTemplateToggle');
+      if (tplToggle) tplToggle.addEventListener('click', () => {
+        const box = $('#diaryTemplates');
+        if (box) box.hidden = !box.hidden;
+      });
+      const tplBox = $('#diaryTemplates');
+      if (tplBox) tplBox.addEventListener('click', e => {
+        const row = e.target.closest('.diary-tpl-item');
+        if (!row) return;
+        const id = row.getAttribute('data-id');
+        if (e.target.closest('.diary-tpl-add')) {
+          const t = S.getMealTemplates().find(x => String(x.id) === String(id));
+          if (!t) return;
+          const date = ($('#diaryDate') && $('#diaryDate').value) || todayStr();
+          S.addFoodEntry({
+            id: 'f' + Date.now() + Math.random().toString(36).slice(2, 6),
+            date, time: nowTime(), meal: t.meal || '加餐', name: t.name,
+            kcal: t.kcal || 0, p: t.p || 0, c: t.c || 0, f: t.f || 0, source: 'template'
+          });
+          this.renderDashboard();
+          this.showToast('已添加「' + t.name + '」到 ' + date, 'success');
+        } else if (e.target.closest('.diary-tpl-del')) {
+          S.deleteMealTemplate(id);
+          this.renderDiaryTemplates();
+          this.showToast('已删除常吃餐');
+        }
+      });
       this.renderDashboard();
     },
 
@@ -2248,7 +2351,9 @@
     renderDashboard() {
       this.renderEnergy();
       this.renderWeightCard();
+      this.renderBodyMetrics();
       this.renderDiary();
+      this.renderWeekBudget();
       this.renderWater();
       this.renderWeeklyReport();
     },
@@ -2287,7 +2392,33 @@
       else if (left < 0) foot.textContent = '今天已超出目标 ' + Math.abs(left) + ' kcal，晚上清淡些就好。';
       else if (intake === 0) foot.textContent = '今天还没有记录饮食，拍照识别后可以一键记入。';
       else foot.textContent = '目标 ' + target + ' + 运动 ' + burn + ' − 已摄入 ' + intake + ' = 还可摄入 ' + left + ' kcal。';
+      this.renderMacroTracker();
       this.syncAchievements();
+    },
+
+    /** 首页三大营养素「已摄入 / 目标」进度条 */
+    renderMacroTracker() {
+      const box = $('#macroTracker');
+      if (!box) return;
+      const t = macroTargets();
+      if (!t) {
+        box.innerHTML = '<div class="macro-empty">生成专属计划或设置每日热量目标后，将显示蛋白质 / 碳水 / 脂肪进度。</div>';
+        return;
+      }
+      const entries = S.getFoodsByDate(todayStr());
+      const sum = k => Math.round(entries.reduce((s, e) => s + (Number(e[k]) || 0), 0) * 10) / 10;
+      const items = [
+        { label: '蛋白质', value: sum('p'), target: t.protein, cls: 'p' },
+        { label: '碳水', value: sum('c'), target: t.carbs, cls: 'c' },
+        { label: '脂肪', value: sum('f'), target: t.fat, cls: 'f' }
+      ];
+      box.innerHTML = '<div class="macro-tracker-head"><span>今日营养素</span><small>' + (t.fromPlan ? '目标来自专属计划' : '按热量目标估算') + '</small></div>'
+        + items.map(i => {
+          const pct = i.target > 0 ? Math.min(100, i.value / i.target * 100) : 0;
+          const over = i.target > 0 && i.value > i.target * 1.1;
+          return `<div class="macro-row"><div class="macro-row-top"><span>${i.label}</span><b>${i.value} / ${i.target} g</b></div>`
+            + `<div class="macro-track"><i class="macro-fill ${i.cls}${over ? ' over' : ''}" style="width:${pct.toFixed(1)}%"></i></div></div>`;
+        }).join('');
     },
 
     renderWeightCard() {
@@ -2311,7 +2442,7 @@
         const recent = (visible.length ? visible : weights).slice(-8).reverse();
         records.innerHTML = recent.length
           ? '<div class="weight-records-title">最近记录（× 可删除）</div>' + recent.map(w =>
-              `<div class="weight-record"><span>${esc(w.date)}</span><b>${esc(w.weight)} kg</b><button type="button" class="weight-record-del" data-date="${esc(w.date)}" aria-label="删除 ${esc(w.date)} 的体重记录">×</button></div>`).join('')
+              `<div class="weight-record"><span>${esc(w.date)}</span><b>${Math.round(Number(w.weight) * 10) / 10} kg</b><button type="button" class="weight-record-del" data-date="${esc(w.date)}" aria-label="删除 ${esc(w.date)} 的体重记录">×</button></div>`).join('')
           : '';
       }
 
@@ -2327,7 +2458,8 @@
       const diff = +(last.weight - first.weight).toFixed(1);
       const rangeLabel = days ? '近' + days + '天 ' : '较首次 ';
       if (delta) delta.textContent = diff < 0 ? rangeLabel + '−' + Math.abs(diff) + ' kg' : diff > 0 ? rangeLabel + '+' + diff + ' kg' : rangeLabel + '持平';
-      const start = first.weight, current = last.weight;
+      const start = Math.round(Number(first.weight) * 10) / 10;
+      const current = Math.round(Number(last.weight) * 10) / 10;
       // EMA 趋势：削弱单日水分波动，给出周变化率与目标达成预估
       const trendNote = weightTrendText(E.weightTrend(weights, { goalKg: goal }));
       if (!goal || Math.abs(goal - start) < 0.05) {
@@ -2346,6 +2478,33 @@
         + (trendNote ? `<div class="wp-note">${esc(trendNote)}</div>` : '');
     },
 
+    /** 围度与体脂：按指标切换趋势曲线与记录 */
+    renderBodyMetrics() {
+      const chart = $('#bodyMetricChart');
+      if (!chart) return;
+      const metric = this.bodyMetric || 'waist';
+      const meta = { waist: ['腰围', 'cm'], hip: ['臀围', 'cm'], bodyFat: ['体脂率', '%'] }[metric] || ['腰围', 'cm'];
+      $$('#bmMetricTabs .bm-tab').forEach(b => b.classList.toggle('active', b.getAttribute('data-metric') === metric));
+      const list = S.getBodyMetrics().filter(x => Number.isFinite(Number(x[metric])));
+      let deltaHTML = '';
+      if (list.length >= 2) {
+        const diff = Math.round((Number(list[list.length - 1][metric]) - Number(list[0][metric])) * 10) / 10;
+        deltaHTML = '<div class="bm-delta">较首次 ' + (diff > 0 ? '+' : diff < 0 ? '−' : '') + Math.abs(diff) + ' ' + meta[1] + '</div>';
+      }
+      chart.innerHTML = deltaHTML + weightChartSVG(list.map(x => ({ date: x.date, [metric]: x[metric] })), {
+        valueKey: metric, label: meta[0], unit: meta[1],
+        emptyText: '还没有' + meta[0] + '记录，填一项即可看到变化曲线。'
+      });
+      const records = $('#bodyMetricRecords');
+      if (records) {
+        const recent = list.slice(-8).reverse();
+        records.innerHTML = recent.length
+          ? '<div class="weight-records-title">最近' + meta[0] + '（× 可删除）</div>' + recent.map(x =>
+              `<div class="weight-record"><span>${esc(x.date)}</span><b>${esc(x[metric])} ${meta[1]}</b><button type="button" class="bm-record-del" data-date="${esc(x.date)}" aria-label="删除 ${esc(x.date)} 的${meta[0]}记录">×</button></div>`).join('')
+          : '';
+      }
+    },
+
     renderDiary() {
       const list = $('#diaryList');
       if (!list) return;
@@ -2356,6 +2515,7 @@
       if (!entries.length) {
         this.diaryEditingId = null;
         list.innerHTML = '<div class="diary-empty">这一天还没有饮食记录。</div>';
+        this.renderDiaryTemplates();
         return;
       }
       const sum = key => entries.reduce((s, e) => s + (Number(e[key]) || 0), 0);
@@ -2374,13 +2534,26 @@
           <div class="de-actions"><button type="submit" class="btn-dark">保存修改</button><button type="button" class="de-cancel" id="diaryEditCancel">取消</button></div>
         </form>`;
       }
-      list.innerHTML = editor + `<div class="diary-total">当日合计 <b>${sum('kcal')}</b> kcal${macroTotal ? ' · ' + esc(macroTotal) : ''}</div>` + entries.map(e => `
+      const groups = new Map();
+      entries.forEach(e => {
+        const m = MEAL_ORDER.indexOf(e.meal) >= 0 ? e.meal : '其他';
+        if (!groups.has(m)) groups.set(m, []);
+        groups.get(m).push(e);
+      });
+      const itemHTML = e => `
         <div class="diary-item" data-id="${esc(e.id)}">
-          <div class="diary-info"><b>${esc(e.meal || '')} · ${esc(e.name)}</b><small>${esc(e.time || '')} · ${esc(e.source === 'photo' ? '拍照识别' : '手动补记')}${e.note ? ' · ' + esc(e.note) : ''}${entryMacros(e) ? ' · ' + esc(entryMacros(e)) : ''}</small></div>
+          <div class="diary-info"><b>${esc(e.name)}</b><small>${esc(e.meal || '')} · ${esc(e.time || '')} · ${esc(e.source === 'photo' ? '拍照识别' : e.source === 'template' ? '常吃餐' : e.source === 'copy' ? '复制记录' : '手动补记')}${e.note ? ' · ' + esc(e.note) : ''}${entryMacros(e) ? ' · ' + esc(entryMacros(e)) : ''}</small></div>
           <span class="diary-kcal">${esc(e.kcal || 0)} kcal</span>
+          <button type="button" class="diary-save-tpl" title="存为常吃餐">☆ 常吃</button>
           <button type="button" class="diary-edit">编辑</button>
           <button type="button" class="diary-del" title="删除">删除</button>
-        </div>`).join('');
+        </div>`;
+      const groupedHTML = MEAL_ORDER.concat(['其他']).filter(m => groups.has(m)).map(m => {
+        const list = groups.get(m);
+        const kcal = list.reduce((s, e) => s + (Number(e.kcal) || 0), 0);
+        return `<div class="diary-meal-group"><div class="diary-meal-head"><b>${esc(m)}</b><span>${kcal} kcal</span></div>${list.map(itemHTML).join('')}</div>`;
+      }).join('');
+      list.innerHTML = editor + `<div class="diary-total">当日合计 <b>${sum('kcal')}</b> kcal${macroTotal ? ' · ' + esc(macroTotal) : ''}</div>` + groupedHTML;
       $$('#diaryList .diary-edit').forEach(btn => btn.addEventListener('click', () => {
         this.diaryEditingId = btn.closest('.diary-item').getAttribute('data-id');
         this.renderDiary();
@@ -2410,6 +2583,77 @@
         this.renderDashboard();
         this.showToast('已删除');
       }));
+      $$('#diaryList .diary-save-tpl').forEach(btn => btn.addEventListener('click', () => {
+        const id = btn.closest('.diary-item').getAttribute('data-id');
+        const entry = entries.find(e => String(e.id) === String(id));
+        if (!entry) return;
+        const res = S.saveMealTemplate({
+          name: entry.name, meal: entry.meal || '加餐',
+          kcal: entry.kcal || 0, p: entry.p || 0, c: entry.c || 0, f: entry.f || 0
+        });
+        this.showToast(res.ok ? '已存为常吃餐，下次可一键添加' : (res.msg || '保存失败'), res.ok ? 'success' : 'warn');
+        this.renderDiaryTemplates();
+      }));
+      this.renderDiaryTemplates();
+    },
+
+    /** 常吃餐模板列表与一键复用 */
+    renderDiaryTemplates() {
+      const box = $('#diaryTemplates');
+      if (!box) return;
+      const count = $('#diaryTemplateCount');
+      const templates = S.getMealTemplates();
+      if (count) count.textContent = templates.length ? '(' + templates.length + ')' : '';
+      if (!templates.length) {
+        box.innerHTML = '<div class="diary-tpl-empty">在日记里点「☆ 常吃」，把常吃的餐存起来，之后一键添加。</div>';
+        return;
+      }
+      box.innerHTML = templates.map(t => `
+        <div class="diary-tpl-item" data-id="${esc(t.id)}">
+          <div class="diary-info"><b>${esc(t.name)}</b><small>${esc(t.meal || '加餐')}${entryMacros(t) ? ' · ' + esc(entryMacros(t)) : ''}</small></div>
+          <span class="diary-kcal">${esc(t.kcal || 0)} kcal</span>
+          <button type="button" class="diary-tpl-add">添加</button>
+          <button type="button" class="diary-tpl-del" title="删除模板">×</button>
+        </div>`).join('');
+    },
+
+    /** 周热量预算：把单日赤字放进 7 天窗口，展示日均缺口与每日对比 */
+    renderWeekBudget() {
+      const box = $('#weekBudget');
+      if (!box) return;
+      const plan = S.getPlan();
+      const target = S.getKcalGoal() || (plan && plan.target && plan.target.kcal) || 0;
+      const b = E.weekBudget({
+        foodLog: S.getFoodLog(), logs: S.getLog(), weights: S.getWeights(),
+        targetKcal: target, goalKg: S.getWeightGoal(), days: 7
+      });
+      const adaptive = adaptiveCheck(plan);
+      const deltaText = b.avgDeficit >= 0 ? '−' + b.avgDeficit : '+' + Math.abs(b.avgDeficit);
+      const wtText = b.weightDelta == null ? '—'
+        : (b.weightDelta > 0 ? '+' : b.weightDelta < 0 ? '−' : '') + Math.abs(b.weightDelta) + ' kg';
+      const sub = target ? '目标 ' + target + ' kcal/天' : '尚未设置热量目标';
+      box.innerHTML = `
+        <div class="wb-head">
+          <div><span class="tool-badge">周热量预算</span><h3>把一周放在一起看</h3><p>${esc(b.start)} ~ ${esc(b.end)} · ${esc(sub)}</p></div>
+          <a href="#plan" class="btn-outline wb-plan-link">自适应目标建议 →</a>
+        </div>
+        <div class="wb-metrics">
+          <div><span>日均摄入</span><b>${b.avgIntake || '—'}${b.avgIntake ? ' kcal' : ''}</b></div>
+          <div><span>日均${b.avgDeficit >= 0 ? '缺口' : '超出'}</span><b class="${b.avgDeficit < 0 ? 'over' : ''}">${target ? esc(deltaText) + ' kcal' : '—'}</b></div>
+          <div><span>预算达标</span><b>${b.hitDays} / ${b.days} 天</b></div>
+          <div><span>体重变化</span><b>${esc(wtText)}</b></div>
+        </div>
+        <div class="wb-bars">${b.rows.map(r => {
+          const max = Math.max(r.budget, r.intake, 1);
+          const bh = Math.round(r.budget / max * 100);
+          const ih = Math.round(r.intake / max * 100);
+          return `<div class="wb-day" title="${esc(r.date)}：摄入 ${r.intake} / 预算 ${r.budget} kcal（运动 ${r.burn}）">
+            <div class="wb-bar-wrap"><i class="wb-budget" style="height:${bh}%"></i><i class="wb-intake${r.intake > r.budget ? ' over' : ''}" style="height:${ih}%"></i></div>
+            <span class="wb-val">${r.intake || '—'}</span>
+            <small>${esc(r.date.slice(5))}</small>
+          </div>`;
+        }).join('')}</div>
+        <p class="wb-note">${esc(b.note)}${adaptive && adaptive.ready ? ' 本周检查建议目标 ' + adaptive.suggestedKcal + ' kcal，可在专属计划页一键应用。' : ''}</p>`;
     },
 
     /* ---------- 首页拍照测热量 ---------- */

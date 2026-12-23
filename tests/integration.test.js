@@ -276,4 +276,43 @@ describe('主流程集成', () => {
     assert.ok(doc.querySelector('#customFoodList').innerHTML.includes('自制蛋白棒'));
     assert.ok(doc.querySelector('#diaryFoodPick').innerHTML.includes('我的自定义食物'));
   });
+
+  test('首页宏量进度 / 日记餐次分组与复用 / 围度体脂 / 周预算联动渲染', () => {
+    const ctx = loggedInContext();
+    const { BalanceApp: App, BalanceStore: S } = ctx;
+    const doc = ctx.document;
+    const d = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const today = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    d.setDate(d.getDate() - 1);
+    const yesterday = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+
+    S.setKcalGoal(1800);
+    S.addFoodEntry({ id: 'f1', date: today, meal: '早餐', name: '燕麦牛奶', kcal: 300, p: 14, c: 46, f: 6, time: '08:00' });
+    S.addFoodEntry({ id: 'f2', date: today, meal: '晚餐', name: '鸡胸肉', kcal: 400, p: 40, c: 10, f: 12, time: '19:00' });
+    S.addFoodEntry({ id: 'f3', date: yesterday, meal: '午餐', name: '牛肉饭', kcal: 620, p: 32, c: 80, f: 16, time: '12:30' });
+    S.addBodyMetric({ date: today, waist: 82, bodyFat: 22.5 });
+
+    App.bindDashboard();
+    const macroHTML = doc.querySelector('#macroTracker').innerHTML;
+    assert.ok(macroHTML.includes('今日营养素') && macroHTML.includes('蛋白质') && macroHTML.includes('54 / '), '蛋白质合计为当日 14 + 40 = 54g');
+    const diaryHTML = doc.querySelector('#diaryList').innerHTML;
+    assert.ok(diaryHTML.includes('早餐') && diaryHTML.includes('晚餐'), '日记按餐次分组');
+    assert.ok(diaryHTML.includes('燕麦牛奶') && diaryHTML.includes('☆ 常吃'));
+    assert.ok(doc.querySelector('#bodyMetricChart').innerHTML.includes('腰围趋势折线图'));
+    const budgetHTML = doc.querySelector('#weekBudget').innerHTML;
+    assert.ok(budgetHTML.includes('周热量预算') && budgetHTML.includes('日均摄入'));
+
+    // 一键复用：复制昨天 → 新记录进入今天
+    doc.querySelector('#diaryCopyYesterday').dispatch('click');
+    assert.ok(S.getFoodsByDate(today).some(e => e.name === '牛肉饭' && e.source === 'copy'));
+    assert.equal(S.getFoodsByDate(today).length, 3);
+
+    // 常吃餐模板保存与一键添加
+    const tpl = S.saveMealTemplate({ name: '鸡胸肉', meal: '晚餐', kcal: 400, p: 40, c: 10, f: 12 });
+    assert.equal(tpl.ok, true);
+    App.renderDiaryTemplates();
+    assert.ok(doc.querySelector('#diaryTemplates').innerHTML.includes('鸡胸肉'));
+    assert.equal(S.getMealTemplates().length, 1);
+  });
 });

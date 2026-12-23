@@ -334,4 +334,63 @@ describe('存储层', () => {
     assert.equal(e.f, 12);
     assert.equal(e.date, TODAY, '日期与身份字段不被改写');
   });
+
+  test('常吃餐模板校验、去重、导出导入与用户隔离', () => {
+    const ctx = loggedInContext();
+    const S = ctx.BalanceStore;
+    assert.equal(S.saveMealTemplate({ name: '', kcal: 300, p: 10, c: 30, f: 8 }).ok, false);
+    assert.equal(S.saveMealTemplate({ name: '鸡胸沙拉', meal: '午餐', kcal: 99999, p: 1, c: 1, f: 1 }).ok, false);
+    const r = S.saveMealTemplate({ name: '鸡胸沙拉', meal: '午餐', kcal: 420, p: 38, c: 32, f: 12 });
+    assert.equal(r.ok, true);
+    assert.equal(S.getMealTemplates().length, 1);
+    const r2 = S.saveMealTemplate({ name: '鸡胸沙拉', meal: '午餐', kcal: 450, p: 40, c: 34, f: 12 });
+    assert.equal(r2.ok, true);
+    assert.equal(S.getMealTemplates().length, 1, '同名同餐次覆盖而非堆积');
+    assert.equal(S.getMealTemplates()[0].kcal, 450);
+    const snap = S.exportData();
+    assert.equal(snap.mealTemplates.length, 1);
+
+    S.logout();
+    S.register('bob', 'password1');
+    assert.equal(S.getMealTemplates().length, 0, '常吃餐按用户隔离');
+    assert.equal(S.importData(snap, { mode: 'merge' }).ok, true);
+    assert.equal(S.getMealTemplates().length, 1);
+    assert.equal(S.importData({ mealTemplates: [{ name: '非法', kcal: -1, p: 0, c: 0, f: 0 }] }).imported.mealTemplates, 1, '非法模板被过滤');
+    S.deleteMealTemplate(S.getMealTemplates()[0].id);
+    assert.equal(S.getMealTemplates().length, 0);
+  });
+
+  test('围度与体脂同日合并、单指标删除、校验与导出导入', () => {
+    const ctx = loggedInContext();
+    const S = ctx.BalanceStore;
+    assert.equal(S.addBodyMetric({ date: 'bad-date', waist: 80 }).ok, false);
+    assert.equal(S.addBodyMetric({ date: TODAY }).ok, false, '至少填写一项指标');
+    assert.equal(S.addBodyMetric({ date: TODAY, waist: 999 }).ok, false);
+    assert.equal(S.addBodyMetric({ date: TODAY, bodyFat: 1 }).ok, false);
+    assert.equal(S.addBodyMetric({ date: TODAY, waist: 82, bodyFat: 22.5 }).ok, true);
+    assert.equal(S.addBodyMetric({ date: TODAY, hip: 96 }).ok, true);
+    assert.equal(S.getBodyMetrics().length, 1, '同日同指标合并为一条');
+    assert.equal(S.getBodyMetrics()[0].waist, 82);
+    assert.equal(S.getBodyMetrics()[0].hip, 96);
+    assert.equal(S.getBodyMetrics()[0].bodyFat, 22.5);
+    const snap = S.exportData();
+    assert.equal(snap.bodyMetrics.length, 1);
+
+    S.deleteBodyMetric(TODAY, 'waist');
+    assert.equal(S.getBodyMetrics()[0].waist, undefined, '只删除当前指标');
+    assert.equal(S.getBodyMetrics()[0].hip, 96);
+    S.deleteBodyMetric(TODAY, 'hip');
+    assert.equal(S.getBodyMetrics()[0].bodyFat, 22.5);
+    S.deleteBodyMetric(TODAY, 'bodyFat');
+    assert.equal(S.getBodyMetrics().length, 0, '最后一项删除后移除整日记录');
+
+    assert.equal(S.importData(snap, { mode: 'merge' }).ok, true);
+    assert.equal(S.getBodyMetrics().length, 1);
+    assert.equal(S.importData({ bodyMetrics: [{ date: TODAY, waist: 999 }] }).imported.bodyMetrics, 1, '非法围度被过滤');
+    S.logout();
+    S.register('bob', 'password1');
+    assert.equal(S.getBodyMetrics().length, 0, '围度体脂按用户隔离');
+    S.resetAll();
+    assert.equal(S.getBodyMetrics().length, 0);
+  });
 });

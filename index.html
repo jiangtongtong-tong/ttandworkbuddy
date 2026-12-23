@@ -111,6 +111,7 @@
             <span class="energy-goal-hint" id="kcalGoalHint">填一次即可，之后每天自动套用。</span>
           </form>
           <div class="energy-foot" id="energyFoot">在上方填入每日目标热量即可开始统计。</div>
+          <div class="macro-tracker" id="macroTracker"></div>
         </div>
 
         <div class="dash-grid">
@@ -147,6 +148,22 @@
             <div class="weight-chart" id="weightChart"></div>
             <div class="weight-progress" id="weightProgress"></div>
             <div class="weight-records" id="weightRecords"></div>
+            <div class="body-metrics" id="bodyMetricsBox">
+              <div class="bm-head"><h4>围度与体脂</h4><div class="bm-tabs" id="bmMetricTabs" role="tablist" aria-label="选择身体指标">
+                <button type="button" class="bm-tab active" data-metric="waist">腰围</button>
+                <button type="button" class="bm-tab" data-metric="hip">臀围</button>
+                <button type="button" class="bm-tab" data-metric="bodyFat">体脂率</button>
+              </div></div>
+              <form class="bm-form" id="bodyMetricForm">
+                <label>日期<input type="date" id="bmDate" required /></label>
+                <label>腰围 <span class="unit">cm</span><input type="number" id="bmWaist" min="40" max="250" step="0.1" placeholder="选填" /></label>
+                <label>臀围 <span class="unit">cm</span><input type="number" id="bmHip" min="40" max="250" step="0.1" placeholder="选填" /></label>
+                <label>体脂 <span class="unit">%</span><input type="number" id="bmBodyFat" min="3" max="70" step="0.1" placeholder="选填" /></label>
+                <button type="submit" class="btn-dark">记录</button>
+              </form>
+              <div class="bm-chart" id="bodyMetricChart"></div>
+              <div class="bm-records" id="bodyMetricRecords"></div>
+            </div>
           </div>
 
           <div class="dash-card">
@@ -162,9 +179,16 @@
               <input type="number" id="diaryKcal" placeholder="kcal" min="0" max="5000" required />
               <button type="submit" class="btn-dark">补记</button>
             </form>
+            <div class="diary-tools">
+              <button type="button" class="btn-ghost" id="diaryCopyYesterday">复制昨天</button>
+              <button type="button" class="btn-ghost" id="diaryTemplateToggle">常吃餐 <span id="diaryTemplateCount"></span></button>
+            </div>
+            <div class="diary-templates" id="diaryTemplates" hidden></div>
             <p class="form-note">拍照识别后点「记入日记」即可自动记录；也可以在这里手动补记。</p>
           </div>
         </div>
+
+        <div class="week-budget" id="weekBudget"></div>
       </div>
 
       <!-- 首页直接测热量 -->

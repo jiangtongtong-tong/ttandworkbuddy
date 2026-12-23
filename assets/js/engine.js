@@ -569,6 +569,53 @@
     };
   }
 
+  /**
+   * 周热量预算：把单日赤字放到最近 7 天里看，允许用某天的结余平衡另一天的超支。
+   * 纯函数；输入 foodLog / logs / weights / targetKcal，输出每日明细与周平均。
+   */
+  function weekBudget(input) {
+    const src = input || {};
+    const days = Math.max(1, Math.min(14, Math.round(Number(src.days) || 7)));
+    const target = Math.max(0, Math.round(Number(src.targetKcal) || 0));
+    const endKey = src.now != null ? localDay(new Date(src.now)) : localDay(new Date());
+    const startKey = shiftLocalDay(endKey, -(days - 1));
+    const dateList = [];
+    for (let i = 0; i < days; i++) dateList.push(shiftLocalDay(startKey, i));
+    const sumKcal = (list, date) => (Array.isArray(list) ? list : [])
+      .filter(e => e && String(e.date).slice(0, 10) === date)
+      .reduce((s, e) => s + (Number(e.kcal) || 0), 0);
+    const rows = dateList.map(date => {
+      const intake = Math.round(sumKcal(src.foodLog, date));
+      const burn = Math.round(sumKcal(src.logs, date));
+      const budget = target + burn;
+      return { date, intake, burn, budget, deficit: budget - intake, hit: intake > 0 && intake <= budget };
+    });
+    const logged = rows.filter(r => r.intake > 0);
+    const avgIntake = logged.length ? Math.round(logged.reduce((s, r) => s + r.intake, 0) / logged.length) : 0;
+    const avgBurn = Math.round(rows.reduce((s, r) => s + r.burn, 0) / days);
+    const avgDeficit = target ? Math.round(target + avgBurn - avgIntake) : 0;
+    const hitDays = rows.filter(r => r.hit).length;
+    const inWindow = (Array.isArray(src.weights) ? src.weights : [])
+      .filter(w => w && w.date >= startKey && w.date <= endKey && Number(w.weight) >= 20 && Number(w.weight) <= 300)
+      .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+    const weightDelta = inWindow.length >= 2
+      ? r2(Number(inWindow[inWindow.length - 1].weight) - Number(inWindow[0].weight), 1)
+      : null;
+    const trend = weightTrend(src.weights, { goalKg: src.goalKg });
+    let note = '记录几天饮食后，这里会汇总周平均缺口与体重变化的对应关系。';
+    if (logged.length >= 3 && target) {
+      note = avgDeficit >= 0
+        ? '本周日均摄入 ' + avgIntake + ' kcal，含运动后日均缺口约 ' + avgDeficit + ' kcal，达标 ' + hitDays + '/' + days + ' 天。'
+        : '本周日均超出预算约 ' + Math.abs(avgDeficit) + ' kcal，达标 ' + hitDays + '/' + days + ' 天，可把多余热量分摊到其余几天。';
+      if (weightDelta != null) note += ' 体重变化 ' + (weightDelta > 0 ? '+' : '') + weightDelta + ' kg。';
+    }
+    return {
+      start: startKey, end: endKey, days, target, rows,
+      loggedDays: logged.length, hitDays, avgIntake, avgBurn, avgDeficit,
+      weightDelta, weeklyRateKg: trend.ready ? trend.weeklyRateKg : null, note
+    };
+  }
+
   /* ---------- 成就：连续记录 / 完成食谱 ---------- */
   const ACHIEVEMENT_DEFS = [
     { id: 'streak7', icon: '7', title: '七日坚持', desc: '连续 7 天留下任意一条记录（运动 / 饮食 / 体重 / 饮水）', target: 7, unit: '天' },
@@ -617,7 +664,7 @@
     calcBMR, calcTarget, buildPlan, generateDayMenu, recipeKcal,
     estimateMeal, detectFoodsFromImage, analyzeImage, buildExercise, recommendLocal,
     calcRecordStreak, achievementStatus, ACHIEVEMENT_DEFS,
-    weightTrend, calcAdaptiveTarget, KCAL_PER_KG, MIN_KCAL,
+    weightTrend, calcAdaptiveTarget, weekBudget, KCAL_PER_KG, MIN_KCAL,
     ACTIVITY, GOAL_LABEL, DIET_LABEL, BODY_PARTS, FOODS, allFoods
   };
 })(window);

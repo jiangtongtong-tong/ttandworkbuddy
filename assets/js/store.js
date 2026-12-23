@@ -26,7 +26,9 @@
     THEME: 'balance_theme',
     RECIPE_DONE: 'balance_recipe_done',
     BADGES: 'balance_badges',
-    CUSTOM_FOODS: 'balance_custom_foods'
+    CUSTOM_FOODS: 'balance_custom_foods',
+    MEAL_TEMPLATES: 'balance_meal_templates',
+    BODY_METRICS: 'balance_body_metrics'
   };
 
   const SCHEMA_VERSION = 1;
@@ -34,7 +36,7 @@
   const IMPORT_LIMITS = {
     logs: 120, foodLog: 200, weights: 180, waterLog: 500,
     favorites: 100, shopping: 200, doneRecipes: 100, menu: 20,
-    customFoods: 100
+    customFoods: 100, mealTemplates: 50, bodyMetrics: 180
   };
 
   function read(key, fallback) {
@@ -336,6 +338,38 @@
       return list;
     },
 
+    // ---- 常吃餐模板（个人，按用户隔离，用于饮食日记一键复用）----
+    getMealTemplates() {
+      const list = read(this._userKey(KEY.MEAL_TEMPLATES), []);
+      return Array.isArray(list) ? list : [];
+    },
+    saveMealTemplate(tpl) {
+      const src = tpl || {};
+      const name = String(src.name || '').trim();
+      if (!name || name.length > 40) return { ok: false, msg: '食物名称需为 1-40 位字符' };
+      const meal = ['早餐', '午餐', '加餐', '晚餐'].indexOf(src.meal) >= 0 ? src.meal : '加餐';
+      const ranges = [['kcal', 0, 5000], ['p', 0, 500], ['c', 0, 500], ['f', 0, 500]];
+      const vals = {};
+      for (const [k, min, max] of ranges) {
+        const n = Number(src[k]);
+        if (!Number.isFinite(n) || n < min || n > max) return { ok: false, msg: '请填写合理的热量与宏量营养素' };
+        vals[k] = k === 'kcal' ? Math.round(n) : Math.round(n * 10) / 10;
+      }
+      const list = this.getMealTemplates();
+      const id = src.id ? String(src.id) : 'mt' + Date.now() + Math.random().toString(36).slice(2, 6);
+      const entry = { id, name, meal, ...vals };
+      const i = list.findIndex(x => x.name === name && (x.meal || '加餐') === meal);
+      if (i >= 0) list[i] = { ...entry, id: list[i].id || id };
+      else list.unshift(entry);
+      const ok = write(this._userKey(KEY.MEAL_TEMPLATES), list.slice(0, 50));
+      return { ok, template: entry, msg: ok ? '' : '保存失败，请检查浏览器存储空间' };
+    },
+    deleteMealTemplate(id) {
+      const list = this.getMealTemplates().filter(x => String(x.id) !== String(id));
+      write(this._userKey(KEY.MEAL_TEMPLATES), list);
+      return list;
+    },
+
     // ---- 体重记录（个人，按用户隔离）----
     getWeights() { return read(this._userKey(KEY.WEIGHT), []); },
     addWeight(entry) {
@@ -348,6 +382,44 @@
     deleteWeight(date) {
       const list = this.getWeights().filter(w => w.date !== date);
       write(this._userKey(KEY.WEIGHT), list);
+      return list;
+    },
+
+    // ---- 围度与体脂（个人，按用户隔离，同日同指标覆盖）----
+    getBodyMetrics() {
+      const list = read(this._userKey(KEY.BODY_METRICS), []);
+      return Array.isArray(list) ? list : [];
+    },
+    addBodyMetric(entry) {
+      const src = entry || {};
+      const date = String(src.date || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, msg: '请选择有效日期' };
+      const ranges = [['waist', 40, 250], ['hip', 40, 250], ['chest', 40, 250], ['bodyFat', 3, 70]];
+      const vals = {};
+      for (const [k, min, max] of ranges) {
+        if (src[k] === '' || src[k] == null) continue;
+        const n = Number(src[k]);
+        if (!Number.isFinite(n) || n < min || n > max) return { ok: false, msg: k + ' 数值超出合理范围' };
+        vals[k] = Math.round(n * 10) / 10;
+      }
+      if (!Object.keys(vals).length) return { ok: false, msg: '请至少填写一项围度或体脂率' };
+      const list = this.getBodyMetrics();
+      const i = list.findIndex(x => x.date === date);
+      const item = i >= 0 ? { ...list[i], ...vals, date } : { date, ...vals };
+      if (i >= 0) list[i] = item; else list.push(item);
+      list.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+      const ok = write(this._userKey(KEY.BODY_METRICS), list.slice(-180));
+      return { ok, list, msg: ok ? '' : '保存失败，请检查浏览器存储空间' };
+    },
+    deleteBodyMetric(date, metric) {
+      const list = this.getBodyMetrics().map(x => {
+        if (x.date !== date) return x;
+        if (!metric) return null;
+        const next = { ...x };
+        delete next[metric];
+        return Object.keys(next).length > 1 ? next : null;
+      }).filter(Boolean);
+      write(this._userKey(KEY.BODY_METRICS), list);
       return list;
     },
     getWeightGoal() { return read(this._userKey(KEY.WEIGHT_GOAL), null); },
@@ -490,7 +562,8 @@
         waterLog: this.getWaterLog(), waterGoal: this.getWaterGoal(),
         favorites: this.getFavorites(), shopping: this.getShoppingList(),
         doneRecipes: this.getDoneRecipes(), badges: this.getBadges(),
-        customFoods: this.getCustomFoods()
+        customFoods: this.getCustomFoods(),
+        mealTemplates: this.getMealTemplates(), bodyMetrics: this.getBodyMetrics()
       };
     },
 
@@ -511,7 +584,7 @@
       const arrayFields = {
         [KEY.LOG]: 'logs', [KEY.FOODLOG]: 'foodLog', [KEY.WEIGHT]: 'weights', [KEY.WATER]: 'waterLog',
         [KEY.FAVORITES]: 'favorites', [KEY.SHOPPING]: 'shopping', [KEY.RECIPE_DONE]: 'doneRecipes', [KEY.MENU]: 'menu',
-        [KEY.CUSTOM_FOODS]: 'customFoods'
+        [KEY.CUSTOM_FOODS]: 'customFoods', [KEY.MEAL_TEMPLATES]: 'mealTemplates', [KEY.BODY_METRICS]: 'bodyMetrics'
       };
       const objectFields = { [KEY.PLAN]: 'plan', [KEY.EXERCISE]: 'exercise', [KEY.BADGES]: 'badges' };
       const pending = {};
@@ -532,6 +605,18 @@
               Number(x.p) >= 0 && Number(x.p) <= 500 &&
               Number(x.c) >= 0 && Number(x.c) <= 500 &&
               Number(x.f) >= 0 && Number(x.f) <= 500)
+          : key === KEY.MEAL_TEMPLATES
+          ? items.filter(x => typeof x.name === 'string' && x.name.trim() && x.name.length <= 40 &&
+              Number(x.kcal) >= 0 && Number(x.kcal) <= 5000 &&
+              Number(x.p) >= 0 && Number(x.p) <= 500 &&
+              Number(x.c) >= 0 && Number(x.c) <= 500 &&
+              Number(x.f) >= 0 && Number(x.f) <= 500)
+          : key === KEY.BODY_METRICS
+          ? items.filter(x => /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || '').slice(0, 10)) &&
+              (x.waist == null || (Number(x.waist) >= 40 && Number(x.waist) <= 250)) &&
+              (x.hip == null || (Number(x.hip) >= 40 && Number(x.hip) <= 250)) &&
+              (x.chest == null || (Number(x.chest) >= 40 && Number(x.chest) <= 250)) &&
+              (x.bodyFat == null || (Number(x.bodyFat) >= 3 && Number(x.bodyFat) <= 70)))
           : items;
         pending[key] = clean;
         imported[field] = clean.length;
@@ -564,7 +649,7 @@
       if (errors.length) return { ok: false, errors };
 
       // 按业务键去重合并，保留项目既有的同日覆盖 / 最新在前 / 容量上限语义
-      const frontKeys = [KEY.LOG, KEY.FOODLOG, KEY.FAVORITES, KEY.SHOPPING, KEY.RECIPE_DONE, KEY.CUSTOM_FOODS];
+      const frontKeys = [KEY.LOG, KEY.FOODLOG, KEY.FAVORITES, KEY.SHOPPING, KEY.RECIPE_DONE, KEY.CUSTOM_FOODS, KEY.MEAL_TEMPLATES];
       function mergeList(key, incoming, identity) {
         const limit = IMPORT_LIMITS[arrayFields[key]];
         const old = mode === 'replace' ? [] : (read(this._userKey(key), []) || []);
@@ -587,7 +672,7 @@
           incoming.forEach(put);
         }
         const list = Array.from(map.values());
-        return key === KEY.WEIGHT
+        return key === KEY.WEIGHT || key === KEY.BODY_METRICS
           ? list.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0).slice(-limit)
           : frontKeys.indexOf(key) >= 0 ? list.slice(0, limit) : list.slice(-limit);
       }
@@ -595,8 +680,8 @@
       const merged = {};
       Object.keys(arrayFields).forEach(key => {
         if (pending[key] == null) return;
-        const identity = key === KEY.WEIGHT ? x => String(x.date || '')
-          : key === KEY.FAVORITES ? x => String(x.name || '') + '|' + (x.meal || '')
+        const identity = key === KEY.WEIGHT || key === KEY.BODY_METRICS ? x => String(x.date || '')
+          : key === KEY.FAVORITES || key === KEY.MEAL_TEMPLATES ? x => String(x.name || '') + '|' + (x.meal || '')
           : key === KEY.SHOPPING ? x => String(x.id || x.name || '')
           : key === KEY.RECIPE_DONE ? x => String(x.key || '')
           : idOf;
