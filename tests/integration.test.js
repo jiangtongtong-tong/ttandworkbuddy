@@ -141,6 +141,35 @@ describe('主流程集成', () => {
     assert.doesNotThrow(() => ctx.BalanceApp.init());
   });
 
+  test('导入按钮绑定与体重卡 EMA 趋势行渲染', () => {
+    const ctx = loggedInContext();
+    const { BalanceApp: App, BalanceStore: S } = ctx;
+    App.init();
+    assert.doesNotThrow(() => ctx.document.querySelector('#importDataBtn').dispatch('click'));
+    for (let i = 0; i < 5; i++) {
+      const d = new Date(2026, 11, 20 - i, 12);
+      const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      S.addWeight({ date: key, weight: 70 - i * 0.2 });
+    }
+    S.setWeightGoal(65);
+    App.renderWeightCard();
+    assert.ok(ctx.document.querySelector('#weightProgress').innerHTML.includes('EMA 趋势'));
+  });
+
+  test('补记历史日期时保留所选日期并推断合法餐次', () => {
+    const ctx = loggedInContext();
+    const { BalanceApp: App, BalanceStore: S } = ctx;
+    App.bindDashboard();
+    const doc = ctx.document;
+    doc.querySelector('#diaryDate').value = '2026-11-11';
+    doc.querySelector('#diaryName').value = '鸡胸肉';
+    doc.querySelector('#diaryKcal').value = '200';
+    doc.querySelector('#diaryForm').dispatch('submit');
+    const entry = S.getFoodLog()[0];
+    assert.equal(entry.date, '2026-11-11');
+    assert.ok(['早餐', '午餐', '晚餐', '加餐'].includes(entry.meal));
+  });
+
   test('地图打卡快照包含轨迹点与距离，分享内容可生成', () => {
     const ctx = loggedInContext();
     const T = ctx.BalanceMapTracker;
@@ -156,5 +185,95 @@ describe('主流程集成', () => {
     assert.equal(snap.distanceKm, 0.15);
     assert.equal(snap.points, 2);
     assert.ok(T.currentElapsedMs() >= 0);
+  });
+
+  test('专属计划展示本周检查区块，应用建议会同步目标热量', () => {
+    const ctx = loggedInContext({ exposeInternals: true });
+    const { BalanceApp: App, BalanceEngine: E, BalanceStore: S, __test: H } = ctx;
+    const plan = E.buildPlan(PROFILE);
+    S.savePlan(plan);
+    App.renderPlan(plan);
+    let html = ctx.document.querySelector('#planResult').innerHTML;
+    assert.ok(html.includes('本周检查'), '记录不足时也应展示待解锁提示');
+    assert.ok(html.includes('不足 7 天'));
+    assert.ok(H.adaptiveBoxHTML({ ready: false, reason: '测试提示' }).includes('测试提示'));
+    assert.ok(H.adaptiveBoxHTML({ ready: true, observedTDEE: 2100, baselineTDEE: 2000, weeklyRateKg: -0.2, suggestedKcal: 1700, loggedDays: 21, windowDays: 21, deltaKcal: -100, note: '温和调整' }).includes('data-apply-adaptive="1700"'));
+
+    // 21 天充分记录后应给出可应用的建议，并通过委托按钮落到目标热量
+    const days = [];
+    for (let i = 0; i < 21; i++) {
+      const d = new Date(2026, 11, 20 - i, 12);
+      days.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'));
+    }
+    days.forEach(date => {
+      S.addFoodEntry({ id: 'f' + date, date, kcal: 2000 });
+      S.addWeight({ date, weight: 70 - days.indexOf(date) * 0.05 });
+    });
+    const a = H.adaptiveCheck(plan);
+    assert.equal(a.ready, true);
+    ctx.document.querySelector('#planResult').innerHTML = H.adaptiveBoxHTML(a);
+    App.bindPlan();
+    // 委托绑定在 #planResult 上，用模拟的 closest 返回按钮触发
+    const resultBox = ctx.document.querySelector('#planResult');
+    const fakeBtn = { getAttribute: () => String(a.suggestedKcal) };
+    resultBox.dispatch('click', { target: { closest: () => fakeBtn }, preventDefault() {} });
+    assert.equal(S.getKcalGoal(), a.suggestedKcal);
+    assert.equal(Number(ctx.document.querySelector('#recipeKcal').value), a.suggestedKcal);
+  });
+
+  test('饮食日记支持逐项宏量编辑与合计更新', () => {
+    const ctx = loggedInContext({ exposeInternals: true });
+    const { BalanceApp: App, BalanceStore: S, __test: H } = ctx;
+    assert.equal(H.entryMacros({ p: 20, c: 30, f: 10 }), 'P 20 / C 30 / F 10 g');
+    assert.equal(H.entryMacros({ kcal: 300 }), '');
+    S.addFoodEntry({ id: 'e1', date: new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0') + '-' + String(new Date().getDate()).padStart(2, '0'), kcal: 300, name: '鸡胸肉', p: 30 });
+    App.renderDiary();
+    assert.ok(ctx.document.querySelector('#diaryList').innerHTML.includes('diary-edit'));
+    assert.ok(ctx.document.querySelector('#diaryList').innerHTML.includes('P 30 / C 0 / F 0 g'));
+    App.diaryEditingId = 'e1';
+    App.renderDiary();
+    const doc = ctx.document;
+    assert.ok(doc.querySelector('#diaryList').innerHTML.includes('diary-edit-form'));
+    doc.querySelector('#diaryEditForm .de-name').value = '鸡胸肉沙拉';
+    doc.querySelector('#diaryEditForm .de-kcal').value = '380';
+    doc.querySelector('#diaryEditForm .de-p').value = '35';
+    doc.querySelector('#diaryEditForm .de-c').value = '12';
+    doc.querySelector('#diaryEditForm .de-f').value = '18';
+    doc.querySelector('#diaryEditForm').dispatch('submit');
+    assert.equal(S.getFoodLog()[0].kcal, 380);
+    assert.equal(S.getFoodLog()[0].p, 35);
+    assert.equal(S.getFoodLog()[0].f, 18);
+    assert.equal(App.diaryEditingId, null);
+    assert.ok(doc.querySelector('#diaryList').innerHTML.includes('380'));
+  });
+
+  test('食物库快速补记自动换算热量与宏量，自定义食物可录入', () => {
+    const ctx = loggedInContext();
+    const { BalanceApp: App, BalanceStore: S } = ctx;
+    App.bindDashboard();
+    const doc = ctx.document;
+    doc.querySelector('#diaryFoodPick').value = 'chicken_breast';
+    doc.querySelector('#diaryGrams').value = '150';
+    doc.querySelector('#diaryFoodPick').dispatch('change');
+    assert.equal(doc.querySelector('#diaryName').value, '鸡胸肉');
+    assert.equal(Number(doc.querySelector('#diaryKcal').value), 248);
+    assert.ok(App.diaryPickMacros && App.diaryPickMacros.p === 46.5);
+    doc.querySelector('#diaryForm').dispatch('submit');
+    assert.equal(S.getFoodLog()[0].name, '鸡胸肉');
+    assert.equal(S.getFoodLog()[0].kcal, 248);
+    assert.equal(S.getFoodLog()[0].p, 46.5);
+    assert.equal(App.diaryPickMacros, null);
+
+    App.bindSettings();
+    doc.querySelector('#customFoodName').value = '自制蛋白棒';
+    doc.querySelector('#customFoodCat').value = 'protein';
+    doc.querySelector('#customFoodKcal').value = '350';
+    doc.querySelector('#customFoodP').value = '30';
+    doc.querySelector('#customFoodC').value = '30';
+    doc.querySelector('#customFoodF').value = '10';
+    doc.querySelector('#customFoodForm').dispatch('submit');
+    assert.equal(S.getCustomFoods().length, 1);
+    assert.ok(doc.querySelector('#customFoodList').innerHTML.includes('自制蛋白棒'));
+    assert.ok(doc.querySelector('#diaryFoodPick').innerHTML.includes('我的自定义食物'));
   });
 });

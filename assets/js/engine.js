@@ -7,7 +7,13 @@
   'use strict';
 
   const { FOODS, RECIPE_TEMPLATES, EXERCISES, BODY_PARTS, HEALTH_RULES, ALLERGEN_RULES, ROLES } = global.BalanceData;
-  const foodById = id => FOODS.find(f => f.id === id);
+  /** 内置食物 + 当前用户自定义食物（仅用于查询/估算，菜谱模板仍只用内置 id） */
+  function allFoods() {
+    const custom = global.BalanceStore && typeof global.BalanceStore.getCustomFoods === 'function'
+      ? (global.BalanceStore.getCustomFoods() || []) : [];
+    return FOODS.concat(custom);
+  }
+  const foodById = id => allFoods().find(f => f.id === id);
 
   /** 汇总不可放宽的忌口：用户在界面选择的疾病忌口与过敏原（健康安全硬约束） */
   function collectHardAvoidIds(p) {
@@ -27,7 +33,7 @@
   function collectDietAvoidIds(p) {
     const avoid = new Set();
     if (p.diet === 'vegetarian') FOODS.forEach(f => {
-      if (f.cat === 'protein' && f.id !== 'tofu') avoid.add(f.id);
+      if (f.cat === 'protein' && !f.plant) avoid.add(f.id);
     });
     if (p.diet === 'halal') avoid.add('pork_lean');
     return avoid;
@@ -55,27 +61,64 @@
   const GOAL_LABEL = { lose: '减脂', gain: '增肌增重', maintain: '保持塑形' };
   const DIET_LABEL = { normal: '不忌口', vegetarian: '素食', lowcarb: '低碳水', halal: '清真/不吃猪肉' };
 
+  // 安全护栏：1kg 脂肪约 7700 kcal；每周减重不超过 1% 体重、增重不超过 0.5% 体重
+  const KCAL_PER_KG = 7700;
+  const MIN_KCAL = { female: 1200, male: 1500 };
+  const MAX_WEEKLY_LOSS_PCT = 1.0;
+  const MAX_WEEKLY_GAIN_PCT = 0.5;
+
+  function r2(value, digits) {
+    const factor = Math.pow(10, digits || 0);
+    return Math.round((Number(value) || 0) * factor) / factor;
+  }
+
   /** Mifflin-St Jeor 公式计算基础代谢 */
   function calcBMR({ gender, weight, height, age }) {
     const base = 10 * weight + 6.25 * height - 5 * age;
     return Math.round(gender === 'female' ? base - 161 : base + 5);
   }
 
-  /** 计算每日总消耗 TDEE 与目标热量/宏量营养素 */
+  /** 计算热量安全下限与速率上限，防止小基数用户被算出过度节食的目标 */
+  function kcalGuardrails(p, bmr, tdee) {
+    const weight = Math.max(0, Number(p.weight) || 0);
+    const minSafeKcal = Math.max(
+      MIN_KCAL[p.gender === 'female' ? 'female' : 'male'],
+      Math.round(bmr * 0.9)
+    );
+    const maxDeficit = Math.round(weight * MAX_WEEKLY_LOSS_PCT / 100 * KCAL_PER_KG / 7);
+    const maxSurplus = Math.round(weight * MAX_WEEKLY_GAIN_PCT / 100 * KCAL_PER_KG / 7);
+    return {
+      floor: Math.min(minSafeKcal, tdee),
+      ceil: tdee + maxSurplus,
+      minSafeKcal, maxDeficit, maxSurplus
+    };
+  }
+
+  /** 计算每日总消耗 TDEE 与目标热量/宏量营养素（含安全护栏） */
   function calcTarget(p) {
     const bmr = calcBMR(p);
     const factor = (ACTIVITY[p.activity] || ACTIVITY.light).factor;
     const tdee = Math.round(bmr * factor);
-    let kcal = tdee;
-    if (p.goal === 'lose') kcal = Math.round(tdee * 0.8);       // 约 20% 热量缺口
-    if (p.goal === 'gain') kcal = Math.round(tdee * 1.12);      // 约 12% 热量盈余
+    let rawKcal = tdee;
+    if (p.goal === 'lose') rawKcal = Math.round(tdee * 0.8);       // 约 20% 热量缺口
+    if (p.goal === 'gain') rawKcal = Math.round(tdee * 1.12);      // 约 12% 热量盈余
+    const guard = kcalGuardrails(p, bmr, tdee);
+    const kcal = clamp(rawKcal, guard.floor, guard.ceil);
+    const safety = {
+      minSafeKcal: guard.minSafeKcal,
+      maxDeficit: guard.maxDeficit,
+      maxSurplus: guard.maxSurplus,
+      clamped: kcal !== rawKcal,
+      reason: kcal > rawKcal ? '按基础代谢与最低安全摄入下限上调，避免过度节食'
+        : kcal < rawKcal ? '按每周体重变化上限下调，避免速度过快' : ''
+    };
 
     // 蛋白质：减脂/增肌偏高，保持居中
     const proteinPerKg = p.goal === 'maintain' ? 1.4 : 1.8;
-    const protein = Math.round(p.weight * proteinPerKg);
+    const protein = Math.round((Number(p.weight) || 0) * proteinPerKg);
     const fat = Math.round(kcal * 0.28 / 9);
     const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
-    return { bmr, tdee, kcal, protein, fat, carbs };
+    return { bmr, tdee, kcal, protein, fat, carbs, safety };
   }
 
   /** 生成一周个性化计划 */
@@ -95,6 +138,11 @@
       tips.push('规律作息与多样化训练是长期塑形的关键。');
     }
     tips.push('每天饮水约 ' + (p.weight * 35 / 1000).toFixed(1) + 'L，分次小口饮用。');
+
+    // 安全护栏触发时明确告知用户，不静默改目标
+    if (t.safety && t.safety.clamped) {
+      tips.push('【安全提示】' + t.safety.reason + '，每日目标已调整为 ' + t.kcal + ' kcal。');
+    }
 
     // 身份 / 做饭条件提醒
     const role = ROLES[p.role] || ROLES.office;
@@ -241,7 +289,7 @@
 
       // 实际热量按最终食材重新计算，保证显示与用料一致
       const finalKcal = Math.round(items.reduce((s, it) => {
-        const f = FOODS.find(x => x.name === it.food);
+        const f = allFoods().find(x => x.name === it.food);
         return s + (f ? f.kcal * it.grams / 100 : 0);
       }, 0));
 
@@ -265,7 +313,7 @@
   function estimateMeal(items) {
     let kcal = 0, p = 0, c = 0, f = 0;
     items.forEach(i => {
-      const food = foodById(i.food) || FOODS.find(x => x.name === i.food);
+      const food = foodById(i.food) || allFoods().find(x => x.name === i.food);
       if (!food) return;
       const ratio = i.g / 100;
       kcal += food.kcal * ratio;
@@ -393,6 +441,134 @@
 
   function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
 
+  /* ---------- 趋势与自适应目标（对标成熟平台的周检查能力） ---------- */
+
+  /** 本地日期键加减天数，仅用整数年/月/日计算，避免 UTC 造成日期偏移 */
+  function shiftLocalDay(key, days) {
+    const p = String(key).split('-').map(Number);
+    const d = new Date(p[0], p[1] - 1, p[2] + days, 12, 0, 0);
+    return localDay(d);
+  }
+
+  /** 两个本地日期键之间的天数差（仅用于计算间隔，不用于取当天日期） */
+  function dayDiff(a, b) {
+    const pa = String(a).split('-').map(Number);
+    const pb = String(b).split('-').map(Number);
+    return Math.round((Date.UTC(pb[0], pb[1] - 1, pb[2]) - Date.UTC(pa[0], pa[1] - 1, pa[2])) / 86400000);
+  }
+
+  /**
+   * 时间加权 EMA 体重趋势：削弱水分波动，输出平滑曲线、近 14 天周变化率与目标 ETA。
+   * 纯函数；记录不足或非法输入时返回 ready:false，不抛异常。
+   */
+  function weightTrend(weights, options) {
+    const opts = options || {};
+    const halfLife = Math.max(1, Number(opts.halfLifeDays) || 7);
+    const list = (Array.isArray(weights) ? weights : [])
+      .filter(w => w && /^\d{4}-\d{2}-\d{2}$/.test(String(w.date)) &&
+        Number(w.weight) >= 20 && Number(w.weight) <= 300)
+      .slice()
+      .sort((a, b) => String(a.date) < String(b.date) ? -1 : String(a.date) > String(b.date) ? 1 : 0);
+    // 同日去重，保留最后一条
+    const unique = [];
+    list.forEach(w => {
+      if (unique.length && unique[unique.length - 1].date === w.date) unique[unique.length - 1] = w;
+      else unique.push(w);
+    });
+    if (unique.length < 2) {
+      return { ready: false, points: [], ema: null, weeklyRateKg: 0, etaDays: null, reason: '至少需要 2 条体重记录' };
+    }
+    const points = [];
+    let ema = Number(unique[0].weight);
+    points.push({ date: unique[0].date, weight: ema, ema: r2(ema, 2) });
+    for (let i = 1; i < unique.length; i++) {
+      const gap = Math.max(1, dayDiff(unique[i - 1].date, unique[i].date));
+      const alpha = 1 - Math.pow(0.5, gap / halfLife); // 间隔越久，新称重权重越高
+      ema = alpha * Number(unique[i].weight) + (1 - alpha) * ema;
+      points.push({ date: unique[i].date, weight: Number(unique[i].weight), ema: r2(ema, 2) });
+    }
+    const end = unique[unique.length - 1].date;
+    // 以 14 天前的平滑值作为参照；不足 14 天则用首点
+    let ref = points[0];
+    for (let i = points.length - 1; i >= 0; i--) {
+      if (dayDiff(points[i].date, end) >= 14) { ref = points[i]; break; }
+    }
+    const span = Math.max(1, dayDiff(ref.date, end));
+    const weeklyRateKg = r2((ema - ref.ema) / span * 7, 2);
+    const goalKg = Number(opts.goalKg);
+    let etaDays = null;
+    if (Number.isFinite(goalKg) && goalKg >= 20 && goalKg <= 300 &&
+        (goalKg - ema) * weeklyRateKg > 0 && Math.abs(weeklyRateKg) >= 0.05) {
+      etaDays = Math.min(365, Math.ceil(Math.abs(goalKg - ema) / Math.abs(weeklyRateKg) * 7));
+    }
+    return {
+      ready: true, points, ema: r2(ema, 2),
+      first: points[0].weight, last: points[points.length - 1].weight,
+      weeklyRateKg, etaDays,
+      spanDays: dayDiff(unique[0].date, end),
+      confidence: span >= 14 ? 'normal' : 'low'
+    };
+  }
+
+  /**
+   * 自适应 TDEE 周检查：以能量平衡 + EMA 体重变化率估算实测消耗，并温和给出目标建议。
+   * 口径与 calcTarget.tdee 对齐（不含额外运动打卡消耗），因此平均运动量会被扣除。
+   */
+  function calcAdaptiveTarget(input) {
+    const src = input || {};
+    const profile = src.profile || {};
+    const windowDays = Math.max(7, Math.min(60, Number(src.windowDays) || 21));
+    const endKey = src.now != null ? localDay(new Date(src.now)) : localDay(new Date());
+    const startKey = shiftLocalDay(endKey, -(windowDays - 1));
+    const inWindow = list => (Array.isArray(list) ? list : [])
+      .filter(e => e && e.date >= startKey && e.date <= endKey);
+    const food = inWindow(src.foodLog);
+    const logs = inWindow(src.logs);
+    const weights = inWindow(src.weights);
+
+    const intakeByDate = new Map();
+    food.forEach(e => {
+      const k = String(e.date).slice(0, 10);
+      intakeByDate.set(k, (intakeByDate.get(k) || 0) + (Number(e.kcal) || 0));
+    });
+    const burnByDate = new Map();
+    logs.forEach(e => {
+      const k = String(e.date).slice(0, 10);
+      burnByDate.set(k, (burnByDate.get(k) || 0) + (Number(e.kcal) || 0));
+    });
+    const loggedDays = intakeByDate.size;
+    const trend = weightTrend(weights, { halfLifeDays: 7 });
+    if (loggedDays < 7) return { ready: false, reason: '近 ' + windowDays + ' 天饮食记录不足 7 天' };
+    if (!trend.ready || trend.spanDays < 10) return { ready: false, reason: '近 ' + windowDays + ' 天体重记录不足 10 天跨度' };
+
+    const avgIntake = r2(Array.from(intakeByDate.values()).reduce((a, b) => a + b, 0) / loggedDays, 1);
+    const avgBurn = r2(Array.from(burnByDate.values()).reduce((a, b) => a + b, 0) / windowDays, 1);
+    const baseline = calcTarget(profile);
+    const bmr = baseline.bmr;
+    // 能量平衡：实测基础消耗 = 平均摄入 + 体重变化储能/日 − 平均运动消耗
+    const observedRaw = avgIntake + trend.weeklyRateKg * KCAL_PER_KG / 7 - avgBurn;
+    const observed = clamp(observedRaw, bmr * 0.8, bmr * 2.5);
+    if (Math.abs(observed - observedRaw) > 0.01) {
+      return { ready: false, reason: '记录波动过大，暂不给出调整建议' };
+    }
+    // 阻尼：实测与公式各占一半，每周单步调整不超过基线 ±10%
+    const blended = clamp(0.5 * observed + 0.5 * baseline.tdee, baseline.tdee * 0.9, baseline.tdee * 1.1);
+    const ratio = profile.goal === 'lose' ? 0.8 : profile.goal === 'gain' ? 1.12 : 1;
+    const guard = kcalGuardrails(profile, bmr, Math.round(blended));
+    const suggestedKcal = clamp(Math.round(blended * ratio), guard.floor, guard.ceil);
+    const current = Number(src.targetKcal) || baseline.kcal;
+    return {
+      ready: true,
+      observedTDEE: Math.round(observed),
+      baselineTDEE: baseline.tdee,
+      suggestedKcal,
+      deltaKcal: suggestedKcal - Math.round(current),
+      avgIntake, avgBurn, loggedDays, windowDays,
+      weeklyRateKg: trend.weeklyRateKg,
+      note: '基于近 ' + windowDays + ' 天记录的能量平衡估算，请结合体感温和调整；不构成医疗建议。'
+    };
+  }
+
   /* ---------- 成就：连续记录 / 完成食谱 ---------- */
   const ACHIEVEMENT_DEFS = [
     { id: 'streak7', icon: '7', title: '七日坚持', desc: '连续 7 天留下任意一条记录（运动 / 饮食 / 体重 / 饮水）', target: 7, unit: '天' },
@@ -441,6 +617,7 @@
     calcBMR, calcTarget, buildPlan, generateDayMenu, recipeKcal,
     estimateMeal, detectFoodsFromImage, analyzeImage, buildExercise, recommendLocal,
     calcRecordStreak, achievementStatus, ACHIEVEMENT_DEFS,
-    ACTIVITY, GOAL_LABEL, DIET_LABEL, BODY_PARTS, FOODS
+    weightTrend, calcAdaptiveTarget, KCAL_PER_KG, MIN_KCAL,
+    ACTIVITY, GOAL_LABEL, DIET_LABEL, BODY_PARTS, FOODS, allFoods
   };
 })(window);

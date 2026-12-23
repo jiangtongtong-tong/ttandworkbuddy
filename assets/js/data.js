@@ -15,7 +15,7 @@
     { id: 'salmon', name: '三文鱼', cat: 'protein', kcal: 208, p: 20, c: 0, f: 13, unit: '100g' },
     { id: 'shrimp', name: '虾仁', cat: 'protein', kcal: 99, p: 24, c: 0.2, f: 0.3, unit: '100g' },
     { id: 'beef_lean', name: '瘦牛肉', cat: 'protein', kcal: 250, p: 26, c: 0, f: 15, unit: '100g' },
-    { id: 'tofu', name: '北豆腐', cat: 'protein', kcal: 116, p: 12.2, c: 3, f: 6.5, unit: '100g' },
+    { id: 'tofu', name: '北豆腐', cat: 'protein', kcal: 116, p: 12.2, c: 3, f: 6.5, unit: '100g', plant: true },
     { id: 'tuna', name: '金枪鱼(水浸)', cat: 'protein', kcal: 116, p: 26, c: 0, f: 0.8, unit: '100g' },
     { id: 'pork_lean', name: '瘦猪里脊', cat: 'protein', kcal: 143, p: 20.2, c: 0, f: 6.2, unit: '100g' },
 
@@ -51,7 +51,64 @@
     // 奶制品
     { id: 'greek_yogurt', name: '希腊酸奶(无糖)', cat: 'dairy', kcal: 59, p: 10, c: 3.6, f: 0.4, unit: '100g' },
     { id: 'milk', name: '牛奶(低脂)', cat: 'dairy', kcal: 45, p: 3.4, c: 5, f: 1, unit: '100ml' },
-    { id: 'cheese', name: '奶酪', cat: 'dairy', kcal: 402, p: 25, c: 1.3, f: 33, unit: '100g' }
+    { id: 'cheese', name: '奶酪', cat: 'dairy', kcal: 402, p: 25, c: 1.3, f: 33, unit: '100g' },
+
+    // —— 扩展蛋白（含植物蛋白，plant 标记供素食偏好放行）——
+    { id: 'chicken_thigh', name: '鸡腿肉(去皮)', cat: 'protein', kcal: 146, p: 18, c: 0, f: 8, unit: '100g' },
+    { id: 'duck_breast', name: '鸭胸肉', cat: 'protein', kcal: 133, p: 19, c: 0, f: 6, unit: '100g' },
+    { id: 'lamb_lean', name: '瘦羊肉', cat: 'protein', kcal: 176, p: 21, c: 0, f: 9.5, unit: '100g' },
+    { id: 'cod', name: '鳕鱼', cat: 'protein', kcal: 82, p: 18, c: 0, f: 0.7, unit: '100g' },
+    { id: 'tilapia', name: '罗非鱼', cat: 'protein', kcal: 96, p: 20, c: 0, f: 1.7, unit: '100g' },
+    { id: 'sardine', name: '沙丁鱼', cat: 'protein', kcal: 208, p: 24.6, c: 0, f: 11.5, unit: '100g' },
+    { id: 'egg_white', name: '蛋清', cat: 'protein', kcal: 52, p: 10.9, c: 0.7, f: 0.2, unit: '100g' },
+    { id: 'edamame', name: '毛豆(熟)', cat: 'protein', kcal: 122, p: 11.9, c: 8.9, f: 5.2, unit: '100g', plant: true },
+    { id: 'tofu_dry', name: '豆干', cat: 'protein', kcal: 140, p: 16.2, c: 4.8, f: 6.5, unit: '100g', plant: true },
+    { id: 'tofu_skin', name: '豆腐皮', cat: 'protein', kcal: 204, p: 22, c: 6, f: 11, unit: '100g', plant: true },
+    { id: 'chickpea', name: '鹰嘴豆(熟)', cat: 'protein', kcal: 164, p: 8.9, c: 27.4, f: 2.6, unit: '100g', plant: true },
+    { id: 'tempeh', name: '天贝', cat: 'protein', kcal: 192, p: 19, c: 9.4, f: 10.8, unit: '100g', plant: true },
+
+    // —— 扩展主食（中式常见）——
+    { id: 'millet_porridge', name: '小米粥', cat: 'carb', kcal: 46, p: 1.4, c: 8.4, f: 0.7, unit: '100g' },
+    { id: 'mantou', name: '馒头', cat: 'carb', kcal: 223, p: 7, c: 47, f: 1.1, unit: '100g' },
+    { id: 'buckwheat_noodles', name: '荞麦面(熟)', cat: 'carb', kcal: 99, p: 5.1, c: 21.3, f: 0.3, unit: '100g' },
+    { id: 'pasta', name: '意面(熟)', cat: 'carb', kcal: 158, p: 5.8, c: 30.9, f: 0.9, unit: '100g' },
+    { id: 'potato', name: '土豆(蒸)', cat: 'carb', kcal: 87, p: 2, c: 20, f: 0.1, unit: '100g' },
+    { id: 'purple_sweet_potato', name: '紫薯', cat: 'carb', kcal: 82, p: 1.6, c: 19, f: 0.1, unit: '100g' },
+    { id: 'yam', name: '山药', cat: 'carb', kcal: 57, p: 1.9, c: 12.4, f: 0.2, unit: '100g' },
+    { id: 'taro', name: '芋头', cat: 'carb', kcal: 81, p: 2.2, c: 18.1, f: 0.2, unit: '100g' },
+    { id: 'dumpling', name: '猪肉白菜饺子', cat: 'carb', kcal: 210, p: 9.5, c: 28, f: 6.8, unit: '100g' },
+    { id: 'rice_cake', name: '年糕', cat: 'carb', kcal: 154, p: 3.3, c: 34, f: 0.6, unit: '100g' },
+
+    // —— 扩展蔬果 ——
+    { id: 'lettuce', name: '生菜', cat: 'veg', kcal: 15, p: 1.4, c: 2.9, f: 0.2, unit: '100g' },
+    { id: 'cabbage', name: '娃娃菜', cat: 'veg', kcal: 13, p: 1.5, c: 2.4, f: 0.2, unit: '100g' },
+    { id: 'bell_pepper', name: '彩椒', cat: 'veg', kcal: 31, p: 1, c: 6, f: 0.3, unit: '100g' },
+    { id: 'eggplant', name: '茄子', cat: 'veg', kcal: 25, p: 1, c: 5.9, f: 0.2, unit: '100g' },
+    { id: 'pumpkin', name: '南瓜', cat: 'veg', kcal: 26, p: 1, c: 5.6, f: 0.1, unit: '100g' },
+    { id: 'winter_melon', name: '冬瓜', cat: 'veg', kcal: 12, p: 0.4, c: 2.6, f: 0.1, unit: '100g' },
+    { id: 'asparagus', name: '芦笋', cat: 'veg', kcal: 22, p: 2.2, c: 3.9, f: 0.2, unit: '100g' },
+    { id: 'green_beans', name: '四季豆', cat: 'veg', kcal: 31, p: 1.8, c: 7, f: 0.2, unit: '100g' },
+    { id: 'onion', name: '洋葱', cat: 'veg', kcal: 40, p: 1.1, c: 9.3, f: 0.1, unit: '100g' },
+    { id: 'strawberry', name: '草莓', cat: 'veg', kcal: 32, p: 0.7, c: 7.7, f: 0.3, unit: '100g' },
+    { id: 'orange', name: '橙子', cat: 'veg', kcal: 47, p: 0.9, c: 11.8, f: 0.1, unit: '100g' },
+    { id: 'kiwi', name: '猕猴桃', cat: 'veg', kcal: 61, p: 1.1, c: 14.7, f: 0.5, unit: '100g' },
+    { id: 'pear', name: '梨', cat: 'veg', kcal: 57, p: 0.4, c: 15.2, f: 0.1, unit: '100g' },
+    { id: 'cherry_tomato', name: '圣女果', cat: 'veg', kcal: 22, p: 0.9, c: 4.8, f: 0.2, unit: '100g' },
+    { id: 'watermelon', name: '西瓜', cat: 'veg', kcal: 30, p: 0.6, c: 7.6, f: 0.2, unit: '100g' },
+
+    // —— 扩展脂肪坚果 ——
+    { id: 'sesame', name: '芝麻', cat: 'fat', kcal: 573, p: 17.7, c: 23.4, f: 49.7, unit: '100g' },
+    { id: 'cashew', name: '腰果', cat: 'fat', kcal: 553, p: 18.2, c: 30.2, f: 43.8, unit: '100g' },
+    { id: 'pistachio', name: '开心果', cat: 'fat', kcal: 562, p: 20.3, c: 27.5, f: 45.3, unit: '100g' },
+    { id: 'flaxseed', name: '亚麻籽', cat: 'fat', kcal: 534, p: 18.3, c: 28.9, f: 42.2, unit: '100g' },
+    { id: 'avocado_oil', name: '牛油果油', cat: 'fat', kcal: 884, p: 0, c: 0, f: 100, unit: '10g' },
+
+    // —— 扩展奶/豆饮 ——
+    { id: 'soy_milk', name: '无糖豆浆', cat: 'dairy', kcal: 31, p: 3, c: 1.5, f: 1.6, unit: '100ml', plant: true },
+    { id: 'skim_milk', name: '脱脂牛奶', cat: 'dairy', kcal: 35, p: 3.4, c: 5, f: 0.2, unit: '100ml' },
+    { id: 'lowfat_yogurt', name: '低脂酸奶(无糖)', cat: 'dairy', kcal: 72, p: 4.5, c: 10, f: 1.5, unit: '100g' },
+    { id: 'whey_protein', name: '乳清蛋白粉', cat: 'dairy', kcal: 380, p: 80, c: 6, f: 4, unit: '100g' },
+    { id: 'coconut_milk_unsweet', name: '无糖椰奶', cat: 'dairy', kcal: 45, p: 0.5, c: 2, f: 4, unit: '100ml', plant: true }
   ];
 
   // ---------- 菜谱模板 ----------

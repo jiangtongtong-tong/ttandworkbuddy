@@ -153,6 +153,10 @@
             <div class="dash-card-head"><h3>饮食日记</h3><span id="diaryCount"></span></div>
             <div class="diary-day"><label>查看日期 <input type="date" id="diaryDate" /></label></div>
             <div class="diary-list" id="diaryList"></div>
+<div class="diary-pick">
+              <select id="diaryFoodPick" aria-label="从食物库快速选择"><option value="">从食物库快速选择…</option></select>
+              <input type="number" id="diaryGrams" placeholder="克数" min="1" max="5000" value="100" aria-label="份量克数" />
+            </div>
             <form class="diary-form" id="diaryForm">
               <input type="text" id="diaryName" placeholder="食物名称，如 鸡胸肉沙拉" maxlength="40" required />
               <input type="number" id="diaryKcal" placeholder="kcal" min="0" max="5000" required />
@@ -806,10 +810,42 @@
         </div>
 
         <div class="wellness-panel reveal settings-card">
-          <div class="wellness-card-head"><div><span class="tool-badge">本地数据</span><h3>导出与清理</h3></div></div>
-          <p class="settings-desc">计划、菜谱、打卡、日记、体重、徽章都存放在这台设备的浏览器里。导出后可以留作备份；清理只影响个人数据，不会动社区示例内容。</p>
+          <div class="wellness-card-head"><div><span class="tool-badge">我的食物库</span><h3>常吃食物，自己录入</h3></div></div>
+          <p class="settings-desc">内置常见食物之外，可按每 100g 营养自行录入常吃的自制餐或品牌食品；饮食日记与拍照估算都能直接选用，仅保存在当前账号。</p>
+          <form id="customFoodForm" class="custom-food-form">
+            <input type="hidden" id="customFoodId" />
+            <label>食物名称<input type="text" id="customFoodName" maxlength="24" placeholder="如 自制全麦卷饼" required /></label>
+            <label>分类
+              <select id="customFoodCat">
+                <option value="protein">蛋白</option>
+                <option value="carb">主食</option>
+                <option value="veg">蔬果</option>
+                <option value="fat">脂肪坚果</option>
+                <option value="dairy">奶/豆饮</option>
+              </select>
+            </label>
+            <div class="custom-food-nums">
+              <label>热量 kcal<input type="number" id="customFoodKcal" min="0" max="2000" step="1" placeholder="每100g" required /></label>
+              <label>蛋白 g<input type="number" id="customFoodP" min="0" max="500" step="0.1" placeholder="0" required /></label>
+              <label>碳水 g<input type="number" id="customFoodC" min="0" max="500" step="0.1" placeholder="0" required /></label>
+              <label>脂肪 g<input type="number" id="customFoodF" min="0" max="500" step="0.1" placeholder="0" required /></label>
+            </div>
+            <div class="settings-actions">
+              <button type="submit" class="btn-dark" id="customFoodSubmit">添加到食物库</button>
+              <button type="button" class="btn-outline" id="customFoodCancel" hidden>取消编辑</button>
+            </div>
+          </form>
+          <p class="form-note" id="customFoodNote">数值均为每 100g 可食部的近似值，最多保存 100 条自定义食物。</p>
+          <div class="custom-food-list" id="customFoodList"></div>
+        </div>
+
+        <div class="wellness-panel reveal settings-card">
+          <div class="wellness-card-head"><div><span class="tool-badge">本地数据</span><h3>备份、导入与清理</h3></div></div>
+          <p class="settings-desc">计划、菜谱、打卡、日记、体重、徽章都存放在这台设备的浏览器里。导出留作备份，导入会按业务键合并到当前账号；清理只影响当前账号的个人数据，不会动账号或其他用户内容。</p>
           <div class="settings-actions">
             <button type="button" class="btn-outline" id="exportDataBtn">导出数据</button>
+            <button type="button" class="btn-outline" id="importDataBtn">导入备份</button>
+            <input type="file" id="importDataFile" accept=".json,application/json" hidden />
             <button type="button" class="btn-outline" id="resetSettingsBtn">清空个人数据</button>
           </div>
           <p class="form-note" id="settingsDataNote">导出文件包含当前账号的个人数据，请妥善保管。</p>

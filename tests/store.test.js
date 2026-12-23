@@ -231,4 +231,107 @@ describe('存储层', () => {
     assert.equal(S.getDoneRecipes().length, 0);
     assert.equal(S.getBadges().recipes5, undefined);
   });
+
+  test('importData 校验通过后按业务键合并，不重复堆积也不串号', () => {
+    const ctx = createContext();
+    const S = ctx.BalanceStore;
+    S.register('alice', 'password1');
+    S.setKcalGoal(1700);
+    S.addFoodEntry({ id: 'f1', date: TODAY, kcal: 300 });
+    S.addWeight({ date: TODAY, weight: 60 });
+    const snapshot = S.exportData();
+    assert.equal(snapshot.schemaVersion, 1);
+
+    S.logout();
+    S.register('bob', 'password1');
+    S.setKcalGoal(2100);
+    const r = S.importData(snapshot, { mode: 'merge' });
+    assert.equal(r.ok, true);
+    assert.equal(S.getKcalGoal(), 1700, '标量目标导入后覆盖');
+    assert.equal(S.getFoodLog().length, 1);
+    assert.equal(S.getFoodLog()[0].id, 'f1');
+    assert.equal(S.getWeights().length, 1);
+    const r2 = S.importData(snapshot, { mode: 'merge' });
+    assert.equal(r2.ok, true);
+    assert.equal(S.getFoodLog().length, 1, '同 id 合并去重');
+    assert.equal(S.getWeights().length, 1, '同日体重覆盖');
+    S.login('alice', 'password1');
+    assert.equal(S.getKcalGoal(), 1700, '原账号数据不受影响');
+  });
+
+  test('importData 拒绝非法快照且不破坏现有数据', () => {
+    const S = loggedInContext().BalanceStore;
+    S.setKcalGoal(1800);
+    S.addFoodEntry({ id: 'keep', date: TODAY, kcal: 400 });
+    assert.equal(S.importData(null).ok, false);
+    assert.equal(S.importData({ kcalGoal: 100 }).ok, false, '超出范围的目标应拒绝');
+    assert.equal(S.importData({ foodLog: '不是数组' }).ok, false);
+    assert.equal(S.importData({ schemaVersion: 99 }).ok, false, '更高版本快照应拒绝');
+    assert.equal(S.getKcalGoal(), 1800, '校验失败不得写入');
+    assert.equal(S.getFoodLog().length, 1);
+  });
+
+  test('resetAll 默认仅清当前用户数据，保留其他用户与账号表', () => {
+    const ctx = createContext();
+    const S = ctx.BalanceStore;
+    S.register('alice', 'password1');
+    S.savePlan({ target: { kcal: 1800 } });
+    S.logout();
+    S.register('bob', 'password1');
+    S.savePlan({ target: { kcal: 2200 } });
+    S.resetAll();
+    assert.equal(S.getPlan(), null, '当前用户数据应清空');
+    assert.equal(S.currentUser(), 'bob', '会话与账号表应保留');
+    S.login('alice', 'password1');
+    assert.equal(S.getPlan().target.kcal, 1800, '其他用户数据不应被删除');
+  });
+
+  test('自定义食物 CRUD：校验、按用户隔离、导入导出与重置', () => {
+    const ctx = createContext();
+    const S = ctx.BalanceStore;
+    S.register('alice', 'password1');
+    assert.equal(S.saveCustomFood({ name: '', kcal: 100, p: 1, c: 1, f: 1 }).ok, false);
+    assert.equal(S.saveCustomFood({ name: '超范围', kcal: 99999, p: 1, c: 1, f: 1 }).ok, false);
+    const r = S.saveCustomFood({ name: '自制全麦卷饼', cat: 'carb', kcal: 260, p: 9, c: 42, f: 6 });
+    assert.equal(r.ok, true);
+    assert.equal(S.getCustomFoods().length, 1);
+    const id = r.food.id;
+    const u = S.saveCustomFood({ id, name: '自制全麦卷饼(改良)', cat: 'carb', kcal: 240, p: 10, c: 38, f: 5 });
+    assert.equal(u.ok, true);
+    assert.equal(S.getCustomFoods().length, 1, '同 id 覆盖而非新增');
+    assert.equal(S.getCustomFoods()[0].kcal, 240);
+    const snap = S.exportData();
+    assert.equal(snap.customFoods.length, 1);
+
+    S.logout();
+    S.register('bob', 'password1');
+    assert.equal(S.getCustomFoods().length, 0, '自定义食物按用户隔离');
+    const imported = S.importData(snap, { mode: 'merge' });
+    assert.equal(imported.ok, true);
+    assert.equal(S.getCustomFoods().length, 1, '导出快照可恢复自定义食物');
+    assert.equal(S.importData({ customFoods: [{ name: '非法', kcal: 99999, p: 0, c: 0, f: 0 }] }).imported.customFoods, 1, '非法营养值被过滤，原有 1 条保持不变');
+    S.resetAll();
+    assert.equal(S.getCustomFoods().length, 0, '重置清理当前用户自定义食物');
+    S.deleteCustomFood(id);
+    S.login('alice', 'password1');
+    assert.equal(S.getCustomFoods().length, 1, '其他用户自定义食物不受影响');
+  });
+
+  test('updateFoodEntry 逐项编辑饮食日记并严格校验', () => {
+    const S = loggedInContext().BalanceStore;
+    S.addFoodEntry({ id: 'f1', date: TODAY, kcal: 300, name: '原餐', p: 20, c: 30, f: 10 });
+    assert.equal(S.updateFoodEntry('missing', { kcal: 100 }).ok, false);
+    assert.equal(S.updateFoodEntry('f1', { kcal: -10 }).ok, false);
+    assert.equal(S.updateFoodEntry('f1', { p: 9999 }).ok, false);
+    assert.equal(S.updateFoodEntry('f1', { name: '' }).ok, false);
+    const r = S.updateFoodEntry('f1', { name: '调整后', kcal: 420, p: 25, c: 40, f: 12 });
+    assert.equal(r.ok, true);
+    const e = S.getFoodsByDate(TODAY)[0];
+    assert.equal(e.name, '调整后');
+    assert.equal(e.kcal, 420);
+    assert.equal(e.p, 25);
+    assert.equal(e.c, 40);
+    assert.equal(e.f, 12);
+    assert.equal(e.date, TODAY, '日期与身份字段不被改写');
+  });
 });

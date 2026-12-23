@@ -3,7 +3,7 @@
 
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { createContext } = require('./helpers');
+const { createContext, loggedInContext } = require('./helpers');
 
 const PROFILE = {
   gender: 'male', weight: 70, height: 175, age: 30,
@@ -185,5 +185,82 @@ describe('智能引擎', () => {
     assert.equal(saved[0].unlocked, true);
     assert.equal(saved[0].unlockedAt, 1234);
     assert.equal(saved[1].unlocked, false);
+  });
+
+  test('calcTarget 安全护栏：小基数不被算出过低热量，并给出护栏元信息', () => {
+    const E = createContext().BalanceEngine;
+    const petite = { ...PROFILE, gender: 'female', weight: 45, height: 160, age: 25, activity: 'low' };
+    const t = E.calcTarget(petite);
+    assert.ok(t.kcal >= 1200, '45kg 女性减脂目标不应低于 1200 kcal');
+    assert.equal(t.safety.clamped, true);
+    assert.equal(t.safety.minSafeKcal, 1200);
+    assert.ok(t.safety.reason.includes('上调'));
+    assert.ok(Math.abs(t.protein * 4 + t.fat * 9 + t.carbs * 4 - t.kcal) <= 2, '护栏后宏量仍自洽');
+    // 正常体型不触发护栏
+    const normal = E.calcTarget(PROFILE);
+    assert.equal(normal.safety.clamped, false);
+  });
+
+  test('weightTrend：时间加权 EMA 抗单日水分尖峰，并给出周变化率与 ETA', () => {
+    const E = createContext().BalanceEngine;
+    const weights = [];
+    for (let i = 0; i < 21; i++) {
+      const d = new Date(2026, 11, 20 - i, 12);
+      const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      // i 越大日期越早，因此越早越重、越近越轻（真实下降趋势），中间掺一次水分尖峰
+      weights.push({ date: key, weight: i === 10 ? 70.5 : +(69.3 + i * 0.035).toFixed(2) });
+    }
+    const trend = E.weightTrend(weights, { goalKg: 67 });
+    assert.equal(trend.ready, true);
+    assert.ok(trend.ema > 68.5 && trend.ema < 70, 'EMA 应贴近真实趋势，不被单日尖峰拉高：' + trend.ema);
+    assert.ok(trend.weeklyRateKg < 0, '趋势应为下降');
+    assert.ok(trend.etaDays > 0 && trend.etaDays <= 365, '应给出合理的目标 ETA');
+    assert.equal(E.weightTrend([]).ready, false, '空输入安全降级');
+    assert.equal(E.weightTrend([{ date: '2026-12-20', weight: 70 }]).ready, false, '单条记录不足');
+  });
+
+  test('calcAdaptiveTarget：数据不足明确拒绝，充分记录给出阻尼后的目标建议', () => {
+    const E = createContext().BalanceEngine;
+    const now = new Date('2026-12-20T12:00:00').getTime();
+    const profile = { ...PROFILE, weight: 70, height: 175, gender: 'male', goal: 'lose' };
+    const base = E.calcTarget(profile);
+    const days = [];
+    for (let i = 0; i < 21; i++) {
+      const d = new Date(2026, 11, 20 - i, 12);
+      days.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'));
+    }
+    const weights = days.map((date, i) => ({ date, weight: 70 - i * 0.05 }));
+    const foodLog = days.map(date => ({ date, kcal: 2000 }));
+    const insufficient = E.calcAdaptiveTarget({ profile, weights, foodLog: foodLog.slice(0, 3), logs: [], now, targetKcal: base.kcal });
+    assert.equal(insufficient.ready, false);
+    assert.ok(insufficient.reason.includes('不足'));
+
+    const r = E.calcAdaptiveTarget({ profile, weights, foodLog, logs: [], now, targetKcal: base.kcal });
+    assert.equal(r.ready, true);
+    assert.ok(r.observedTDEE > base.bmr * 0.8 && r.observedTDEE < base.bmr * 2.5);
+    assert.ok(r.suggestedKcal >= 1200 && r.suggestedKcal <= r.observedTDEE);
+    assert.equal(r.deltaKcal, r.suggestedKcal - base.kcal);
+    assert.ok(r.loggedDays === 21 && r.windowDays === 21);
+  });
+
+  test('allFoods 合并自定义食物，素食偏好放行植物蛋白', () => {
+    const ctx = loggedInContext();
+    const E = ctx.BalanceEngine, S = ctx.BalanceStore;
+    const baseCount = E.FOODS.length;
+    assert.equal(E.allFoods().length, baseCount);
+    const res = S.saveCustomFood({ name: '自制蛋白棒', cat: 'protein', kcal: 350, p: 30, c: 30, f: 10 });
+    assert.equal(res.ok, true);
+    assert.equal(E.allFoods().length, baseCount + 1);
+    const est = E.estimateMeal([{ food: res.food.id, g: 50 }]);
+    assert.equal(est.kcal, 175);
+    assert.equal(est.p, 15);
+
+    const profile = { ...PROFILE, diet: 'vegetarian' };
+    const menu = E.generateDayMenu(profile, 1600);
+    assert.ok(menu.length > 0, '素食仍有可用菜谱');
+    const animalNames = new Set(E.FOODS.filter(f => f.cat === 'protein' && !f.plant).map(f => f.name));
+    menu.forEach(m => m.items.forEach(i => {
+      assert.equal(animalNames.has(i.food), false, '素食菜谱不应含动物蛋白：' + i.food);
+    }));
   });
 });

@@ -3,12 +3,14 @@
 
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { createContext, createElement } = require('./helpers');
+const { createContext, createElement, loggedInContext } = require('./helpers');
 
 describe('数据层', () => {
   test('食物/菜谱/运动/规则表结构完整且互相引用有效', () => {
     const D = createContext().BalanceData;
-    assert.ok(D.FOODS.length >= 20);
+    assert.ok(D.FOODS.length >= 80, '内置食物库应覆盖常见中式食材');
+    assert.equal(new Set(D.FOODS.map(f => f.id)).size, D.FOODS.length, '食物 id 不可重复');
+    assert.ok(D.FOODS.some(f => f.plant), '应有植物蛋白标记供素食偏好放行');
     assert.ok(D.RECIPE_TEMPLATES.length >= 12);
     assert.ok(D.EXERCISES.length >= 8);
     assert.ok(D.SEED_POSTS.length > 0 && D.SEED_SPORT_POSTS.length > 0);
@@ -87,5 +89,26 @@ describe('地图轨迹模块', () => {
     const T = createContext().BalanceMapTracker;
     const container = createElement('div');
     assert.doesNotThrow(() => T.init(container, { key: '' }));
+  });
+});
+
+describe('运动集市与 AI 教练模块', () => {
+  test('market-cloud 本地模式下购物车与订单可读写', async () => {
+    const M = loggedInContext({ loadExtras: true }).BalanceMarketCloud;
+    assert.ok(M && typeof M.listProducts === 'function');
+    const cart = await M.getCart();
+    assert.equal((cart || []).length, 0);
+    await M.setCartItem('p1', 2);
+    const after = await M.getCart();
+    assert.ok(after.length >= 1);
+    assert.ok(Array.isArray(await M.listOrders()));
+    await M.clearCart();
+    assert.equal((await M.getCart()).length, 0);
+  });
+
+  test('market-ui 与 coach-ui 在空 DOM 下安全挂载', () => {
+    const ctx = createContext({ loadExtras: true });
+    assert.ok(ctx.BalanceMarketUI && typeof ctx.BalanceMarketUI.openCart === 'function');
+    assert.equal(typeof ctx.BalanceApp.goPage, 'function');
   });
 });

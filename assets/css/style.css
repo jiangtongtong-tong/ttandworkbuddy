@@ -23,6 +23,7 @@
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { scroll-behavior: smooth; scroll-padding-top: 80px; }
 body {
   font-family: var(--font);
@@ -294,6 +295,20 @@ textarea { resize: vertical; }
 .outcome-banner b { color: var(--ink); }
 [data-theme="dark"] .outcome-banner { background: #1b2b22; border-color: #294635; }
 [data-theme="dark"] .outcome-banner p, [data-theme="dark"] .outcome-banner b { color: #e7efe9; }
+/* 本周检查：自适应 TDEE 建议 */
+.adaptive-box { margin: 14px 0 4px; padding: 16px 18px; border-radius: 14px; background: var(--bg-alt); border: 1px solid var(--line); }
+.adaptive-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+.adaptive-head b { font-size: 14px; font-weight: 700; }
+.adaptive-head span { font-size: 11px; color: var(--ink-3); background: var(--card); border: 1px solid var(--line); padding: 2px 9px; border-radius: 999px; }
+.adaptive-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+.adaptive-metrics > div { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; text-align: center; }
+.adaptive-metrics span { display: block; font-size: 11px; color: var(--ink-3); }
+.adaptive-metrics b { display: block; font-size: 13px; font-weight: 700; margin-top: 3px; }
+.adaptive-box p { font-size: 12px; color: var(--ink-2); line-height: 1.6; }
+.adaptive-box .adaptive-hint { color: var(--ink-3); margin-top: 4px; }
+.adaptive-apply { margin-top: 10px; padding: 8px 14px; font-size: 12px; }
+.adaptive-ok { display: inline-block; margin-top: 8px; font-size: 12px; color: var(--green); font-weight: 600; }
+@media (max-width: 720px) { .adaptive-metrics { grid-template-columns: repeat(2, 1fr); } }
 .bmi-panel { background: var(--bg-alt); border-radius: 14px; padding: 16px 18px; }
 .bmi-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--ink-2); }
 .bmi-head b { font-size: 18px; color: var(--ink); margin-left: 4px; }
@@ -896,9 +911,21 @@ textarea { resize: vertical; }
 .page-home .diary-info b { display: block; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-home .diary-info small { font-size: 11px; color: var(--ink-3); }
 .page-home .diary-kcal { font-size: 13px; font-weight: 600; white-space: nowrap; }
-.page-home .diary-del { font-size: 12px; color: var(--ink-3); }
+.page-home .diary-del, .page-home .diary-edit { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
 .page-home .diary-del:hover { color: #c0392b; }
+.page-home .diary-edit:hover { color: var(--ink); }
 .page-home .diary-form { display: grid; grid-template-columns: 1fr 90px auto; gap: 8px; margin-top: 14px; }
+.page-home .diary-pick { display: grid; grid-template-columns: 1fr 84px; gap: 8px; margin-top: 12px; }
+.page-home .diary-pick select, .page-home .diary-pick input { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px; background: #fff; font-size: 13px; min-width: 0; }
+.page-home .diary-edit-form { padding: 12px; margin-bottom: 8px; border-radius: 12px; background: var(--bg-alt); border: 1px solid var(--line); }
+.page-home .diary-edit-form > input { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: #fff; font-size: 13px; margin-bottom: 8px; }
+.page-home .de-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.page-home .de-nums label { font-size: 11px; color: var(--ink-3); display: flex; flex-direction: column; gap: 4px; }
+.page-home .de-nums input { width: 100%; padding: 7px 6px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: 12px; }
+.page-home .de-actions { display: flex; gap: 8px; margin-top: 10px; }
+.page-home .de-actions .btn-dark { padding: 7px 14px; font-size: 12px; }
+.page-home .de-actions .de-cancel { font-size: 12px; color: var(--ink-3); }
+@media (max-width: 720px) { .page-home .de-nums { grid-template-columns: repeat(2, 1fr); } }
 .page-home .diary-form input { padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px; background: #fff; font-size: 13px; min-width: 0; }
 .page-home .diary-form .btn-dark { padding: 9px 16px; font-size: 14px; }
 .page-home .log-diary-btn { display: block; width: 100%; margin-top: 14px; padding: 12px; }
@@ -998,6 +1025,19 @@ textarea { resize: vertical; }
 .settings-goal-row input { max-width: 170px; margin-top: 0; }
 .settings-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .settings-actions .btn-outline { padding: 11px 18px; font-size: 14px; }
+/* 自定义食物库 */
+.custom-food-form { display: flex; flex-direction: column; gap: 10px; }
+.custom-food-form label { font-size: 12px; color: var(--ink-2); display: flex; flex-direction: column; gap: 5px; }
+.custom-food-form input, .custom-food-form select { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px; background: #fff; font-size: 13px; }
+.custom-food-form input[type="hidden"] { display: none; }
+.custom-food-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.custom-food-list { margin-top: 12px; max-height: 220px; overflow-y: auto; }
+.custom-food-item { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.custom-food-item .diary-info b { font-size: 13px; }
+.custom-food-item .cf-edit, .custom-food-item .cf-del { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.custom-food-item .cf-del:hover { color: #c0392b; }
+.custom-food-item .cf-edit:hover { color: var(--ink); }
+@media (max-width: 720px) { .custom-food-nums { grid-template-columns: repeat(2, 1fr); } }
 
 /* 玻璃卡片：拍照测热量（更薄更透、模糊更强、高光更明显） */
 .page-home .home-kcal { margin: 0 auto 148px; }

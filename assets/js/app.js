@@ -679,6 +679,59 @@
     </svg>`;
   }
 
+  /** 体重 EMA 趋势摘要：削弱单日水分波动，给出周变化率与目标 ETA */
+  function weightTrendText(trend) {
+    if (!trend || !trend.ready) return '';
+    const rate = Number(trend.weeklyRateKg) || 0;
+    const rateText = Math.abs(rate) < 0.05 ? '趋势平稳'
+      : '近两周约 ' + (rate < 0 ? '−' : '+') + Math.abs(rate).toFixed(2) + ' kg/周';
+    const eta = trend.etaDays != null ? ' · 按此速度约 ' + trend.etaDays + ' 天达成目标' : '';
+    return 'EMA 趋势 ' + Number(trend.ema).toFixed(1) + ' kg · ' + rateText + eta;
+  }
+
+  /** 饮食日记宏量摘要：任何一项非零才展示 */
+  function entryMacros(e) {
+    if (!e) return '';
+    const p = Number(e.p) || 0, c = Number(e.c) || 0, f = Number(e.f) || 0;
+    return (p || c || f) ? 'P ' + p + ' / C ' + c + ' / F ' + f + ' g' : '';
+  }
+
+  /** 本周检查：以当前计划画像 + 本地饮食/运动/体重记录计算自适应目标建议 */
+  function adaptiveCheck(plan) {
+    if (!plan || !plan.profile) return null;
+    return E.calcAdaptiveTarget({
+      profile: plan.profile,
+      targetKcal: S.getKcalGoal() || (plan.target && plan.target.kcal),
+      foodLog: S.getFoodLog(),
+      logs: S.getLog(),
+      weights: S.getWeights()
+    });
+  }
+
+  /** 本周检查区块 HTML：记录不足时给出明确缺口，充分时给出可一键应用的建议 */
+  function adaptiveBoxHTML(a) {
+    if (!a || !a.ready) {
+      return '<div class="adaptive-box"><div class="adaptive-head"><b>本周检查 · 自适应目标</b><span>待解锁</span></div>'
+        + '<p>' + esc((a && a.reason) || '记录不足，暂不给出调整建议') + '</p>'
+        + '<p class="adaptive-hint">连续记录 21 天饮食、运动与体重后，将按能量平衡给出温和的目标调整建议。</p></div>';
+    }
+    const delta = Number(a.deltaKcal) || 0;
+    const direction = delta > 0 ? '上调 ' + delta + ' kcal' : delta < 0 ? '下调 ' + Math.abs(delta) + ' kcal' : '维持不变';
+    const rate = Number(a.weeklyRateKg) || 0;
+    return '<div class="adaptive-box"><div class="adaptive-head"><b>本周检查 · 自适应目标建议</b><span>近 ' + a.windowDays + ' 天</span></div>'
+      + '<div class="adaptive-metrics">'
+      + '<div><span>实测消耗</span><b>' + a.observedTDEE + ' kcal</b></div>'
+      + '<div><span>公式消耗</span><b>' + a.baselineTDEE + ' kcal</b></div>'
+      + '<div><span>EMA 周变化</span><b>' + (rate > 0 ? '+' : '') + rate + ' kg</b></div>'
+      + '<div><span>建议目标</span><b>' + a.suggestedKcal + ' kcal</b></div>'
+      + '</div>'
+      + '<p>' + esc(a.note) + ' 与当前目标相比建议' + direction + '；饮食有效记录 ' + a.loggedDays + ' 天。</p>'
+      + (delta !== 0
+        ? '<button type="button" class="btn-outline adaptive-apply" data-apply-adaptive="' + a.suggestedKcal + '">应用建议 ' + a.suggestedKcal + ' kcal</button>'
+        : '<span class="adaptive-ok">✓ 当前目标与实测相符，无需调整</span>')
+      + '</div>';
+  }
+
   function metFor(typeId) {
     if (T && T.MODES[typeId]) return T.MODES[typeId].met;
     const ex = (D.EXERCISES || []).find(x => x.id === typeId);
@@ -1084,6 +1137,21 @@
         this.showToast('专属计划已生成', 'success');
         $('#planResult').scrollIntoView({ behavior: 'smooth', block: 'center' });
       });
+      // 本周检查建议由 renderPlan 动态生成，用事件委托绑定「应用建议」
+      const resultBox = $('#planResult');
+      if (resultBox) resultBox.addEventListener('click', e => {
+        const btn = e.target.closest('[data-apply-adaptive]');
+        if (!btn) return;
+        const kcal = Number(btn.getAttribute('data-apply-adaptive'));
+        if (!(kcal >= 800 && kcal <= 6000)) return;
+        S.setKcalGoal(kcal);
+        $('#recipeKcal').value = kcal;
+        const plan = S.getPlan();
+        if (plan) this.renderPlan(plan);
+        this.renderDashboard();
+        this.renderSettings();
+        this.showToast('已采用本周建议：每日目标 ' + kcal + ' kcal', 'success');
+      });
       const saved = S.getPlan();
       if (saved) {
         currentProfile = saved.profile;
@@ -1166,6 +1234,8 @@
           <div class="profile-tags">${profileTags.join('')}</div>
 
           <div class="outcome-banner"><span class="outcome-ico">◎</span><p>${outcome}</p></div>
+
+          ${adaptiveBoxHTML(adaptiveCheck(plan))}
 
           <div class="macro-grid">
             <div class="macro hl"><strong>${t.kcal}</strong><span>目标热量 kcal</span></div>
@@ -1663,6 +1733,36 @@
         }
       });
 
+      // 导入备份：先经 Store 全量校验，再合并到当前账号，绝不覆盖账号表或社区内容
+      const importBtn = $('#importDataBtn');
+      const importFile = $('#importDataFile');
+      if (importBtn && importFile) {
+        importBtn.addEventListener('click', () => importFile.click());
+        importFile.addEventListener('change', () => {
+          const file = importFile.files && importFile.files[0];
+          importFile.value = '';
+          if (!file) return;
+          if (file.size > 2 * 1024 * 1024) { this.showToast('备份文件不能超过 2 MB', 'warn'); return; }
+          const reader = new FileReader();
+          reader.onerror = () => this.showToast('读取备份文件失败', 'warn');
+          reader.onload = ev => {
+            let snapshot;
+            try { snapshot = JSON.parse(String(ev.target.result || '')); }
+            catch (e) { this.showToast('备份文件不是有效的 JSON', 'warn'); return; }
+            const result = S.importData(snapshot, { mode: 'merge' });
+            if (!result.ok) { this.showToast('导入失败：' + result.errors[0], 'warn'); return; }
+            this.renderDashboard();
+            this.renderWellness();
+            this.renderRecipes(S.getMenu() || []);
+            this.renderSettings();
+            const im = result.imported;
+            this.showToast('已导入备份（饮食 ' + (im.foodLog || 0) + ' / 体重 ' + (im.weights || 0) +
+              ' / 运动 ' + (im.logs || 0) + ' 条）', 'success');
+          };
+          reader.readAsText(file);
+        });
+      }
+
       const resetBtn = $('#resetSettingsBtn');
       if (resetBtn) resetBtn.addEventListener('click', () => {
         if (!confirm('确定清空当前浏览器的个人数据？此操作不可撤销。')) return;
@@ -1674,6 +1774,97 @@
         this.renderSettings();
         this.showToast('个人数据已清空');
       });
+
+      const cfForm = $('#customFoodForm');
+      const cfCancel = $('#customFoodCancel');
+      if (cfForm) {
+        const resetCustomFoodForm = () => {
+          if (cfForm.reset) cfForm.reset();
+          ['customFoodId', 'customFoodName', 'customFoodKcal', 'customFoodP', 'customFoodC', 'customFoodF']
+            .forEach(id => { const el = $('#' + id); if (el) el.value = ''; });
+          const cat = $('#customFoodCat');
+          if (cat) cat.value = 'protein';
+          if (cfCancel) cfCancel.hidden = true;
+          $('#customFoodSubmit').textContent = '添加到食物库';
+        };
+        if (cfCancel) cfCancel.addEventListener('click', resetCustomFoodForm);
+        cfForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const res = S.saveCustomFood({
+            id: $('#customFoodId').value || undefined,
+            name: $('#customFoodName').value,
+            cat: $('#customFoodCat').value,
+            kcal: $('#customFoodKcal').value,
+            p: $('#customFoodP').value,
+            c: $('#customFoodC').value,
+            f: $('#customFoodF').value
+          });
+          if (!res.ok) { this.showToast(res.msg || '保存失败', 'warn'); return; }
+          resetCustomFoodForm();
+          this.renderCustomFoods();
+          this.renderFoodPick();
+          this.showToast('已保存到我的食物库', 'success');
+        });
+      }
+    },
+
+    /** 自定义食物列表：支持编辑回填与删除 */
+    renderCustomFoods() {
+      const list = $('#customFoodList');
+      if (!list) return;
+      const foods = S.getCustomFoods();
+      const catLabel = { protein: '蛋白', carb: '主食', veg: '蔬果', fat: '脂肪坚果', dairy: '奶/豆饮' };
+      if (!foods.length) {
+        list.innerHTML = '<div class="diary-empty">还没有自定义食物，填好上方营养值即可添加。</div>';
+        return;
+      }
+      list.innerHTML = foods.map(f => `<div class="custom-food-item" data-id="${esc(f.id)}">
+        <div class="diary-info"><b>${esc(f.name)}</b><small>${esc(catLabel[f.cat] || f.cat)} · 每100g ${f.kcal} kcal · P ${f.p} / C ${f.c} / F ${f.f} g</small></div>
+        <button type="button" class="cf-edit">编辑</button>
+        <button type="button" class="cf-del">删除</button>
+      </div>`).join('');
+      $$('#customFoodList .cf-edit').forEach(btn => btn.addEventListener('click', () => {
+        const id = btn.closest('.custom-food-item').getAttribute('data-id');
+        const f = S.getCustomFoods().find(x => x.id === id);
+        if (!f) return;
+        $('#customFoodId').value = f.id;
+        $('#customFoodName').value = f.name;
+        $('#customFoodCat').value = f.cat;
+        $('#customFoodKcal').value = f.kcal;
+        $('#customFoodP').value = f.p;
+        $('#customFoodC').value = f.c;
+        $('#customFoodF').value = f.f;
+        $('#customFoodSubmit').textContent = '保存修改';
+        const cancel = $('#customFoodCancel');
+        if (cancel) cancel.hidden = false;
+        const form = $('#customFoodForm');
+        if (form && form.scrollIntoView) form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }));
+      $$('#customFoodList .cf-del').forEach(btn => btn.addEventListener('click', () => {
+        const id = btn.closest('.custom-food-item').getAttribute('data-id');
+        if (!confirm('删除这条自定义食物？')) return;
+        S.deleteCustomFood(id);
+        this.renderCustomFoods();
+        this.renderFoodPick();
+        this.showToast('已删除');
+      }));
+    },
+
+    /** 饮食日记的快速选择下拉：内置食物按分类分组 + 自定义食物独立分组 */
+    renderFoodPick() {
+      const pick = $('#diaryFoodPick');
+      if (!pick) return;
+      const catLabel = { protein: '蛋白', carb: '主食', veg: '蔬果', fat: '脂肪坚果', dairy: '奶/豆饮' };
+      const groups = Object.keys(catLabel).map(cat => {
+        const items = D.FOODS.filter(f => f.cat === cat)
+          .map(f => `<option value="${esc(f.id)}">${esc(f.name)} · ${f.kcal} kcal/100g</option>`).join('');
+        return items ? `<optgroup label="${catLabel[cat]}">${items}</optgroup>` : '';
+      }).join('');
+      const custom = S.getCustomFoods();
+      const customOptions = custom.length
+        ? `<optgroup label="我的自定义食物">${custom.map(f => `<option value="${esc(f.id)}">${esc(f.name)} · ${f.kcal} kcal/100g</option>`).join('')}</optgroup>`
+        : '';
+      pick.innerHTML = '<option value="">从食物库快速选择…</option>' + groups + customOptions;
     },
 
     renderSettings() {
@@ -1689,6 +1880,8 @@
       if (weight) weight.value = S.getWeightGoal() || '';
       const note = $('#settingsDataNote');
       if (note) note.textContent = '当前数据归属：' + (S.dataUserId() || '未登录') + '。导出文件包含当前账号的个人数据，请妥善保管。';
+      this.renderCustomFoods();
+      this.renderFoodPick();
     },
 
     /* ---------- 健康工具：饮水 / 收藏 / 购物清单 / 周报 ---------- */
@@ -1961,10 +2154,37 @@
         });
       }
 
+      // 食物库快速补记：选择食物与克数后自动换算热量与三大营养素
+      const pick = $('#diaryFoodPick');
+      const gramsInput = $('#diaryGrams');
+      const nameInput = $('#diaryName');
+      this.diaryPickMacros = null;
+      if (pick && gramsInput) {
+        const syncPick = () => {
+          const f = E.allFoods().find(x => x.id === pick.value);
+          if (!f) { this.diaryPickMacros = null; return; }
+          const g = Math.max(1, Math.min(5000, Number(gramsInput.value) || 100));
+          const ratio = g / 100;
+          nameInput.value = f.name;
+          $('#diaryKcal').value = Math.round(f.kcal * ratio);
+          this.diaryPickMacros = {
+            p: Math.round(f.p * ratio * 10) / 10,
+            c: Math.round(f.c * ratio * 10) / 10,
+            f: Math.round(f.f * ratio * 10) / 10
+          };
+        };
+        pick.addEventListener('change', syncPick);
+        gramsInput.addEventListener('input', syncPick);
+      }
+      if (nameInput && pick) nameInput.addEventListener('input', () => {
+        pick.value = '';
+        this.diaryPickMacros = null;
+      });
+
       const dForm = $('#diaryForm');
       if (dForm) {
         $('#diaryDate').value = todayStr();
-        $('#diaryDate').addEventListener('change', () => this.renderDiary());
+        $('#diaryDate').addEventListener('change', () => { this.diaryEditingId = null; this.renderDiary(); });
         dForm.addEventListener('submit', e => {
           e.preventDefault();
           const name = $('#diaryName').value.trim();
@@ -1972,8 +2192,14 @@
           if (!name) { this.showToast('请填写食物名称', 'warn'); return; }
           if (!(kcal >= 0 && kcal <= 5000)) { this.showToast('请输入合理的热量', 'warn'); return; }
           const date = $('#diaryDate').value || todayStr();
-          S.addFoodEntry({ id: 'f' + Date.now() + Math.random().toString(36).slice(2, 6), date, time: nowTime(), meal: inferMeal(), name, kcal: Math.round(kcal), source: 'manual' });
+          // 补记历史日期时按「所选日期 + 当前时分」推断餐次，而非用今天的当前时间
+          const mealStamp = date === todayStr() ? new Date() : new Date(date + 'T' + nowTime() + ':00');
+          const entry = { id: 'f' + Date.now() + Math.random().toString(36).slice(2, 6), date, time: nowTime(), meal: inferMeal(mealStamp), name, kcal: Math.round(kcal), source: 'manual' };
+          if (this.diaryPickMacros) Object.assign(entry, this.diaryPickMacros);
+          S.addFoodEntry(entry);
           $('#diaryName').value = ''; $('#diaryKcal').value = '';
+          if (pick) pick.value = '';
+          this.diaryPickMacros = null;
           this.renderDashboard();
           this.showToast('已补记到饮食日记', 'success');
         });
@@ -2083,8 +2309,11 @@
       const rangeLabel = days ? '近' + days + '天 ' : '较首次 ';
       if (delta) delta.textContent = diff < 0 ? rangeLabel + '−' + Math.abs(diff) + ' kg' : diff > 0 ? rangeLabel + '+' + diff + ' kg' : rangeLabel + '持平';
       const start = first.weight, current = last.weight;
+      // EMA 趋势：削弱单日水分波动，给出周变化率与目标达成预估
+      const trendNote = weightTrendText(E.weightTrend(weights, { goalKg: goal }));
       if (!goal || Math.abs(goal - start) < 0.05) {
-        progress.innerHTML = '<div class="wp-row"><span>起始 ' + start + ' kg</span><span>当前 <b>' + current + ' kg</b></span></div>';
+        progress.innerHTML = '<div class="wp-row"><span>起始 ' + start + ' kg</span><span>当前 <b>' + current + ' kg</b></span></div>'
+          + (trendNote ? '<div class="wp-note">' + esc(trendNote) + '</div>' : '');
         return;
       }
       const total = start - goal;
@@ -2094,7 +2323,8 @@
       const milestones = pct >= 100 ? '🎉 目标达成！' : pct >= 75 ? '就快到了，保持住' : pct >= 50 ? '已经走完一半' : pct >= 25 ? '第一步迈出去了' : '慢慢来，会到的';
       progress.innerHTML = `<div class="wp-row"><span>起始 <b>${start}</b></span><span>当前 <b>${current}</b></span><span>目标 <b>${goal}</b> kg</span></div>
         <div class="energy-track"><div class="energy-fill" style="width:${pct}%"></div></div>
-        <div class="wp-note">已完成 ${pct}% · ${milestones}</div>`;
+        <div class="wp-note">已完成 ${pct}% · ${milestones}</div>`
+        + (trendNote ? `<div class="wp-note">${esc(trendNote)}</div>` : '');
     },
 
     renderDiary() {
@@ -2105,20 +2335,59 @@
       const count = $('#diaryCount');
       if (count) count.textContent = entries.length ? entries.length + ' 条记录' : '';
       if (!entries.length) {
+        this.diaryEditingId = null;
         list.innerHTML = '<div class="diary-empty">这一天还没有饮食记录。</div>';
         return;
       }
-      const total = entries.reduce((s, e) => s + (Number(e.kcal) || 0), 0);
-      list.innerHTML = `<div class="diary-total">当日合计 <b>${total}</b> kcal</div>` + entries.map(e => `
+      const sum = key => entries.reduce((s, e) => s + (Number(e[key]) || 0), 0);
+      const macroTotal = entryMacros({ p: sum('p'), c: sum('c'), f: sum('f') });
+      let editor = '';
+      const editing = this.diaryEditingId && entries.find(e => String(e.id) === String(this.diaryEditingId));
+      if (editing) {
+        editor = `<form class="diary-edit-form" id="diaryEditForm">
+          <input type="text" class="de-name" value="${esc(editing.name)}" maxlength="40" aria-label="食物名称" required />
+          <div class="de-nums">
+            <label>热量 kcal<input type="number" class="de-kcal" value="${esc(editing.kcal || 0)}" min="0" max="5000" required /></label>
+            <label>蛋白 g<input type="number" class="de-p" value="${esc(editing.p || 0)}" min="0" max="500" step="0.1" /></label>
+            <label>碳水 g<input type="number" class="de-c" value="${esc(editing.c || 0)}" min="0" max="500" step="0.1" /></label>
+            <label>脂肪 g<input type="number" class="de-f" value="${esc(editing.f || 0)}" min="0" max="500" step="0.1" /></label>
+          </div>
+          <div class="de-actions"><button type="submit" class="btn-dark">保存修改</button><button type="button" class="de-cancel" id="diaryEditCancel">取消</button></div>
+        </form>`;
+      }
+      list.innerHTML = editor + `<div class="diary-total">当日合计 <b>${sum('kcal')}</b> kcal${macroTotal ? ' · ' + esc(macroTotal) : ''}</div>` + entries.map(e => `
         <div class="diary-item" data-id="${esc(e.id)}">
-          <div class="diary-info"><b>${esc(e.meal || '')} · ${esc(e.name)}</b><small>${esc(e.time || '')} · ${esc(e.source === 'photo' ? '拍照识别' : '手动补记')}${e.note ? ' · ' + esc(e.note) : ''}</small></div>
+          <div class="diary-info"><b>${esc(e.meal || '')} · ${esc(e.name)}</b><small>${esc(e.time || '')} · ${esc(e.source === 'photo' ? '拍照识别' : '手动补记')}${e.note ? ' · ' + esc(e.note) : ''}${entryMacros(e) ? ' · ' + esc(entryMacros(e)) : ''}</small></div>
           <span class="diary-kcal">${esc(e.kcal || 0)} kcal</span>
+          <button type="button" class="diary-edit">编辑</button>
           <button type="button" class="diary-del" title="删除">删除</button>
         </div>`).join('');
+      $$('#diaryList .diary-edit').forEach(btn => btn.addEventListener('click', () => {
+        this.diaryEditingId = btn.closest('.diary-item').getAttribute('data-id');
+        this.renderDiary();
+      }));
+      const cancel = $('#diaryEditCancel');
+      if (cancel) cancel.addEventListener('click', () => { this.diaryEditingId = null; this.renderDiary(); });
+      const editForm = $('#diaryEditForm');
+      if (editForm && editing) editForm.addEventListener('submit', e => {
+        e.preventDefault();
+        const res = S.updateFoodEntry(editing.id, {
+          name: $('#diaryEditForm .de-name').value,
+          kcal: $('#diaryEditForm .de-kcal').value,
+          p: $('#diaryEditForm .de-p').value,
+          c: $('#diaryEditForm .de-c').value,
+          f: $('#diaryEditForm .de-f').value
+        });
+        if (!res.ok) { this.showToast(res.msg || '修改失败', 'warn'); return; }
+        this.diaryEditingId = null;
+        this.renderDashboard();
+        this.showToast('已更新饮食记录', 'success');
+      });
       $$('#diaryList .diary-del').forEach(btn => btn.addEventListener('click', () => {
         const id = btn.closest('.diary-item').getAttribute('data-id');
         if (!confirm('删除这条饮食记录？')) return;
         S.deleteFoodEntry(id);
+        this.diaryEditingId = null;
         this.renderDashboard();
         this.showToast('已删除');
       }));

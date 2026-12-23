@@ -60,7 +60,7 @@ function createElement(tag) {
   const el = {
     tagName: (tag || 'div').toUpperCase(),
     innerHTML: '', textContent: '', value: '', placeholder: '', checked: false,
-    disabled: false, src: '', href: '', type: '', id: '',
+    disabled: false, hidden: false, src: '', href: '', type: '', id: '',
     style: {}, dataset: {}, children: [], parentNode: null,
     classList: {
       _set: new Set(),
@@ -86,7 +86,7 @@ function createElement(tag) {
     querySelectorAll() { return []; },
     closest() { return createElement('div'); },
     getContext() { return null; },
-    focus() {}, blur() {}, click() { this.dispatch('click'); }, scrollIntoView() {},
+    focus() {}, blur() {}, click() { this.dispatch('click'); }, scrollIntoView() {}, reset() {},
     insertAdjacentHTML(pos, html) { this.innerHTML += html; },
     getBoundingClientRect() { return { top: 0, left: 0, width: 100, height: 100, bottom: 100, right: 100 }; }
   };
@@ -206,6 +206,7 @@ function createContext(options = {}) {
           '    normalizeMeal, normalizeMenuResult, isTooSimilar, diversifyWithLocal,',
           '    buildRecipeContext, buildRecipeUserText, avoidFoodNames, reconcileMenuKcal, aiErrorMessage, calcStreak,',
           '    inferMeal, weightChartSVG, metFor, labelFor, dateStr, todayStr, nowTime,',
+          '    weightTrendText, adaptiveCheck, adaptiveBoxHTML, entryMacros,',
           '    esc, isImageFile, validateImageFile, buildOfflineFeedRows, pad2',
           '  };',
           '  global.BalanceApp = App;'
