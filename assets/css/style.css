@@ -1679,11 +1679,14 @@ textarea { resize: vertical; }
   display: flex; align-items: center; justify-content: center;
   background: linear-gradient(135deg, #30b26e, #2aa889); color: #fff; font-size: 16px;
 }
+/* 抽屉层级低于顶部导航（100），保证打开教练时导航栏始终可见、可点击 */
 .coach-drawer {
-  position: fixed; inset: 0; z-index: 210;
+  position: fixed; inset: 0; z-index: 90;
   display: flex; align-items: flex-end; justify-content: flex-end; padding: 24px;
 }
 .coach-drawer[hidden] { display: none !important; }
+.coach-fab { transition: transform .22s ease, box-shadow .22s ease, opacity .2s ease; }
+body.coach-open .coach-fab { opacity: 0; pointer-events: none; transform: translateY(10px); }
 .coach-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.3); backdrop-filter: blur(3px); animation: fade .2s; }
 .coach-sheet {
   position: relative; z-index: 1;
@@ -1723,7 +1726,7 @@ textarea { resize: vertical; }
   .coach-fab { right: 18px; bottom: 18px; padding: 0; width: 54px; height: 54px; justify-content: center; }
   .coach-fab-txt { display: none; }
   .coach-drawer { padding: 12px; }
-  .coach-sheet { width: 100%; height: min(620px, calc(100vh - 24px)); padding: 16px; }
+  .coach-sheet { width: 100%; height: min(620px, calc(100vh - 80px)); padding: 16px; }
 }
 
 /* ============================================================

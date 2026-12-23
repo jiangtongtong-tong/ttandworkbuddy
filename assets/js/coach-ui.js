@@ -136,6 +136,7 @@
     const drawer = $('#coachDrawer');
     const fab = $('#coachFab');
     if (drawer) { drawer.hidden = false; drawer.classList.add('open'); }
+    doc.body.classList.add('coach-open');
     if (fab) fab.setAttribute('aria-expanded', 'true');
     refreshContext();
     const input = $('#coachInput');
@@ -146,6 +147,7 @@
     const drawer = $('#coachDrawer');
     const fab = $('#coachFab');
     if (drawer) { drawer.hidden = true; drawer.classList.remove('open'); }
+    doc.body.classList.remove('coach-open');
     if (fab) fab.setAttribute('aria-expanded', 'false');
   }
 
