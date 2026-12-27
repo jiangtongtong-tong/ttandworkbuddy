@@ -1,0 +1,54 @@
+# balance CI 工作流模板（零第三方依赖，不执行 npm install）
+# 启用方式：使用具备 workflow scope 的 GitHub 凭据，将本文件复制为
+#           .github/workflows/ci.yml 并推送即可自动在 push / PR 时运行。
+# 当前仓库自动化凭据权限为 gist, read:org, repo（无 workflow scope），
+# 因此以模板形式提供，本地可直接按相同命令复跑全部检查。
+name: balance CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# 零第三方依赖：不执行 npm install，仅使用 GitHub Actions 自带 Node.js。
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: 语法 / 测试 / 覆盖率 / 安全
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: ['18', '20']
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: 全量 JS 语法检查
+        run: |
+          for f in $(git ls-files '*.js'); do node --check "$f"; done
+
+      - name: 前端单元测试
+        run: npm test
+
+      - name: V8 行覆盖率（阈值 50%）
+        run: npm run test:coverage
+
+      - name: 可选后端单元测试
+        run: npm run test:server
+
+      - name: 密钥泄露检测（工作区 + git 历史）
+        run: npm run check:secrets
+
+      - name: 四合一静态安全扫描（SAST / SCA / 密钥 / 提示词注入）
+        run: npm run security:scan
+
+      - name: 有效代码行数统计（评审口径）
+        run: npm run count:lines

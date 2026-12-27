@@ -10,7 +10,7 @@ alwaysApply: true
 
 纯静态、零构建、零运行时依赖的减脂健康管理平台。14 个页面分区：首页今日总览、专属计划、AI 菜谱、健康工具、饮食社区、运动打卡（地图轨迹）、打卡挑战中心、运动社区、运动集市、设置，以及四个进阶工具分区（食物营养图鉴、训练动作库与周期化计划、数据洞察与成就等级、周备餐与购物规划）；另有 AI 教练对话增强，以及可选的零依赖 Node 后端（`server/`）。
 
-技术栈：原生 HTML / CSS / JavaScript（IIFE + `window.BalanceXxx`）、Node 内置测试、WorkBuddy 云服务、高德地图 JS API 2.0。当前版本 v1.8.0。
+技术栈：原生 HTML / CSS / JavaScript（IIFE + `window.BalanceXxx`）、Node 内置测试、WorkBuddy 云服务、高德地图 JS API 2.0。当前版本 v1.9.0；根目录 README 提供项目全貌，`skills/` 存放项目自编技能，`security/` 存放四合一安全扫描结果，`.github/ci-workflow.yml` 为持续集成。
 
 ## 必须遵守
 
@@ -30,7 +30,7 @@ alwaysApply: true
 
 1. 读 `AGENTS.md`、相关子目录规约与 `docs/` 对应文档。
 2. 最小改动实现，不重构无关代码。
-3. 验证：`node --check`、`npm test`（243 项）、`npm run test:coverage`（当前 73.8%，阈值 50%）、`npm run test:server`（60 项）、`npm run check:secrets`；修改 `scripts/data-source/` 后跑 `node scripts/build-advanced-data.js`；UI 改动在桌面 1440 与移动 390 截图走查。
+3. 验证：`node --check`、`npm test`（243 项）、`npm run test:coverage`（当前 73.8%，阈值 50%）、`npm run test:server`（60 项）、`npm run check:secrets`、`npm run security:scan`（高危 0）、`npm run count:lines`；修改 `scripts/data-source/` 后跑 `node scripts/build-advanced-data.js`；UI 改动在桌面 1440 与移动 390 截图走查。
 4. 同步到 Git 仓库目录（部署源与仓库保持一致）。
 5. 经用户确认后发布到现有应用，curl 校验线上关键字。
 6. 提交并推送；推送失败如实报告。
@@ -41,3 +41,6 @@ alwaysApply: true
 - 行为契约：`AGENTS.md`
 - 评审规范：`review/README.md` 及分文件规范
 - 需求 / 计划 / 部署 / 架构：`docs/01`–`04`
+- 自编技能：`skills/README.md` 与 `skills/AGENTS.md`
+- 安全扫描结果：`security/scan-report.md` 与 `security/AGENTS.md`
+- 九维评分标准：`review/09-课程设计评分标准.md`

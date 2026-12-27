@@ -38,5 +38,7 @@ npm test
 npm run test:coverage
 npm run test:server
 npm run check:secrets
+npm run security:scan
+npm run count:lines
 node --test tests/<单文件>
 ```

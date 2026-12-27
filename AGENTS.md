@@ -10,7 +10,7 @@
 3. **不引入运行时依赖 / 构建步骤**：项目必须保持双击 `index.html` 即可运行。
 4. **不直接发布到线上**：任何线上覆盖都必须先运行测试，再经用户确认。
 5. **不删除用户数据**：localStorage 数据按用户隔离，清理逻辑只能由用户显式触发。
-6. **测试必须先通过再提交**：`npm test` 全绿、`npm run test:coverage` ≥ 50%、`npm run check:secrets` 无明文密钥。
+6. **测试与安全扫描必须先通过再提交**：`npm test` 全绿、`npm run test:coverage` ≥ 50%、`npm run check:secrets` 无明文密钥、`npm run security:scan` 高危告警为 0。
 
 ## 1. 项目定位
 
@@ -18,7 +18,7 @@
 
 技术栈：原生 HTML / CSS / JavaScript（IIFE + 全局命名空间），Node 内置测试工具，WorkBuddy 云服务（LLM / Vision / DB），高德地图 JS API 2.0。
 
-当前版本：v1.8.0。功能基线以 `docs/01-需求分析.md` 为准，实际细节以代码为准。
+当前版本：v1.9.0。功能基线以 `docs/01-需求分析.md` 为准，实际细节以代码为准；项目全貌见根目录 `README.md`，自编 AI 技能见 `skills/`，安全扫描报告见 `security/`，持续集成见 `.github/ci-workflow.yml`。
 
 ## 2. 目录职责
 
@@ -33,8 +33,12 @@
 | `tests/` | 前端单元测试与覆盖率 | [子目录规约](tests/AGENTS.md) |
 | `review/` | 项目评审规范与评审记录 | [子目录规约](review/AGENTS.md) |
 | `server/` | 可选零依赖 Node 后端（通知隔离 / 服务端数据层） | [子目录规约](server/AGENTS.md) |
-| `scripts/` | 仓库维护脚本（密钥泄露检测、进阶静态数据生成器与源表） | [子目录规约](scripts/AGENTS.md) |
+| `scripts/` | 仓库维护脚本（密钥检测、安全扫描、有效行统计、静态数据生成器与源表） | [子目录规约](scripts/AGENTS.md) |
+| `skills/` | 项目自编 AI 代理技能（3 个 SKILL.md + 索引） | [子目录规约](skills/AGENTS.md) |
+| `security/` | 四合一安全扫描工具真实输出报告 | [子目录规约](security/AGENTS.md) |
 | `.codebuddy/` | CodeBuddy AI 规则 | [子目录规约](.codebuddy/AGENTS.md) |
+| `.github/` | GitHub Actions CI 配置 | [子目录规约](.github/AGENTS.md) |
+| `README.md` | 项目全貌、目录分工、部署与使用说明 | 根目录五要素文档 |
 
 所有业务子目录均提供独立 `AGENTS.md`；`server/src/`、`server/tests/` 另有更细的分层规约。
 
@@ -86,6 +90,8 @@ npm test                 # 前端用例（当前 243，含 advanced-modules / ex
 npm run test:coverage    # 前端覆盖率（当前 73.8%，≥ 50%）
 npm run test:server      # 后端用例（当前 60）
 npm run check:secrets    # 密钥泄露检测（工作区 + git 历史，发布前必跑）
+npm run security:scan    # 四合一静态安全扫描（SAST/SCA/密钥/提示词注入），同步更新 security/
+npm run count:lines      # 评审口径有效代码行数统计（排除注释/空行/生成物/SDK）
 node scripts/build-advanced-data.js  # 修改 scripts/data-source/ 源表后重生成静态图鉴数据
 node --check assets/js/<改动文件>.js
 ```
@@ -110,3 +116,5 @@ node --check assets/js/<改动文件>.js
 - 代码变更参照 `review/` 下的分文件评审规范自检。
 - 需求、计划、部署、架构文档保持与代码同步；行为变更必须更新 `docs/`。
 - CodeBuddy 规则见 `.codebuddy/rules/`，本文件与规则冲突时以本文件为准。
+- 九维课程设计评分规范见 `review/09-课程设计评分标准.md`，最新逐项评分与取证见 `review/08-综合评分与评审记录.md`。
+- 新增可复用开发流程时按 `skills/AGENTS.md` 编写自编技能，并同步 `skills/README.md` 索引。

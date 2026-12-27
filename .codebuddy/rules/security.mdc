@@ -35,6 +35,10 @@ alwaysApply: true
 
 ```bash
 npm run check:secrets       # 工作区 + git 历史形态扫描，发布前必跑
+npm run security:scan       # SAST / SCA / 密钥 / 提示词注入四合一静态扫描，输出 security/scan-report.md
 # 或快速扫描工作区
 node scripts/check-secrets.js --workspace
 ```
+
+- [ ] AI 系统提示词（`app.js` 的 VISION / RECIPE prompt、`coach-ui.js` 的 `buildContext`）须包含抗指令覆盖条款；自由文本输入须有长度上限，模型输出使用 `textContent` 渲染。
+- [ ] 修改扫描规则或加固源码后重跑 `npm run security:scan`，连同新报告一起提交；禁止手写报告清单或放宽规则消除告警。
