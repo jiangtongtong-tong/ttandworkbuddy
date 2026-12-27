@@ -25,7 +25,9 @@
     orders: 'balance_market_orders',
     reviews: 'balance_market_reviews',
     addresses: 'balance_market_addresses',
-    points: 'balance_market_points'
+    points: 'balance_market_points',
+    coupons: 'balance_market_coupons',
+    cartSelected: 'balance_market_cart_selected'
   };
 
   function localMode() {
@@ -72,6 +74,9 @@
     x.status = x.status || 'pending';
     if (!x.shipping.tracking && L.buildTracking && ['paid', 'shipped', 'completed'].includes(x.status)) {
       x.shipping.tracking = L.buildTracking(x, x.status);
+    }
+    if (x.shipping.tracking && !x.shipping.tracking.route && L.buildRoute) {
+      x.shipping.tracking.route = L.buildRoute(x, x.status);
     }
     return x;
   }
@@ -156,12 +161,21 @@
       }
     },
 
-    async clearCart() {
-      if (localMode()) { localWrite(LK.cart, []); return []; }
+    /** 清空购物车；传入 selectedIds 时仅移除已结算商品，保留未勾选商品 */
+    async clearCart(selectedIds) {
+      const ids = Array.isArray(selectedIds) ? selectedIds.map(String) : null;
+      if (localMode()) {
+        const cart = localRead(LK.cart, []);
+        const next = ids ? cart.filter(c => !ids.includes(String(c.product_id))) : [];
+        localWrite(LK.cart, next);
+        return next;
+      }
       const d = db();
       const a = auth();
       if (!d || !a || !a.isLoggedIn()) return;
-      const res = unwrap(await d.from(T.cart).delete().eq('owner_id', (a.user() || {}).id).select());
+      let q = d.from(T.cart).delete().eq('owner_id', (a.user() || {}).id);
+      if (ids && ids.length) q = q.in('product_id', ids.map(Number).filter(Number.isFinite));
+      const res = unwrap(await q.select());
       return res.data;
     },
 
@@ -171,6 +185,7 @@
       const orderNo = 'SM' + Date.now() + Math.random().toString(36).slice(2, 6).toUpperCase();
       const key = deliveryKey || (shipping && shipping.delivery);
       const opts = Object.assign({}, options || {});
+      const settledIds = Array.isArray(opts.cartIds) ? opts.cartIds : null;
       if (opts.points && opts.pointsBalance == null) opts.pointsBalance = this.getPoints();
       const amount = key && L.calcOrderAmount
         ? L.calcOrderAmount(subtotal, key, opts)
@@ -211,7 +226,7 @@
         const orders = localRead(LK.orders, []);
         orders.unshift(order);
         localWrite(LK.orders, orders.slice(0, 200));
-        await this.clearCart();
+        await this.clearCart(settledIds);
         return normalizeOrder(order);
       }
       const d = db();
@@ -244,7 +259,7 @@
           }
         } catch (e) {}
       }
-      await this.clearCart();
+      await this.clearCart(settledIds);
       return normalizeOrder(created);
     },
 
@@ -273,6 +288,64 @@
       if (delta) this._adjustPoints(delta);
     },
 
+    /** 我的券包（按本地用户名隔离，最多保留 60 张券记录） */
+    getMyCoupons() {
+      const all = localRead(LK.coupons, {});
+      const name = localName();
+      const list = all && typeof all === 'object' && !Array.isArray(all) ? all[name] : null;
+      return Array.isArray(list) ? list : [];
+    },
+
+    _saveMyCoupons(list) {
+      const all = localRead(LK.coupons, {});
+      const obj = (all && typeof all === 'object' && !Array.isArray(all)) ? all : {};
+      obj[localName()] = (Array.isArray(list) ? list : []).slice(0, 60);
+      localWrite(LK.coupons, obj);
+      return obj[localName()];
+    },
+
+    claimCoupon(key) {
+      if (!L.claimCoupon) throw new Error('优惠领取暂不可用');
+      const res = L.claimCoupon(key, this.getMyCoupons());
+      if (!res.ok) throw new Error(res.reason);
+      this._saveMyCoupons(res.owned);
+      return res.entry;
+    },
+
+    /** 支付成功后核销券包中一张有效券；旧订单无券包记录时静默跳过 */
+    consumeCoupon(key) {
+      if (!key) return null;
+      const list = this.getMyCoupons();
+      const hit = list.find(e => e.key === key && (L.couponValid ? L.couponValid(e) : !e.used));
+      if (!hit) return null;
+      hit.used = true;
+      hit.used_at = new Date().toISOString();
+      this._saveMyCoupons(list);
+      return hit;
+    },
+
+    /** 购物车勾选状态（仅保存在本浏览器，按用户隔离；null 表示未初始化=全选） */
+    getCartSelected() {
+      const all = localRead(LK.cartSelected, {});
+      const name = localName();
+      return all && typeof all === 'object' && !Array.isArray(all) && Array.isArray(all[name]) ? all[name] : null;
+    },
+
+    setCartSelected(ids) {
+      const all = localRead(LK.cartSelected, {});
+      const obj = (all && typeof all === 'object' && !Array.isArray(all)) ? all : {};
+      obj[localName()] = (Array.isArray(ids) ? ids : []).map(String);
+      localWrite(LK.cartSelected, obj);
+      return obj[localName()];
+    },
+
+    clearCartSelected() {
+      const all = localRead(LK.cartSelected, {});
+      const obj = (all && typeof all === 'object' && !Array.isArray(all)) ? all : {};
+      delete obj[localName()];
+      localWrite(LK.cartSelected, obj);
+    },
+
     /** 模拟支付：待付款 → 待发货；支持超时校验、分期、演示失败重试 */
     async payOrder(orderNo, method, opts) {
       const found = await this._findOrder(orderNo);
@@ -299,6 +372,7 @@
       order.paid_at = pay.paid_at;
       order.status = 'paid';
       this._settlePoints(order.shipping.points);
+      if (order.shipping.coupon && order.shipping.coupon.key) this.consumeCoupon(order.shipping.coupon.key);
       order.shipping.tracking = L.buildTracking ? L.buildTracking(order, 'paid') : null;
       await this._saveOrder(found, order);
       return normalizeOrder(order);

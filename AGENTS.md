@@ -18,7 +18,7 @@
 
 技术栈：原生 HTML / CSS / JavaScript（IIFE + 全局命名空间），Node 内置测试工具，WorkBuddy 云服务（LLM / Vision / DB），高德地图 JS API 2.0。
 
-当前版本：v1.3.0。功能基线以 `docs/01-需求分析.md` 为准，实际细节以代码为准。
+当前版本：v1.4.0。功能基线以 `docs/01-需求分析.md` 为准，实际细节以代码为准。
 
 ## 2. 目录职责
 

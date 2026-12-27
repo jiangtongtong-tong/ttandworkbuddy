@@ -36,6 +36,9 @@
     couponKey: '',
     usePoints: false,
     points: 120,
+    myCoupons: [],
+    cartSelected: null,
+    mapInstance: null,
     payTimer: null,
     orderTimer: null
   };
@@ -53,6 +56,10 @@
   }
   function closeOverlay() {
     if (state.payTimer) { clearInterval(state.payTimer); state.payTimer = null; }
+    if (state.mapInstance) {
+      try { if (state.mapInstance.destroy) state.mapInstance.destroy(); } catch (e) {}
+      state.mapInstance = null;
+    }
     const o = overlay();
     if (!o) return;
     o.classList.remove('show');
@@ -191,6 +198,13 @@
   async function refreshCart() {
     try { state.cart = await M.getCart(); }
     catch (e) { state.cart = []; }
+    let sel = M.getCartSelected ? await M.getCartSelected() : state.cartSelected;
+    const valid = new Set(state.cart.map(c => String(c.product_id)));
+    if (sel == null) sel = Array.from(valid);
+    else sel = sel.filter(id => valid.has(String(id)));
+    state.cartSelected = sel;
+    if (M.setCartSelected) M.setCartSelected(sel);
+    await loadCoupons();
     updateCartCount();
     renderCart();
   }
@@ -205,7 +219,11 @@
       return p ? { p, qty: Number(c.quantity), row: c } : null;
     }).filter(Boolean);
   }
-  function cartTotal() { return cartLines().reduce((s, l) => s + l.p.price * l.qty, 0); }
+  function selectedCartLines() {
+    const lines = cartLines();
+    return L.selectedCartLines ? L.selectedCartLines(lines, state.cartSelected) : lines;
+  }
+  function cartTotal() { return selectedCartLines().reduce((s, l) => s + l.p.price * l.qty, 0); }
 
   async function quickAdd(productId) {
     if (!requireLogin()) return;
@@ -216,6 +234,9 @@
       const next = (line ? Number(line.quantity) : 0) + 1;
       if (next > p.stock) { toast('库存不足'); return; }
       await M.setCartItem(productId, next);
+      if (state.cartSelected && M.setCartSelected && !state.cartSelected.includes(String(productId))) {
+        await M.setCartSelected(state.cartSelected.concat([String(productId)]));
+      }
       await refreshCart();
       switchSideTab('cart');
       toast('已加入购物车，可在右侧下单');
@@ -240,6 +261,16 @@
     renderDeliveryOptions();
 
     const lines = cartLines();
+    const sel = L.cartSelection ? L.cartSelection(lines, state.cartSelected)
+      : { count: lines.length, total: lines.length, allSelected: lines.length > 0, someSelected: false, selectedIds: lines.map(l => String(l.p.id)) };
+    const allBox = $('#mkCartAll');
+    if (allBox) { allBox.checked = sel.allSelected; allBox.indeterminate = !!sel.someSelected; allBox.disabled = !lines.length; }
+    const info = $('#mkCartSelectedInfo');
+    if (info) info.textContent = '已选 ' + sel.count + ' 件 / 共 ' + sel.total + ' 种';
+    const delSel = $('#mkCartRemoveSelected');
+    if (delSel) delSel.disabled = !sel.count;
+    const picked = new Set(sel.selectedIds);
+
     if (!lines.length) {
       listEl.innerHTML = '<div class="mk-cart-empty"><div class="empty-icon">🛍️</div><h4>购物车是空的</h4><p>从左侧挑几件装备吧，加入后可直接在这里结算。</p></div>';
       renderFeeSummary();
@@ -249,7 +280,8 @@
     }
 
     listEl.innerHTML = lines.map(l =>
-      '<div class="mk-cart-line">' +
+      '<div class="mk-cart-line' + (picked.has(String(l.p.id)) ? '' : ' unchecked') + '">' +
+        '<label class="mk-cart-check"><input type="checkbox" class="mk-cart-item-check" data-id="' + l.p.id + '" aria-label="选择 ' + esc(l.p.name) + '"' + (picked.has(String(l.p.id)) ? ' checked' : '') + ' /></label>' +
         '<div class="mk-thumb mini">' + (l.p.image ? '<img src="' + esc(l.p.image) + '" alt="" />' : '<span class="mk-emoji">' + productEmoji(l.p.category) + '</span>') + '</div>' +
         '<div class="mk-cart-info"><h4>' + esc(l.p.name) + '</h4>' +
           '<div class="mk-price"><strong>' + money(l.p.price) + '</strong></div>' +
@@ -263,7 +295,16 @@
     renderFeeSummary();
     const amt = currentAmount();
     if (totalEl) totalEl.textContent = money(amt.total);
-    const btn = $('#mkCheckoutBtn'); if (btn) btn.disabled = false;
+    const btn = $('#mkCheckoutBtn'); if (btn) btn.disabled = !sel.count;
+
+    listEl.querySelectorAll('.mk-cart-item-check').forEach(box => box.addEventListener('change', async () => {
+      const id = String(box.getAttribute('data-id'));
+      const allIds = cartLines().map(l => String(l.p.id));
+      const cur = state.cartSelected == null ? allIds.slice() : state.cartSelected.slice();
+      state.cartSelected = box.checked ? Array.from(new Set(cur.concat([id]))) : cur.filter(x => x !== id);
+      if (M.setCartSelected) await M.setCartSelected(state.cartSelected);
+      renderCart();
+    }));
 
     listEl.querySelectorAll('.mk-qty button, .mk-cart-remove').forEach(b => {
       b.addEventListener('click', async () => {
@@ -281,6 +322,23 @@
         } catch (e) { toast(e && e.message || '更新失败'); }
       });
     });
+  }
+
+  async function setCartAll(checked) {
+    const allIds = cartLines().map(l => String(l.p.id));
+    state.cartSelected = checked ? allIds : [];
+    if (M.setCartSelected) await M.setCartSelected(state.cartSelected);
+    renderCart();
+  }
+
+  async function removeSelectedCart() {
+    const sel = selectedCartLines().map(l => Number(l.p.id));
+    if (!sel.length) { toast('请先勾选要删除的商品'); return; }
+    for (const id of sel) {
+      try { await M.setCartItem(id, 0); } catch (e) {}
+    }
+    await refreshCart();
+    toast('已删除选中的 ' + sel.length + ' 件商品');
   }
 
   function fillFormOnce() {
@@ -301,6 +359,12 @@
     return form && form.address ? String(form.address.value || '').trim() : '';
   }
 
+  async function loadCoupons() {
+    try { state.myCoupons = M.getMyCoupons ? M.getMyCoupons() : []; }
+    catch (e) { state.myCoupons = []; }
+    state.points = M.getPoints ? M.getPoints() : state.points;
+  }
+
   function checkoutOptions() {
     const ins = $('#mkInsurance');
     return {
@@ -308,6 +372,8 @@
       points: state.usePoints ? state.points : 0,
       pointsBalance: state.points,
       region: checkoutRegion(),
+      owned: state.myCoupons,
+      categories: selectedCartLines().map(l => l.p.category),
       addons: ins && ins.checked && L.DELIVERY_ADDONS ? ['insurance'] : []
     };
   }
@@ -357,8 +423,7 @@
     if (bal) bal.textContent = '可用积分 ' + state.points;
     if (!el || !L.availableCoupons) return;
     const sub = cartTotal();
-    const opts = { region: checkoutRegion(), addons: checkoutOptions().addons };
-    const res = L.availableCoupons(sub, state.delivery, opts);
+    const res = L.availableCoupons(sub, state.delivery, checkoutOptions());
     if (state.couponKey && !res.usable.some(c => c.key === state.couponKey)) state.couponKey = '';
     const card = (c, usable) => {
       const active = state.couponKey === c.key;
@@ -369,11 +434,16 @@
         '<span class="mk-cp-state">' + (active ? '已选' : usable ? '可用' : esc(c.reason)) + '</span>' +
       '</button>';
     };
+    const empty = !res.usable.length && !res.unusable.length
+      ? '<div class="mk-coupon-empty">券包还是空的，<button type="button" class="mk-link-btn" id="mkCouponEmptyBtn">去优惠领取中心领券</button></div>'
+      : '';
     el.innerHTML = '<button type="button" class="mk-coupon' + (!state.couponKey ? ' active' : '') +
       '" data-coupon="" role="radio" aria-checked="' + (!state.couponKey) + '">' +
       '<span class="mk-cp-val">—</span><span class="mk-cp-main"><b>不使用优惠券</b><small>按原价结算</small></span>' +
       '<span class="mk-cp-state">' + (!state.couponKey ? '已选' : '可选') + '</span></button>' +
-      res.usable.map(c => card(c, true)).join('') + res.unusable.map(c => card(c, false)).join('');
+      empty + res.usable.map(c => card(c, true)).join('') + res.unusable.map(c => card(c, false)).join('');
+    const emptyBtn = $('#mkCouponEmptyBtn');
+    if (emptyBtn) emptyBtn.addEventListener('click', openCouponCenter);
     el.querySelectorAll('.mk-coupon:not(.disabled)').forEach(btn => btn.addEventListener('click', () => {
       state.couponKey = btn.getAttribute('data-coupon') || '';
       renderCoupons();
@@ -386,11 +456,11 @@
     const totalEl = $('#mkCheckoutTotal');
     const btn = $('#mkCheckoutBtn');
     if (!el) return;
-    const lines = cartLines();
+    const lines = selectedCartLines();
     const a = currentAmount();
     const qty = lines.reduce((s, l) => s + l.qty, 0);
     if (!qty) {
-      el.innerHTML = '';
+      el.innerHTML = '<div class="mk-fee-row mk-fee-eta"><span>请勾选要结算的商品</span></div>';
       if (totalEl) totalEl.textContent = money(0);
       if (btn) btn.disabled = true;
       return;
@@ -415,6 +485,54 @@
       '<div class="mk-fee-row mk-fee-total"><span>应付合计</span><strong>' + money(a.total) + '</strong></div>';
     if (totalEl) totalEl.textContent = money(a.total);
     if (btn) btn.disabled = false;
+  }
+
+  /** 优惠领取中心：一键领券、我的券包状态与去使用 */
+  function openCouponCenter() {
+    if (!requireLogin()) return;
+    const list = L.couponCenterList ? L.couponCenterList(state.myCoupons) : [];
+    const owned = (state.myCoupons || []).filter(e => L.couponValid ? L.couponValid(e) : !e.used).length;
+    const labels = { available: '立即领取', claimed: '已领取 · 去使用', used: '已使用', expired: '已过期' };
+    openOverlay(
+      '<div class="mk-panel mk-coupon-panel">' +
+        '<div class="mk-panel-head"><h3>🎟️ 优惠领取中心</h3><button type="button" class="mk-close" data-close>✕</button></div>' +
+        '<div class="mk-coupon-body">' +
+          '<div class="mk-cc-head"><span>我的券包：<b>' + owned + '</b> 张可用</span><small>领取后下单自动可选，支付成功后核销</small></div>' +
+          '<div class="mk-cc-grid">' + list.map(c =>
+            '<div class="mk-cc-card state-' + esc(c.state) + '">' +
+              '<div class="mk-cc-val">' + (c.type === 'shipping' ? '<b>免邮</b>' : '<small>¥</small><b>' + c.value + '</b>') +
+                '<span>' + esc(c.source) + '</span></div>' +
+              '<div class="mk-cc-info"><b>' + esc(c.name) + '</b><p>' + esc(c.desc) + ' · ' + esc(c.scope) + '</p>' +
+                '<small>' + (c.expires_at ? '有效期至 ' + esc(L.formatDate(c.expires_at)) : '领取后 ' + c.validDays + ' 天内有效') +
+                ' · 限领 ' + c.limit + ' 张' + (c.claimed ? ' · 已领 ' + c.claimed + ' 张' : '') + '</small></div>' +
+              '<button type="button" class="mk-cc-btn" data-claim="' + esc(c.key) + '" data-state="' + esc(c.state) + '"' +
+                (c.state === 'available' ? '' : ' disabled') + '>' + labels[c.state] + '</button>' +
+            '</div>'
+          ).join('') + '</div>' +
+          '<p class="mk-demo-note">优惠券为演示权益，领取记录仅保存在当前浏览器，不涉及真实营销发放。</p>' +
+        '</div>' +
+      '</div>'
+    );
+    const o = overlay();
+    if (!o) return;
+    o.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeOverlay));
+    o.querySelectorAll('[data-claim]').forEach(btn => btn.addEventListener('click', async () => {
+      const key = btn.getAttribute('data-claim');
+      if (btn.getAttribute('data-state') === 'claimed') {
+        closeOverlay();
+        switchSideTab('cart');
+        const box = $('#mkCouponList');
+        if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+      try {
+        const entry = await M.claimCoupon(key);
+        await loadCoupons();
+        renderCoupons(); renderFeeSummary();
+        openCouponCenter();
+        toast('已领取「' + (entry && entry.key ? L.couponOf(entry.key).name : '优惠券') + '」，下单即可使用');
+      } catch (e) { toast(e && e.message || '领取失败'); }
+    }));
   }
 
   function renderAddressBook() {
@@ -768,8 +886,8 @@
     form.addEventListener('submit', async e => {
       e.preventDefault();
       if (!requireLogin()) return;
-      const lines = cartLines();
-      if (!lines.length) { toast('购物车为空'); return; }
+      const lines = selectedCartLines();
+      if (!lines.length) { toast('请先勾选要结算的商品'); return; }
       const shipping = {
         receiver: form.receiver.value.trim(),
         phone: form.phone.value.trim(),
@@ -781,7 +899,10 @@
       const btn = $('#mkCheckoutBtn');
       if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
       const items = lines.map(l => ({ id: l.p.id, name: l.p.name, price: l.p.price, qty: l.qty, image: l.p.image }));
-      const opts = Object.assign(checkoutOptions(), { region: shipping.address });
+      const opts = Object.assign(checkoutOptions(), {
+        region: shipping.address,
+        cartIds: lines.map(l => String(l.p.id))
+      });
       try {
         const order = await M.createOrder(items, cartTotal(), shipping, form.remark.value.trim(), state.delivery, opts);
         await loadProducts(true);
@@ -790,7 +911,7 @@
         state.couponKey = ''; state.usePoints = false;
         const pt = $('#mkPointsUse'); if (pt) pt.checked = false;
         const ins = $('#mkInsurance'); if (ins) ins.checked = false;
-        state.points = M.getPoints ? M.getPoints() : state.points;
+        await loadCoupons();
         renderCoupons(); renderFeeSummary();
         form.reset(); state.formFilled = false; fillFormOnce();
         toast('订单已生成，请在 30 分钟内完成支付');
@@ -800,7 +921,7 @@
       } finally {
         const amt = currentAmount();
         if (btn) btn.textContent = '提交订单 · ' + money(amt.total);
-        if (btn) btn.disabled = !cartLines().length;
+        if (btn) btn.disabled = !selectedCartLines().length;
       }
     });
   }
@@ -969,6 +1090,7 @@
     const events = t.events || [];
     const courier = t.courier || { hotline: L.SERVICE_HOTLINE };
     const milestones = (t.milestones || (L.trackingProgress ? L.trackingProgress(order.status).milestones : []));
+    const route = t.route || (L.buildRoute ? L.buildRoute(order, order.status) : null);
     const exception = t.exception && !t.exception.resolved ? t.exception : null;
     const renderEvents = list => list.map((ev, i) =>
       '<div class="mk-tl-item' + (i === 0 ? ' latest' : '') + '"><span class="mk-tl-dot"></span>' +
@@ -987,6 +1109,14 @@
             (t.signed_by ? ' · 签收人：' + esc(t.signed_by) : '') + '</div>' : '') +
           (milestones.length ? '<div class="mk-milestones">' + milestones.map(m =>
             '<div class="mk-ms ' + esc(m.state) + '"><span></span><small>' + esc(m.label) + '</small></div>').join('') + '</div>' : '') +
+          (route ? '<div class="mk-route-map" id="mkRouteMap">' +
+            '<div class="mk-route-map-head"><div><b>🗺 物流地图轨迹</b><small id="mkMapMode">路线加载中…</small></div>' +
+            '<span class="mk-route-distance">' + esc(route.origin) + ' → ' + esc(route.destination) +
+            ' · 全程约 ' + route.totalKm + ' km · 剩余 ' + route.remainingKm + ' km</span></div>' +
+            '<div class="mk-map-canvas" id="mkMapCanvas"></div>' +
+            '<div class="mk-route-nodes">' + route.nodes.map(n =>
+              '<div class="mk-rn ' + esc(n.state) + '"><span class="mk-rn-dot"></span><div><b>' + esc(n.label) + '</b><small>' + esc(n.desc) + '</small></div></div>'
+            ).join('') + '</div></div>' : '') +
           (exception ? '<div class="mk-track-alert"><b>⚠ ' + esc(exception.title) + '</b><p>' + esc(exception.desc) + '</p>' +
             '<button type="button" class="mk-oa primary" id="mkResolveExc">联系客服处理（演示）</button></div>' : '') +
           (parcels.length > 1 ? '<div class="mk-parcel-tabs" id="mkParcelTabs">' + parcels.map((p, i) =>
@@ -1057,6 +1187,97 @@
         toast('异常已处理，恢复正常派送');
       } catch (e) { toast(e && e.message || '处理失败'); }
     });
+    renderLogisticsMap(route, parcels[activeParcel]);
+  }
+
+  /** 内联 SVG 起终点图标（不引用官方 demo 图片，符合地图合规要求） */
+  function mapMarkerUrl(color, text) {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">' +
+      '<circle cx="14" cy="14" r="12" fill="' + color + '" stroke="#fff" stroke-width="2.5"/>' +
+      '<text x="14" y="18" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" font-family="sans-serif">' + text + '</text></svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  /** 物流地图轨迹：已配置合规地图 Key 时绘制高德底图，否则降级为站点连线示意图 */
+  function renderLogisticsMap(route, parcel) {
+    const box = $('#mkMapCanvas');
+    const mode = $('#mkMapMode');
+    if (!box || !route || !Array.isArray(route.path) || route.path.length < 2) return;
+    const setMode = text => { if (mode && mode.isConnected) mode.textContent = text; };
+    const tracker = global.BalanceMapTracker;
+    const cfg = tracker && tracker.config ? tracker.config() : { ready: false };
+    const parcelTag = parcel ? ' · ' + parcel.parcel_no : '';
+
+    if (cfg.ready && tracker.loadSDK) {
+      if (global.AMap) mountAMap();
+      else {
+        setMode('正在连接高德地图…');
+        tracker.loadSDK(cfg.key, cfg.code).then(ok => {
+          if (!box.isConnected) return;
+          if (ok && global.AMap) mountAMap();
+          else renderRouteSvg(route, parcelTag, setMode);
+        });
+      }
+    } else renderRouteSvg(route, parcelTag, setMode);
+
+    function mountAMap() {
+      try {
+        const AMap = global.AMap;
+        const map = new AMap.Map(box, { zoom: 11, center: route.path[Math.floor(route.path.length / 2)], viewMode: '2D' });
+        state.mapInstance = map;
+        const done = route.path.slice(0, route.activeIndex + 1);
+        if (done.length >= 2) map.add(new AMap.Polyline({ path: done, strokeColor: '#2e9e66', strokeWeight: 5, strokeOpacity: 0.92, lineJoin: 'round' }));
+        const rest = route.path.slice(route.activeIndex);
+        if (rest.length >= 2) map.add(new AMap.Polyline({ path: rest, strokeColor: '#94a39c', strokeWeight: 4, strokeOpacity: 0.8, strokeStyle: 'dashed', lineJoin: 'round' }));
+        route.nodes.forEach((n, i) => {
+          const color = n.state === 'done' ? '#2e9e66' : n.state === 'current' ? '#e07a3f' : '#94a39c';
+          const glyph = i === 0 ? '仓' : i === route.nodes.length - 1 ? '收' : (n.state === 'current' ? '●' : '·');
+          map.add(new AMap.Marker({ position: n.coord, offset: new AMap.Pixel(-14, -14), icon: mapMarkerUrl(color, glyph), title: n.label }));
+        });
+        map.setFitView(null, false, [40, 40, 40, 40]);
+        setMode('高德地图 · GCJ-02 站点路线示意' + parcelTag);
+      } catch (e) {
+        state.mapInstance = null;
+        renderRouteSvg(route, parcelTag, setMode);
+      }
+    }
+  }
+
+  /** 未配置地图 Key 时的轻量路线示意图：仅站点连线，不含地图底图与行政边界 */
+  function renderRouteSvg(route, parcelTag, setMode) {
+    const box = $('#mkMapCanvas');
+    if (!box) return;
+    const pts = route.path;
+    const lngs = pts.map(p => p[0]), lats = pts.map(p => p[1]);
+    const minLng = Math.min.apply(null, lngs), maxLng = Math.max.apply(null, lngs);
+    const minLat = Math.min.apply(null, lats), maxLat = Math.max.apply(null, lats);
+    const w = 680, h = 190, pad = 52;
+    const spanLng = Math.max(0.08, maxLng - minLng), spanLat = Math.max(0.06, maxLat - minLat);
+    const xy = p => [pad + ((p[0] - minLng) / spanLng) * (w - pad * 2), h - pad - ((p[1] - minLat) / spanLat) * (h - pad * 2)];
+    const ps = pts.map(xy);
+    const toLine = arr => arr.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+    const done = ps.slice(0, route.activeIndex + 1);
+    const rest = ps.slice(route.activeIndex);
+    const dots = route.nodes.map((n, i) => {
+      const p = ps[i];
+      const color = n.state === 'done' ? '#2e9e66' : n.state === 'current' ? '#e07a3f' : '#94a39c';
+      const dy = i % 2 === 0 ? -18 : 28;
+      const anchor = p[0] > w - 150 ? 'end' : 'start';
+      const dx = anchor === 'end' ? -12 : 12;
+      return '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + (n.state === 'current' ? 8 : 6) +
+        '" fill="' + color + '" stroke="#fff" stroke-width="2.5"/>' +
+        '<text x="' + (p[0] + dx).toFixed(1) + '" y="' + (p[1] + dy).toFixed(1) + '" text-anchor="' + anchor +
+        '" font-size="12" font-weight="' + (n.state === 'current' ? 700 : 500) + '" fill="var(--ink)">' + esc(n.label) + '</text>';
+    }).join('');
+    const grid = [0.25, 0.5, 0.75].map(f =>
+      '<line x1="' + (w * f).toFixed(0) + '" y1="0" x2="' + (w * f).toFixed(0) + '" y2="' + h + '" stroke="var(--line)" stroke-opacity="0.35" stroke-dasharray="3 6"/>'
+    ).join('');
+    box.innerHTML = '<svg class="mk-route-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="物流站点路线示意图">' +
+      '<rect width="' + w + '" height="' + h + '" fill="var(--bg-alt)" rx="12"/>' + grid +
+      (done.length >= 2 ? '<path d="' + toLine(done) + '" fill="none" stroke="#2e9e66" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>' : '') +
+      (rest.length >= 2 ? '<path d="' + toLine(rest) + '" fill="none" stroke="#94a39c" stroke-width="3" stroke-dasharray="6 6" stroke-linecap="round" stroke-linejoin="round"/>' : '') +
+      dots + '</svg>';
+    setMode('站点路线示意图 · 配置高德 Key 后显示真实底图' + parcelTag);
   }
 
   /** 订单详情弹窗：完整状态、价格明细、支付/配送/售后/退款进度 */
@@ -1301,6 +1522,12 @@
       else if (side) { side.classList.add('mk-flash'); setTimeout(() => side.classList.remove('mk-flash'), 900); }
     });
     $$('.mk-side-tab').forEach(b => b.addEventListener('click', () => switchSideTab(b.getAttribute('data-tab'))));
+    const cartAll = $('#mkCartAll');
+    if (cartAll) cartAll.addEventListener('change', () => setCartAll(!!cartAll.checked));
+    const removeSel = $('#mkCartRemoveSelected');
+    if (removeSel) removeSel.addEventListener('click', removeSelectedCart);
+    const couponCenter = $('#mkCouponCenterBtn');
+    if (couponCenter) couponCenter.addEventListener('click', openCouponCenter);
     const orderSearch = $('#mkOrderSearch');
     if (orderSearch) orderSearch.addEventListener('input', () => { state.orderKeyword = orderSearch.value.trim(); renderOrders(); });
     const addrManage = $('#mkAddrManage');
@@ -1328,7 +1555,7 @@
   async function loadAddresses() {
     try { state.addresses = await M.listAddresses(); }
     catch (e) { state.addresses = []; }
-    state.points = M.getPoints ? M.getPoints() : state.points;
+    await loadCoupons();
     renderAddressBook();
   }
 
@@ -1357,6 +1584,7 @@
     openOrders: () => switchSideTab('orders'),
     openCart: () => switchSideTab('cart'),
     reload: () => loadProducts(true),
-    openCheckout, openTracking, openOrderDetail, openAftersale, openAddressManager
+    openCheckout, openTracking, openOrderDetail, openAftersale, openAddressManager,
+    openCouponCenter, renderLogisticsMap, renderRouteSvg, setCartAll, removeSelectedCart, loadCoupons
   };
 })(window);

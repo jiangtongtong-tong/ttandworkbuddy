@@ -780,6 +780,11 @@
 
             <!-- 购物车 -->
             <div class="mk-side-pane" id="mkCartPane">
+              <div class="mk-cart-toolbar">
+                <label class="mk-check-all"><input type="checkbox" id="mkCartAll" /><span>全选</span></label>
+                <span class="mk-cart-selected-info" id="mkCartSelectedInfo">已选 0 件</span>
+                <button type="button" class="mk-cart-remove-sel" id="mkCartRemoveSelected">删除选中</button>
+              </div>
               <div class="mk-cart-list" id="mkCartList"></div>
               <div class="mk-cart-summary" id="mkCartSummary"></div>
               <form class="mk-checkout-form" id="mkCheckoutForm">
@@ -796,7 +801,7 @@
                 </div>
                 <div class="mk-form-title">配送方式</div>
                 <div class="mk-delivery-options" id="mkDeliveryOptions" role="radiogroup" aria-label="配送方式"></div>
-                <div class="mk-form-title">优惠与积分 <span class="mk-points-balance" id="mkPointsBalance">可用积分 120</span></div>
+                <div class="mk-form-title">优惠与积分 <span class="mk-title-acts"><button type="button" class="mk-coupon-center-btn" id="mkCouponCenterBtn">🎟️ 优惠领取中心</button><span class="mk-points-balance" id="mkPointsBalance">可用积分 120</span></span></div>
                 <div class="mk-coupon-list" id="mkCouponList" role="radiogroup" aria-label="优惠券"></div>
                 <label class="mk-points-row"><input type="checkbox" id="mkPointsUse" /><span>使用积分抵扣（100 积分 = ¥1，最多抵 20%）</span></label>
                 <label class="mk-points-row"><input type="checkbox" id="mkInsurance" /><span>加购运费险 / 保价（¥2.00，退换运费可抵扣）</span></label>

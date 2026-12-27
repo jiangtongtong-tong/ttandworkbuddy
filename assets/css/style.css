@@ -2140,3 +2140,80 @@ body.coach-open .coach-fab { opacity: 0; pointer-events: none; transform: transl
   .mk-dl-eta { padding-left: 0; }
   .mk-panel { max-height: 88vh; overflow-y: auto; }
 }
+
+/* ===== 购物车勾选 / 优惠领取中心 / 物流地图轨迹 ===== */
+.mk-cart-toolbar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 2px 10px; border-bottom: 1px solid var(--line);
+  font-size: 12px; color: var(--ink-2);
+}
+.mk-check-all, .mk-cart-check { display: inline-flex; align-items: center; cursor: pointer; flex: 0 0 auto; }
+.mk-check-all input, .mk-cart-item-check { width: 16px; height: 16px; accent-color: var(--green); cursor: pointer; margin: 0; }
+.mk-check-all span { font-weight: 600; color: var(--ink); margin-left: 4px; }
+.mk-cart-selected-info { flex: 1; font-size: 11px; color: var(--ink-3); }
+.mk-cart-remove-sel { font-size: 11px; color: var(--ink-3); font-weight: 600; }
+.mk-cart-remove-sel:hover:not(:disabled) { color: #c0392b; }
+.mk-cart-remove-sel:disabled { opacity: .4; cursor: not-allowed; }
+.mk-cart-line.unchecked .mk-cart-info, .mk-cart-line.unchecked .mk-cart-sub { opacity: .55; }
+.mk-coupon-center-btn { font-size: 11px; color: var(--green); font-weight: 700; white-space: nowrap; }
+.mk-coupon-center-btn:hover { text-decoration: underline; }
+.mk-coupon-empty { font-size: 11px; color: var(--ink-3); padding: 8px 6px; border: 1px dashed var(--line-2); border-radius: 10px; }
+.mk-link-btn { color: var(--green); font-weight: 700; font-size: 11px; }
+.mk-link-btn:hover { text-decoration: underline; }
+
+.mk-coupon-panel { max-width: 760px; }
+.mk-track-panel { max-width: 640px; }
+.mk-coupon-body { padding: 20px 22px 24px; max-height: 76vh; overflow-y: auto; }
+.mk-cc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; font-size: 13px; }
+.mk-cc-head b { color: var(--green); font-size: 18px; }
+.mk-cc-head small { color: var(--ink-3); font-size: 11px; }
+.mk-cc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.mk-cc-card {
+  display: flex; align-items: center; gap: 12px; padding: 12px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--bg-alt);
+}
+.mk-cc-card.state-claimed { border-color: var(--green); background: rgba(48,178,110,.06); }
+.mk-cc-card.state-used, .mk-cc-card.state-expired { opacity: .55; }
+.mk-cc-val { flex: 0 0 82px; text-align: center; border-right: 1px dashed var(--line-2); padding-right: 8px; color: #d9534f; }
+.mk-cc-val small { font-size: 12px; font-weight: 700; }
+.mk-cc-val b { font-size: 26px; line-height: 1; }
+.mk-cc-val span { display: block; font-size: 10px; color: var(--ink-3); margin-top: 4px; }
+.mk-cc-info { flex: 1; min-width: 0; }
+.mk-cc-info b { font-size: 13px; }
+.mk-cc-info p { font-size: 11px; color: var(--ink-2); margin: 2px 0; }
+.mk-cc-info small { font-size: 10px; color: var(--ink-3); }
+.mk-cc-btn {
+  flex: 0 0 auto; padding: 7px 12px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  background: var(--green); color: #fff;
+}
+.mk-cc-btn:disabled { background: var(--line); color: var(--ink-3); cursor: default; }
+.mk-cc-card.state-claimed .mk-cc-btn { background: var(--accent); color: #fff; cursor: pointer; }
+
+.mk-route-map { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin: 14px 0; }
+.mk-route-map-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 11px 14px; background: var(--bg-alt); border-bottom: 1px solid var(--line);
+}
+.mk-route-map-head b { font-size: 13px; display: block; }
+.mk-route-map-head small { font-size: 10px; color: var(--ink-3); }
+.mk-route-distance { font-size: 11px; color: var(--ink-2); }
+.mk-map-canvas { width: 100%; height: 200px; background: var(--bg-alt); overflow: hidden; }
+.mk-route-svg { display: block; width: 100%; height: 100%; }
+.mk-route-nodes { display: flex; gap: 10px; overflow-x: auto; padding: 12px 14px; }
+.mk-rn { flex: 1 0 118px; display: flex; align-items: flex-start; gap: 7px; font-size: 11px; color: var(--ink-3); }
+.mk-rn-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line-2); margin-top: 4px; flex: 0 0 auto; }
+.mk-rn.done .mk-rn-dot { background: var(--green); }
+.mk-rn.current .mk-rn-dot { background: #e07a3f; box-shadow: 0 0 0 3px rgba(224,122,63,.18); }
+.mk-rn b { display: block; color: var(--ink-2); font-size: 11px; }
+.mk-rn.current b, .mk-rn.done b { color: var(--ink); }
+.mk-rn small { font-size: 10px; color: var(--ink-3); }
+
+[data-theme="dark"] .mk-cart-toolbar,
+[data-theme="dark"] .mk-route-map-head { background: rgba(255,255,255,.03); }
+[data-theme="dark"] .mk-route-map { background: rgba(255,255,255,.02); }
+
+@media (max-width: 640px) {
+  .mk-cc-grid { grid-template-columns: 1fr; }
+  .mk-route-distance { font-size: 10px; }
+  .mk-map-canvas { height: 170px; }
+}

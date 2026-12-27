@@ -268,4 +268,75 @@ describe('运动集市 · 支付倒计时、分期、异常件与售后', () => 
     });
     assert.match(m.canApplyAftersale(oldCompleted, Date.now()), /7 天/);
   });
+
+  test('购物车勾选：全选、部分选择与切换', () => {
+    const m = L();
+    const lines = [{ id: 1 }, { id: 2 }, { id: 3 }];
+    const all = m.cartSelection(lines, null);
+    assert.equal(all.allSelected, true);
+    assert.equal(all.count, 3);
+    assert.equal(m.selectedCartLines(lines, ['1', '3']).map(l => l.id).join(','), '1,3');
+    const partial = m.cartSelection(lines, ['2']);
+    assert.equal(partial.someSelected, true);
+    assert.equal(partial.allSelected, false);
+    assert.equal(m.toggleCartSelection(['1', '2'], '1', ['1', '2', '3']).join(','), '2');
+    assert.equal(m.toggleCartSelection(['2'], '3', ['1', '2', '3']).join(','), '2,3');
+    assert.equal(m.cartSelection(lines, ['2', '99']).count, 1);
+  });
+
+  test('优惠领取中心：领取、限领、有效期与类目限制', () => {
+    const m = L();
+    const now = 1700000000000;
+    const list = m.couponCenterList([], now);
+    assert.equal(list.length, 7);
+    assert.ok(list.every(c => c.state === 'available'));
+    const claim = m.claimCoupon('RUN20', [], now);
+    assert.equal(claim.ok, true);
+    assert.equal(claim.entry.expires_at, new Date(now + 7 * 24 * 3600 * 1000).toISOString());
+    const twice = m.claimCoupon('RUN20', claim.owned, now);
+    assert.equal(twice.ok, true); // 限领 2 张
+    const third = m.claimCoupon('RUN20', twice.owned, now);
+    assert.equal(third.ok, false);
+    assert.match(third.reason, /限领/);
+    const used = [{ key: 'RUN20', used: true }];
+    assert.equal(m.couponCenterList(used, now).find(c => c.key === 'RUN20').state, 'used');
+    const expired = [{ key: 'RUN20', expires_at: new Date(now - 1000).toISOString() }];
+    assert.equal(m.couponCenterList(expired, now).find(c => c.key === 'RUN20').state, 'expired');
+    const owned = [{ key: 'RUN20', expires_at: new Date(now + 3600000).toISOString() }];
+    const hit = m.availableCoupons(200, 'sf', { owned, categories: ['equipment'], now });
+    assert.ok(hit.usable.some(c => c.key === 'RUN20' && c.amount === 20));
+    const miss = m.availableCoupons(200, 'sf', { owned, categories: ['nutrition'], now });
+    assert.equal(miss.usable.length, 0);
+    assert.match(miss.unusable[0].reason, /不适用/);
+    assert.equal(m.calcOrderAmount(200, 'sf', { couponKey: 'RUN20', owned, now }).total, 180); // 满 199 免运费，再减 20 券
+  });
+
+  test('物流地图轨迹：GCJ-02 站点路线、阶段进度与剩余里程', () => {
+    const m = L();
+    const order = {
+      order_no: 'SMROUTE', subtotal: 260,
+      items: [{ id: 1, name: '跑鞋', qty: 1 }],
+      shipping: { delivery: 'sf', address: '北京市朝阳区建国路 88 号' }
+    };
+    const dest = m.destinationOf('北京市朝阳区建国路 88 号');
+    assert.equal(dest.city, '北京');
+    assert.equal(dest.coord[0] > 115 && dest.coord[1] > 39, true);
+    const pending = m.buildTracking(order, 'pending');
+    assert.equal(pending.route.activeIndex, 0);
+    assert.equal(pending.route.nodes[0].state, 'current');
+    assert.equal(pending.route.path[0].join(','), m.ROUTE_ORIGIN.coord.join(','));
+    const shipped = m.buildTracking(Object.assign({}, order, {
+      shipping: Object.assign({}, order.shipping, { tracking: pending })
+    }), 'shipped');
+    assert.equal(shipped.route.activeIndex, 1);
+    assert.ok(shipped.route.remainingKm > 0 && shipped.route.totalKm >= shipped.route.remainingKm);
+    assert.equal(shipped.route.nodes[0].state, 'done');
+    const delivered = m.buildTracking(Object.assign({}, order, {
+      shipping: Object.assign({}, order.shipping, { tracking: shipped })
+    }), 'completed');
+    assert.equal(delivered.route.progress, 1);
+    assert.equal(delivered.route.remainingKm, 0);
+    assert.equal(delivered.route.nodes[delivered.route.nodes.length - 1].state, 'current');
+    assert.ok(delivered.route.destination.includes('北京'));
+  });
 });

@@ -127,6 +127,8 @@ describe('运动集市 · 精细化交易 UI', () => {
     t.state.products = [{ id: 1, name: '轻量跑鞋', price: 240, stock: 10 }];
     t.state.cart = [{ product_id: 1, quantity: 1 }];
     t.state.delivery = 'sf';
+    c.BalanceMarketCloud.claimCoupon('SPORT30');
+    t.state.myCoupons = c.BalanceMarketCloud.getMyCoupons();
     t.state.couponKey = 'SPORT30';
     t.state.usePoints = true;
     t.state.points = 1000;
@@ -195,5 +197,66 @@ describe('运动集市 · 精细化交易 UI', () => {
     assert.ok(pay.includes('模拟支付通道异常') && pay.includes('查看完整价格明细'));
     t.openPaymentResult(pending, pending.shipping.payment, true);
     assert.ok(c.document.querySelector('#mkOverlay').innerHTML.includes('支付未完成'));
+  });
+
+  test('优惠领取中心：领券后可用，支付成功后核销', async () => {
+    const c = ctx();
+    const M = c.BalanceMarketCloud;
+    assert.equal(M.getMyCoupons().length, 0);
+    const entry = M.claimCoupon('WEEKEND10');
+    assert.equal(entry.key, 'WEEKEND10');
+    assert.throws(() => M.claimCoupon('WEEKEND10'), /限领/);
+    const order = await M.createOrder(items, 270, shipping, '', 'sf', { couponKey: 'WEEKEND10' });
+    assert.equal(order.discount, 10);
+    assert.equal(M.getMyCoupons()[0].used, false); // 未支付前不核销
+    await M.payOrder(order.order_no, 'wechat');
+    assert.equal(M.getMyCoupons()[0].used, true);
+  });
+
+  test('购物车勾选结算：仅结算勾选项并保留未勾选商品', async () => {
+    const c = ctx();
+    const M = c.BalanceMarketCloud;
+    const t = c.__marketTest;
+    t.state.products = [
+      { id: 1, name: '轻量跑鞋', price: 150, stock: 10 },
+      { id: 2, name: '可调哑铃', price: 120, stock: 10 }
+    ];
+    await M.setCartItem(1, 1);
+    await M.setCartItem(2, 1);
+    await t.refreshCart();
+    assert.equal(t.cartTotal(), 270);
+    await M.setCartSelected(['1']);
+    await t.refreshCart();
+    assert.equal(t.cartTotal(), 150);
+    assert.ok(c.document.querySelector('#mkCartList').innerHTML.includes('mk-cart-item-check'));
+    const order = await M.createOrder([{ id: 1, name: '轻量跑鞋', price: 150, qty: 1 }], 150, shipping, '', 'sf', { cartIds: ['1'] });
+    assert.equal(order.total, 162);
+    const left = await M.getCart();
+    assert.equal(left.length, 1);
+    assert.equal(left[0].product_id, 2);
+  });
+
+  test('领券中心弹窗与物流地图轨迹渲染', () => {
+    const c = ctx();
+    const M = c.BalanceMarketCloud;
+    const t = c.__marketTest;
+    M.claimCoupon('SPORT30');
+    t.state.myCoupons = M.getMyCoupons();
+    t.openCouponCenter();
+    const cc = c.document.querySelector('#mkOverlay').innerHTML;
+    assert.ok(cc.includes('优惠领取中心') && cc.includes('跑步装备券') && cc.includes('立即领取'));
+
+    const order = {
+      order_no: 'SMUI11', status: 'shipped', subtotal: 240, fee: 12, total: 240,
+      items: [{ id: 1, name: '轻量跑鞋', price: 120, qty: 2 }],
+      shipping: Object.assign({}, shipping, {
+        delivery: 'sf', fee: 12,
+        events: [{ title: '派送中', desc: '派送中', time: '2026-12-27T11:00:00Z' }]
+      })
+    };
+    t.openTracking(order);
+    const track = c.document.querySelector('#mkOverlay').innerHTML;
+    assert.ok(track.includes('物流地图轨迹') && track.includes('杭州自营仓') && track.includes('派送网点'));
+    assert.ok(c.document.querySelector('#mkMapCanvas').innerHTML.includes('<svg'));
   });
 });

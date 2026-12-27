@@ -1,6 +1,6 @@
 {
   "name": "balance-fat-loss-platform",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "balance - 减脂健康管理平台（专属计划 / AI 菜谱 / 今日总览 / 饮水 / 收藏购物清单 / 每周报告 / 运动轨迹 / 社区 / 运动集市 / 可选后端）",
   "scripts": {
