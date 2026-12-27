@@ -1,8 +1,7 @@
-# balance CI 工作流模板（零第三方依赖，不执行 npm install）
-# 启用方式：使用具备 workflow scope 的 GitHub 凭据，将本文件复制为
-#           .github/workflows/ci.yml 并推送即可自动在 push / PR 时运行。
-# 当前仓库自动化凭据权限为 gist, read:org, repo（无 workflow scope），
-# 因此以模板形式提供，本地可直接按相同命令复跑全部检查。
+# balance CI 工作流模板（最终版，零第三方依赖，不执行 npm install）
+# 启用方式：具备 workflow scope 的维护者执行
+#   cp .github/ci-workflow.yml .github/workflows/ci.yml && git add -A && git commit && git push
+# push 到 main / 发起 PR 时自动运行。
 name: balance CI
 
 on:
@@ -11,7 +10,6 @@ on:
   pull_request:
     branches: [main]
 
-# 零第三方依赖：不执行 npm install，仅使用 GitHub Actions 自带 Node.js。
 permissions:
   contents: read
 
@@ -38,8 +36,16 @@ jobs:
       - name: 前端单元测试
         run: npm test
 
-      - name: V8 行覆盖率（阈值 50%）
-        run: npm run test:coverage
+      - name: V8 行覆盖率（阈值 50%）并生成报告文件
+        run: |
+          set -o pipefail
+          npm run test:coverage | tee coverage-report.txt
+
+      - name: 上传覆盖率报告 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage-report.txt
 
       - name: 可选后端单元测试
         run: npm run test:server

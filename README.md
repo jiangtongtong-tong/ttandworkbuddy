@@ -101,7 +101,7 @@ npm run security:scan   # 生成 SAST/SCA/密钥/提示词注入四项扫描报�
 npm run count:lines     # 按评审口径统计有效代码行数
 ```
 
-CI 配置以 `.github/ci-workflow.yml` 模板提供；使用具备 `workflow` scope 的 GitHub 凭据将其复制为 `.github/workflows/ci.yml` 推送即可启用（Node 18/20 矩阵，不执行 `npm install`）。
+CI 配置以 `.github/ci-workflow.yml` 最终版模板提供（Node 18/20 矩阵，语法检查、前后端测试、覆盖率 50% 门禁与 Artifact 上传、密钥检测、四合一安全扫描、有效行统计，不执行 `npm install`）；使用具备 `workflow` scope 的维护者将其复制为 `.github/workflows/ci.yml` 推送即可启用。
 
 ## 4. 使用示例
 

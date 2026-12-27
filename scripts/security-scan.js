@@ -20,7 +20,7 @@ const { execFileSync, spawnSync } = require('node:child_process');
 const ROOT = path.resolve(__dirname, '..');
 const OUT_DIR = path.join(ROOT, 'security');
 const TOOL = 'balance security-scan';
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 
 const SCAN_EXT = new Set(['.js', '.mjs', '.cjs', '.html', '.css', '.json', '.mdc', '.py']);
 const EXCLUDE_RE = /(^|\/)(node_modules|dist|build|vendor|\.git)(\/|$)/;
@@ -339,9 +339,9 @@ function main() {
     '',
     `引擎：AI 上下文与用户输入边界审计；识别到 ${prompt.files.length} 个涉及提示词/大模型的文件，执行 ${prompt.checks.length} 项边界检查。`,
     '',
-    '| 文件 | 检查项 | 结果 |',
+    '| 位置 | 检查项 | 结果 |',
     '| --- | --- | --- |',
-    ...(prompt.checks.length ? prompt.checks.map(c => `| ${esc(c.file)} | ${esc(c.item)} | ${c.passed ? '通过' : '需加固'} |`) : ['| 未发现 AI 提示词处理文件 | — | — |']),
+    ...(prompt.checks.length ? prompt.checks.map(c => `| ${esc(c.file)}${c.line ? ':' + c.line : ''} | ${esc(c.item)} | ${c.passed ? '通过' : '需加固'} |`) : ['| 未发现 AI 提示词处理文件 | — | — |']),
     '',
     table(prompt.findings),
     '',
