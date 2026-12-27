@@ -478,46 +478,48 @@
           <div class="community-topics"><span>🥗 今日轻食</span><span>💪 增肌餐盘</span><span>🔥 坚持日记</span></div>
         </div>
         <div class="community-hero-side">
-          <button type="button" class="btn-dark note-entry-btn" data-focus="postText">✎ 写一条饮食笔记</button>
+          <button type="button" class="btn-dark note-entry-btn" data-focus="postText" data-compose="food">✎ 写一篇饮食笔记</button>
           <p class="community-sync-note">☁️ 云端同步 · 只公开你主动发布的内容</p>
         </div>
       </div>
-      <div class="community-layout">
-        <form class="post-composer reveal" id="postForm">
-          <div class="composer-head">
-            <span class="composer-icon">🍽️</span>
-            <div><h3>分享这一餐</h3><p>记录一餐，也记录一份好心情</p></div>
-          </div>
-          <div class="composer-login-hint" id="postLoginHint" hidden></div>
-          <label class="upload-zone" id="postUploadZone">
-            <input type="file" id="postImage" class="file-input-native" accept="image/*" aria-label="选择餐食照片" />
-            <span class="upload-icon">＋</span>
-            <span id="postUploadText">添加餐食照片（可选）</span>
-          </label>
-          <img id="postPreview" class="post-preview" alt="预览" hidden />
-          <textarea id="postText" rows="3" placeholder="今天吃了什么？分享你的心情和心得…"></textarea>
-          <div class="composer-row">
-            <select id="postGoal" aria-label="目标标签">
-              <option value="减脂">减脂</option>
-              <option value="增肌">增肌</option>
-              <option value="塑形">塑形</option>
-            </select>
-            <button type="submit" class="btn-dark">发布动态</button>
-          </div>
-          <p class="form-note">☁️ 云端共享：所有登录用户可见；照片上传到云存储，不占用你的浏览器空间。</p>
-        </form>
-
-        <div class="community-main reveal">
-          <div class="feed-toolbar" id="foodFeedTabs">
-            <div class="feed-tabs">
+      <div class="community-layout cf-layout">
+        <aside class="cf-side reveal" id="foodSidebar"></aside>
+        <div class="community-main cf-main reveal" id="foodMain">
+          <div class="cf-topic-strip" id="foodTopicStrip" aria-label="热门话题"></div>
+          <div class="cf-bar">
+            <div class="feed-tabs cf-tabs" id="foodFeedTabs" role="tablist">
               <button type="button" class="feed-tab active" data-filter="all">全部动态</button>
               <button type="button" class="feed-tab" data-filter="减脂">减脂</button>
               <button type="button" class="feed-tab" data-filter="增肌">增肌</button>
               <button type="button" class="feed-tab" data-filter="塑形">塑形</button>
             </div>
-            <span class="feed-count" id="foodFeedCount"></span>
+            <div class="cf-bar-right">
+              <label class="cf-search"><span aria-hidden="true">🔍</span><input type="search" id="foodSearch" placeholder="搜索笔记、话题或作者" aria-label="搜索饮食笔记" /></label>
+              <select id="foodSort" class="cf-sort" aria-label="排序方式">
+                <option value="latest">最新发布</option>
+                <option value="hot">最热优先</option>
+                <option value="featured">精华精选</option>
+                <option value="following">只看关注</option>
+              </select>
+            </div>
           </div>
-          <div class="feed" id="feed"></div>
+          <div class="cf-subbar">
+            <div class="cf-views" id="foodViews">
+              <button type="button" class="cf-view active" data-view="all">发现</button>
+              <button type="button" class="cf-view" data-view="mine">我的发布</button>
+              <button type="button" class="cf-view" data-view="saved">我的收藏</button>
+              <button type="button" class="cf-view" data-view="following">我的关注</button>
+            </div>
+            <div class="cf-subbar-right">
+              <div class="cf-layout-switch" id="foodLayout">
+                <button type="button" class="cf-layout-btn active" data-layout="grid" title="瀑布流视图">▦</button>
+                <button type="button" class="cf-layout-btn" data-layout="list" title="论坛列表视图">☰</button>
+              </div>
+              <span class="feed-count" id="foodFeedCount"></span>
+            </div>
+          </div>
+          <div class="feed cf-grid" id="feed"></div>
+          <button type="button" class="cf-more" id="foodLoadMore" hidden>加载更多笔记</button>
         </div>
       </div>
     </section>
@@ -657,65 +659,48 @@
           <div class="community-topics"><span>🙋 运动答疑</span><span>💡 经验心得</span><span>🏃 打卡晒单</span></div>
         </div>
         <div class="community-hero-side">
-          <button type="button" class="btn-dark note-entry-btn" data-focus="sportPostText">✎ 写一篇运动笔记</button>
+          <button type="button" class="btn-dark note-entry-btn" data-focus="sportPostText" data-compose="sport">✎ 写一篇运动笔记</button>
           <p class="community-sync-note">☁️ 云端同步 · 轨迹坐标永不公开</p>
         </div>
       </div>
-      <div class="community-layout">
-        <form class="post-composer reveal" id="sportPostForm">
-          <div class="composer-head">
-            <span class="composer-icon">🏃</span>
-            <div><h3>发个运动动态</h3><p>把今天的汗水，变成大家的动力</p></div>
-          </div>
-          <div class="composer-login-hint" id="sportPostLoginHint" hidden></div>
-          <div class="form-row">
-            <label>分类
-              <div class="seg" id="sportCategorySeg">
-                <button type="button" class="seg-opt active" data-val="help">🙋 求助</button>
-                <button type="button" class="seg-opt" data-val="tip">💡 心得</button>
-                <button type="button" class="seg-opt" data-val="share">🏃 打卡分享</button>
-              </div>
-            </label>
-          </div>
-          <div class="form-row two">
-            <label>运动项目
-              <select id="sportPostType">
-                <option value="跑步">跑步</option>
-                <option value="慢走">慢走</option>
-                <option value="骑行">骑行</option>
-                <option value="力量训练">力量训练</option>
-                <option value="瑜伽">瑜伽</option>
-                <option value="其他">其他</option>
-              </select>
-            </label>
-            <label>关联最近打卡
-              <select id="sportPostLog"><option value="">不关联</option></select>
-            </label>
-          </div>
-          <label class="upload-zone" id="sportPostUploadZone">
-            <input type="file" id="sportPostImage" class="file-input-native" accept="image/*" aria-label="选择运动照片" />
-            <span class="upload-icon">＋</span>
-            <span id="sportPostUploadText">添加运动照片（可选）</span>
-          </label>
-          <img id="sportPostPreview" class="post-preview" alt="预览" hidden />
-          <div class="form-row">
-            <label>内容 <textarea id="sportPostText" rows="4" placeholder="说说你的问题、心得，或者这次运动的感受…"></textarea></label>
-          </div>
-          <button type="submit" class="btn-dark btn-block">发布到运动社区</button>
-          <p class="form-note">☁️ 云端共享：照片上传到云存储；只分享汇总数据，不会公开你的位置轨迹。</p>
-        </form>
-
-        <div class="community-main sport-feed-wrap reveal">
-          <div class="feed-toolbar">
-            <div class="feed-tabs" id="sportFeedTabs">
+      <div class="community-layout cf-layout">
+        <aside class="cf-side reveal" id="sportSidebar"></aside>
+        <div class="community-main cf-main sport-feed-wrap reveal" id="sportMain">
+          <div class="cf-topic-strip" id="sportTopicStrip" aria-label="热门话题"></div>
+          <div class="cf-bar">
+            <div class="feed-tabs cf-tabs" id="sportFeedTabs" role="tablist">
               <button type="button" class="feed-tab active" data-filter="all">全部</button>
               <button type="button" class="feed-tab" data-filter="help">🙋 求助</button>
               <button type="button" class="feed-tab" data-filter="tip">💡 心得</button>
               <button type="button" class="feed-tab" data-filter="share">🏃 打卡分享</button>
             </div>
-            <span class="feed-count" id="sportFeedCount"></span>
+            <div class="cf-bar-right">
+              <label class="cf-search"><span aria-hidden="true">🔍</span><input type="search" id="sportSearch" placeholder="搜索笔记、话题或作者" aria-label="搜索运动笔记" /></label>
+              <select id="sportSort" class="cf-sort" aria-label="排序方式">
+                <option value="latest">最新发布</option>
+                <option value="hot">最热优先</option>
+                <option value="featured">精华精选</option>
+                <option value="following">只看关注</option>
+              </select>
+            </div>
           </div>
-          <div class="feed" id="sportFeed"></div>
+          <div class="cf-subbar">
+            <div class="cf-views" id="sportViews">
+              <button type="button" class="cf-view active" data-view="all">发现</button>
+              <button type="button" class="cf-view" data-view="mine">我的发布</button>
+              <button type="button" class="cf-view" data-view="saved">我的收藏</button>
+              <button type="button" class="cf-view" data-view="following">我的关注</button>
+            </div>
+            <div class="cf-subbar-right">
+              <div class="cf-layout-switch" id="sportLayout">
+                <button type="button" class="cf-layout-btn active" data-layout="grid" title="瀑布流视图">▦</button>
+                <button type="button" class="cf-layout-btn" data-layout="list" title="论坛列表视图">☰</button>
+              </div>
+              <span class="feed-count" id="sportFeedCount"></span>
+            </div>
+          </div>
+          <div class="feed cf-grid" id="sportFeed"></div>
+          <button type="button" class="cf-more" id="sportLoadMore" hidden>加载更多笔记</button>
         </div>
       </div>
     </section>
@@ -985,6 +970,10 @@
   <!-- 运动集市浮层 -->
   <div class="mk-overlay" id="mkOverlay" hidden></div>
 
+  <!-- 社区论坛浮层：笔记详情 / 发布器 -->
+  <div class="cf-overlay" id="cfDetailOverlay" hidden></div>
+  <div class="cf-overlay" id="cfComposerOverlay" hidden></div>
+
   <!-- 云服务 SDK（本地打包，免密钥大模型调用，用于拍照 AI 识别） -->
   <script src="assets/js/workbuddy-cloud-sdk.js"></script>
   <script src="assets/js/cloud-config.js"></script>
@@ -992,11 +981,13 @@
   <script src="assets/js/engine.js"></script>
   <script src="assets/js/store.js"></script>
   <script src="assets/js/community-cloud.js"></script>
+  <script src="assets/js/community-forum-logic.js"></script>
   <script src="assets/js/map-tracker.js"></script>
   <script src="assets/js/wellness.js"></script>
   <script src="assets/js/market-logistics.js"></script>
   <script src="assets/js/market-cloud.js"></script>
   <script src="assets/js/app.js"></script>
+  <script src="assets/js/community-forum-ui.js"></script>
   <script src="assets/js/market-ui.js"></script>
   <script src="assets/js/coach-ui.js"></script>
 </body>

@@ -28,7 +28,11 @@
     BADGES: 'balance_badges',
     CUSTOM_FOODS: 'balance_custom_foods',
     MEAL_TEMPLATES: 'balance_meal_templates',
-    BODY_METRICS: 'balance_body_metrics'
+    BODY_METRICS: 'balance_body_metrics',
+    FORUM_FOLLOWING: 'balance_forum_following',
+    FORUM_SAVED: 'balance_forum_saved',
+    FORUM_COMMENT_LIKES: 'balance_forum_comment_likes',
+    FORUM_DRAFT: 'balance_forum_draft'
   };
 
   const SCHEMA_VERSION = 1;
@@ -249,6 +253,61 @@
       }
       write(isSport ? KEY.SPORT_POSTS : KEY.POSTS, posts);
       return posts;
+    },
+
+    // ---- 社区论坛增强状态（按用户隔离，容量受限）----
+    getFollowing() {
+      const list = read(this._userKey(KEY.FORUM_FOLLOWING), []);
+      return Array.isArray(list) ? list.slice(0, 200) : [];
+    },
+    toggleFollow(author) {
+      const name = String(author || '').trim().slice(0, 40);
+      if (!name) return this.getFollowing();
+      const list = this.getFollowing();
+      const idx = list.indexOf(name);
+      if (idx >= 0) list.splice(idx, 1);
+      else { list.unshift(name); if (list.length > 200) list.length = 200; }
+      write(this._userKey(KEY.FORUM_FOLLOWING), list);
+      return list;
+    },
+    getBookmarks() {
+      const list = read(this._userKey(KEY.FORUM_SAVED), []);
+      return Array.isArray(list) ? list.slice(0, 300) : [];
+    },
+    toggleBookmark(postId) {
+      const id = String(postId || '');
+      if (!id) return this.getBookmarks();
+      const list = this.getBookmarks();
+      const idx = list.indexOf(id);
+      if (idx >= 0) list.splice(idx, 1);
+      else { list.unshift(id); if (list.length > 300) list.length = 300; }
+      write(this._userKey(KEY.FORUM_SAVED), list);
+      return list;
+    },
+    getCommentLikes() {
+      const list = read(this._userKey(KEY.FORUM_COMMENT_LIKES), []);
+      return Array.isArray(list) ? list.slice(0, 500) : [];
+    },
+    toggleCommentLike(key) {
+      const k = String(key || '').slice(0, 120);
+      if (!k) return this.getCommentLikes();
+      const list = this.getCommentLikes();
+      const idx = list.indexOf(k);
+      if (idx >= 0) list.splice(idx, 1);
+      else { list.unshift(k); if (list.length > 500) list.length = 500; }
+      write(this._userKey(KEY.FORUM_COMMENT_LIKES), list);
+      return list;
+    },
+    getForumDraft(board) {
+      const all = read(this._userKey(KEY.FORUM_DRAFT), {});
+      return (all && all[board]) || null;
+    },
+    setForumDraft(board, draft) {
+      const all = read(this._userKey(KEY.FORUM_DRAFT), {}) || {};
+      if (!draft || !String(draft.text || '').trim() && !draft.image) delete all[board];
+      else all[board] = { text: String(draft.text || '').slice(0, 1000), title: String(draft.title || '').slice(0, 40), tags: (draft.tags || []).slice(0, 6), at: Date.now() };
+      write(this._userKey(KEY.FORUM_DRAFT), all);
+      return all[board] || null;
     },
 
     // ---- 运动打卡日志（个人，按用户隔离，仅本地）----

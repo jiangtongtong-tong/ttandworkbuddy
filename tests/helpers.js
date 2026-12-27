@@ -36,6 +36,8 @@ const SOURCE_ORDER = [
  * 且加载时带 DOM 副作用，因此默认不加载；仅在 loadExtras 时追加，避免影响既有测试。
  */
 const EXTRA_SOURCE_ORDER = [
+  'community-forum-logic.js',
+  'community-forum-ui.js',
   'market-logistics.js',
   'market-cloud.js',
   'market-ui.js',
@@ -220,6 +222,15 @@ function createContext(options = {}) {
         [
           '  global.__marketCloudTest = { localMode, localRead, localWrite, localName, unwrap, num };',
           '  global.BalanceMarketCloud = Market;'
+        ].join('\n')
+      );
+    }
+    if (options.exposeInternals && file === 'community-forum-ui.js') {
+      code = code.replace(
+        '  global.BalanceCommunityForumUI = {',
+        [
+          '  global.__forumTest = { state, cardHTML, detailHTML, commentsHTML, sidebarHTML, topicStripHTML, renderBoard, setTag, setView, setCategory, initBoard, bindGlobal, openComposer, openDetail, closeDetail, closeComposer, onReaction, submitComment, submitComposer, syncLogs };',
+          '  global.BalanceCommunityForumUI = {'
         ].join('\n')
       );
     }

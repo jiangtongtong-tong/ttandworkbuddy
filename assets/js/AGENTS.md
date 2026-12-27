@@ -12,15 +12,17 @@
 | `engine.js` | 营养规则引擎 | data |
 | `store.js` | 存储与本地账号 | data（种子数据） |
 | `community-cloud.js` | 社区云同步 | SDK + config |
+| `community-forum-logic.js` | 社区论坛纯逻辑（话题/榜单/筛选/楼中楼） | 无 DOM；数据由调用方传入 |
 | `map-tracker.js` | 高德地图轨迹 | 高德 SDK（可选） |
 | `wellness.js` | 饮水/食材/周报纯计算 | 无 DOM；数据由 app/store 传入 |
 | `market-cloud.js` | 运动集市云/本地数据层（商品/购物车/订单/评价） | community-cloud（客户端）、store（本地账号名） |
 | `app.js` | 主控与 UI | 以上全部 |
+| `community-forum-ui.js` | 社区论坛 UI（瀑布流/侧栏/详情/发布器） | community-forum-logic、community-cloud、store、app（覆盖社区渲染入口） |
 | `market-ui.js` | 运动集市 UI（分类/搜索/购物车/下单/评价） | market-cloud、community-cloud、app（包装 goPage） |
 | `coach-ui.js` | AI 教练自由对话 | community-cloud（LLM）、config、store、app（包装 goPage） |
 | `local-config.example.js` | 高德密钥配置模板（占位符） | 无；复制为 `local-config.js`（gitignore）后生效 |
 
-所有文件都是 `(function (global) { ... })(window)` 形式的 IIFE，末尾挂 `global.BalanceXxx`。新增模块必须沿用该模式，并在 `index.html` 中按依赖顺序引入。`market-ui.js` / `coach-ui.js` 通过包装 `BalanceApp.goPage` 接入，必须排在 `app.js` 之后。
+所有文件都是 `(function (global) { ... })(window)` 形式的 IIFE，末尾挂 `global.BalanceXxx`。新增模块必须沿用该模式，并在 `index.html` 中按依赖顺序引入。`community-forum-ui.js` 覆盖社区渲染入口，`market-ui.js` / `coach-ui.js` 通过包装 `BalanceApp.goPage` 接入，三者必须排在 `app.js` 之后。
 
 ## 2. engine.js 规约
 

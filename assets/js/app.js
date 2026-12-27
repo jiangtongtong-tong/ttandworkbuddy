@@ -60,7 +60,8 @@
       owner_name: p.author || 'balance 用户', owner_id: '',
       category: board === 'food' ? (p.goal || p.category || '') : (p.category || ''),
       sport: p.sport || '', text: p.text || '', emoji: p.emoji || '',
-      stats: p.stats || null,
+      stats: p.stats || ((p.title || p.tags || p.kcal != null)
+        ? { title: p.title || '', tags: p.tags || [], kcal: p.kcal != null ? p.kcal : undefined } : null),
       image_path: String(p.image_path || '').indexOf('local:') === 0 ? p.image_path : (String(p.image_path || '').indexOf('data:') === 0 ? p.image_path : ''),
       time: p.time || '', created_at: '', offline: true,
       seed_likes: Number(p.likes) || 0,
@@ -2976,9 +2977,13 @@
     shareTrack(entry) {
       pendingShare = { text: `刚完成${entry.typeLabel} ${entry.distance} km，用时 ${entry.duration || entry.minutes + ' 分钟'}，平均 ${entry.avgSpeed} km/h，消耗约 ${entry.kcal} kcal。`, type: entry.typeLabel };
       this.goPage('sport-community');
-      $('#sportPostText').value = pendingShare.text;
-      $('#sportPostType').value = pendingShare.type;
-      $$('#sportCategorySeg .seg-opt').forEach(b => b.classList.toggle('active', b.getAttribute('data-val') === 'share'));
+      if (global.BalanceCommunityForumUI && global.BalanceCommunityForumUI.openComposer) {
+        global.BalanceCommunityForumUI.openComposer('sport', { text: pendingShare.text, category: 'share', sport: pendingShare.type });
+      } else {
+        const t = $('#sportPostText'), ty = $('#sportPostType');
+        if (t) t.value = pendingShare.text;
+        if (ty) ty.value = pendingShare.type;
+      }
       pendingShare = null;
     },
 
@@ -3015,11 +3020,15 @@
         this.showToast('已删除');
       }));
 
-      const sel = $('#sportPostLog');
-      if (sel) {
-        sel.innerHTML = '<option value="">不关联</option>' + logs.slice(0, 10).map(e =>
-          `<option value="${esc(e.id)}">${esc(e.date)} ${esc(e.typeLabel || '运动')} ${esc(e.minutes || 0)} 分钟</option>`
-        ).join('');
+      if (global.BalanceCommunityForumUI && global.BalanceCommunityForumUI.syncLogs) {
+        global.BalanceCommunityForumUI.syncLogs(logs);
+      } else {
+        const sel = $('#sportPostLog');
+        if (sel) {
+          sel.innerHTML = '<option value="">不关联</option>' + logs.slice(0, 10).map(e =>
+            `<option value="${esc(e.id)}">${esc(e.date)} ${esc(e.typeLabel || '运动')} ${esc(e.minutes || 0)} 分钟</option>`
+          ).join('');
+        }
       }
       this.syncAchievements();
     },
@@ -3137,6 +3146,8 @@
     }
   };
 
+  App.validateImageFile = validateImageFile;
+  App.readCompressedImage = readCompressedImage;
   global.BalanceApp = App;
   document.addEventListener('DOMContentLoaded', () => App.init());
 })(window);
