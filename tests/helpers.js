@@ -227,7 +227,7 @@ function createContext(options = {}) {
       code = code.replace(
         '  global.BalanceMarketUI = {',
         [
-          '  global.__marketTest = { esc, money, productEmoji, visibleProducts, cartLines, cartTotal, renderReviews, productCard, state, loadProducts, renderGrid, renderCats, switchSideTab, loadOrders, renderOrders, updateCartCount, refreshCart, marketReady, renderCart, currentAmount, renderDeliveryOptions, renderFeeSummary, renderAddressBook, renderOrderFilters, stepsHTML, orderFeeHTML, orderActionsHTML, orderAction, openCheckout, openTracking, loadAddresses };',
+          '  global.__marketTest = { esc, money, productEmoji, visibleProducts, cartLines, cartTotal, renderReviews, productCard, state, loadProducts, renderGrid, renderCats, switchSideTab, loadOrders, renderOrders, updateCartCount, refreshCart, marketReady, renderCart, currentAmount, renderDeliveryOptions, renderCoupons, renderFeeSummary, renderAddressBook, renderOrderFilters, stepsHTML, orderFeeHTML, orderActionsHTML, orderAction, openCheckout, openPaymentResult, openTracking, openOrderDetail, openAftersale, openAddressManager, loadAddresses };',
           '  global.BalanceMarketUI = {'
         ].join('\n')
       );

@@ -1996,3 +1996,147 @@ body.coach-open .coach-fab { opacity: 0; pointer-events: none; transform: transl
   .page-home .wb-bar-wrap { height: 88px; }
   .page-home .wb-val { font-size: 10px; }
 }
+
+/* ============================================================
+   运动集市 · 精细化交易（优惠券 / 积分 / 收银台 / 物流 / 售后）
+   统一使用主题变量，浅色与深色模式保持一致
+   ============================================================ */
+.mk-title-acts { display: inline-flex; align-items: center; gap: 10px; }
+.mk-addr-manage, .mk-addr-save { font-size: 11px; color: var(--green); font-weight: 600; white-space: nowrap; }
+.mk-addr-manage:hover, .mk-addr-save:hover { text-decoration: underline; }
+.mk-points-balance { font-size: 11px; color: var(--green); font-weight: 600; }
+.mk-addr-chip { border-radius: 10px; }
+.mk-addr-chip.default { border-color: var(--green); }
+.mk-addr-def { font-style: normal; font-size: 10px; color: var(--green); font-weight: 700; margin-right: 4px; }
+.mk-addr-edit { padding: 5px 5px 5px 2px; font-size: 12px; color: var(--ink-3); }
+.mk-addr-edit:hover { color: var(--ink); }
+.mk-dl-eta { font-size: 10px; color: var(--ink-3); flex: 0 0 100%; padding-left: 34px; }
+.mk-delivery { flex-wrap: wrap; }
+.mk-coupon-list { display: flex; flex-direction: column; gap: 6px; max-height: 190px; overflow-y: auto; }
+.mk-coupon {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  padding: 8px 10px; border: 1px dashed var(--line-2); border-radius: 11px; background: var(--bg-alt);
+  transition: border-color .18s, background .18s;
+}
+.mk-coupon:hover:not(.disabled) { border-color: var(--green); }
+.mk-coupon.active { border-style: solid; border-color: var(--green); background: var(--card); box-shadow: 0 0 0 1px var(--green); }
+.mk-coupon.disabled { opacity: .52; cursor: not-allowed; }
+.mk-cp-val { flex: 0 0 50px; font-size: 13px; font-weight: 700; color: var(--green); text-align: center; }
+.mk-cp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mk-cp-main b { font-size: 12px; color: var(--ink); }
+.mk-cp-main small { font-size: 10px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mk-cp-state { font-size: 10.5px; color: var(--ink-3); white-space: nowrap; }
+.mk-coupon.active .mk-cp-state { color: var(--green); font-weight: 700; }
+.mk-checkout-form label.mk-points-row,
+.mk-form label.mk-points-row,
+.mk-form label.mk-as-item { flex-direction: row; align-items: center; }
+.mk-points-row { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--ink-2); cursor: pointer; }
+.mk-points-row input { accent-color: var(--green); width: 15px; height: 15px; flex: 0 0 15px; }
+.mk-fee-row.mk-fee-save, .mk-fee-row.mk-fee-save span { color: var(--green); }
+.mk-order-search { margin-bottom: 8px; }
+.mk-order-search input {
+  width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--bg-alt); color: var(--ink); outline: none; font-size: 11.5px;
+}
+.mk-order-search input:focus { border-color: var(--ink-3); }
+.mk-order-countdown { font-size: 11px; color: #b46800; background: #fff6e8; border-radius: 8px; padding: 6px 9px; margin: 8px 0; }
+.mk-order-countdown b { font-variant-numeric: tabular-nums; font-weight: 700; }
+.mk-order-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+.mk-order-tag { font-size: 10px; color: var(--green); background: rgba(48,178,110,.1); border-radius: 999px; padding: 3px 8px; }
+.mk-order-alert { color: #c0392b !important; }
+.mk-order-aftersale { display: flex; flex-direction: column; gap: 3px; font-size: 11px; padding: 8px 10px; border-radius: 9px; background: rgba(180,104,0,.08); color: var(--ink-2); margin-top: 6px; }
+.mk-order-aftersale b { color: #b46800; }
+
+/* 收银台与支付结果 */
+.mk-pay-countdown { font-size: 11.5px; color: #b46800; text-align: center; padding: 8px 0 12px; }
+.mk-pay-countdown b { font-variant-numeric: tabular-nums; font-weight: 700; }
+.mk-pay-countdown.expired { color: #c0392b; }
+.mk-pay-detail { border-bottom: 1px solid var(--line); padding: 8px 0; }
+.mk-pay-detail summary { font-size: 11.5px; color: var(--ink-3); cursor: pointer; }
+.mk-pay-detail[open] summary { margin-bottom: 8px; }
+.mk-pay-line { display: flex; justify-content: space-between; gap: 10px; font-size: 11.5px; color: var(--ink-2); padding: 3px 0; }
+.mk-pay-line b { font-weight: 600; color: var(--ink); }
+.mk-pay-line.save, .mk-pay-line.save b { color: var(--green); }
+.mk-pay-line.total { border-top: 1px solid var(--line); margin-top: 5px; padding-top: 8px; font-size: 13px; color: var(--ink); }
+.mk-pay-line.total b { font-size: 17px; }
+.mk-plans { margin-top: 10px; }
+.mk-plans .mk-pay-title { margin: 10px 0 8px; }
+.mk-plan { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-alt); text-align: left; }
+.mk-plan b { font-size: 12px; color: var(--ink); }
+.mk-plan small { font-size: 10.5px; color: var(--ink-3); }
+.mk-plan.active { border-color: var(--green); background: var(--card); box-shadow: 0 0 0 1px var(--green); }
+.mk-pay-fail { margin: 12px 0 0; font-size: 11px; color: var(--ink-3); }
+.mk-result-body { text-align: center; }
+.mk-result-icon { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; margin: 6px auto 12px; font-size: 26px; font-weight: 700; color: #fff; background: var(--green); }
+.mk-result-icon.fail { background: #c0392b; }
+.mk-result-body h4 { font-size: 19px; margin-bottom: 6px; }
+.mk-result-msg { font-size: 12px; color: var(--ink-2); margin-bottom: 14px; line-height: 1.6; }
+.mk-result-body .mk-pay-meta { text-align: left; }
+.mk-result-body .mk-detail-actions { margin-top: 18px; }
+
+/* 物流详情 */
+.mk-milestones { display: flex; align-items: center; margin: 4px 0 16px; }
+.mk-ms { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; position: relative; }
+.mk-ms:not(:last-child)::after { content: ''; position: absolute; top: 6px; left: calc(50% + 10px); right: calc(-50% + 10px); height: 2px; background: var(--line); }
+.mk-ms.done:not(:last-child)::after, .mk-ms.current:not(:last-child)::after { background: var(--green); }
+.mk-ms span { width: 12px; height: 12px; border-radius: 50%; background: var(--line-2); position: relative; z-index: 1; }
+.mk-ms.done span, .mk-ms.current span { background: var(--green); }
+.mk-ms.current span { box-shadow: 0 0 0 3px rgba(48,178,110,.22); }
+.mk-ms small { font-size: 10px; color: var(--ink-3); }
+.mk-ms.done small, .mk-ms.current small { color: var(--ink-2); font-weight: 600; }
+.mk-track-alert { padding: 10px 12px; border-radius: 12px; background: rgba(192,57,43,.08); border: 1px solid rgba(192,57,43,.22); margin-bottom: 12px; }
+.mk-track-alert b { font-size: 12px; color: #c0392b; }
+.mk-track-alert p { font-size: 11.5px; color: var(--ink-2); margin: 4px 0 8px; }
+.mk-parcel-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.mk-parcel-tab { padding: 6px 11px; border-radius: 999px; font-size: 11px; background: var(--bg-alt); color: var(--ink-2); }
+.mk-parcel-tab.active { background: var(--ink); color: var(--bg); }
+.mk-parcel-info { font-size: 11px; color: var(--ink-3); margin-bottom: 12px; }
+.mk-tl-item b { display: inline-flex; align-items: center; gap: 6px; }
+.mk-tl-tag { font-style: normal; font-size: 9.5px; color: var(--green); background: rgba(48,178,110,.12); border-radius: 4px; padding: 1px 5px; font-weight: 600; }
+.mk-track-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 4px; }
+.mk-hotline { font-size: 10.5px; color: var(--ink-3); }
+
+/* 订单详情 / 售后 / 地址管理 */
+.mk-order-detail-body, .mk-aftersale-body, .mk-addr-panel { max-height: 76vh; overflow-y: auto; }
+.mk-detail-status { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.mk-detail-status small { font-size: 11.5px; color: var(--ink-3); }
+.mk-detail-sec { padding: 12px 0; border-top: 1px solid var(--line); }
+.mk-detail-sec h4 { font-size: 13px; margin-bottom: 8px; }
+.mk-detail-sec p { font-size: 12px; color: var(--ink-2); line-height: 1.7; }
+.mk-pay-detail summary { cursor: pointer; color: var(--green); font-size: 11.5px; margin-top: 6px; }
+.mk-pay-detail[open] summary { margin-bottom: 8px; }
+.mk-as-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.mk-as-type { display: flex; flex-direction: column; gap: 3px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-alt); text-align: left; }
+.mk-as-type b { font-size: 12px; color: var(--ink); }
+.mk-as-type small { font-size: 10px; color: var(--ink-3); line-height: 1.4; }
+.mk-as-type.active { border-color: var(--green); background: var(--card); box-shadow: 0 0 0 1px var(--green); }
+.mk-as-items { display: flex; flex-direction: column; gap: 6px; }
+.mk-as-item { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); padding: 7px 9px; border-radius: 9px; background: var(--bg-alt); }
+.mk-as-item input { accent-color: var(--green); }
+.mk-as-amount { font-size: 15px; color: var(--green); font-weight: 700; }
+.mk-addr-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+.mk-addr-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-alt); font-size: 12px; }
+.mk-addr-row.default { border-color: var(--green); }
+.mk-addr-row b { color: var(--ink); }
+.mk-addr-row p { font-size: 11px; color: var(--ink-3); margin-top: 3px; }
+.mk-addr-flag { font-style: normal; font-size: 10px; color: var(--green); margin-left: 6px; font-weight: 700; }
+.mk-addr-row-acts { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+.mk-addr-form { border-top: 1px solid var(--line); padding-top: 16px; }
+.mk-addr-form h4 { font-size: 14px; margin-bottom: 4px; }
+.mk-addr-form select { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-alt); color: var(--ink); }
+
+[data-theme="dark"] .mk-order-countdown,
+[data-theme="dark"] .mk-order-aftersale,
+[data-theme="dark"] .mk-track-alert { background: rgba(180,104,0,.15); }
+[data-theme="dark"] .mk-track-alert { background: rgba(192,57,43,.14); }
+[data-theme="dark"] .mk-status.tone-warn { background: rgba(180,104,0,.22); color: #f0b35a; }
+[data-theme="dark"] .mk-status.tone-info { background: rgba(29,110,194,.22); color: #7ab8f5; }
+[data-theme="dark"] .mk-status.tone-active { background: rgba(48,178,110,.22); color: #6ddba4; }
+
+@media (max-width: 640px) {
+  .mk-as-types { grid-template-columns: 1fr; }
+  .mk-addr-row { flex-direction: column; align-items: flex-start; }
+  .mk-addr-row-acts { justify-content: flex-start; }
+  .mk-dl-eta { padding-left: 0; }
+  .mk-panel { max-height: 88vh; overflow-y: auto; }
+}

@@ -31,12 +31,19 @@
     formFilled: false,
     delivery: 'sf',
     orderFilter: 'all',
-    addresses: []
+    orderKeyword: '',
+    addresses: [],
+    couponKey: '',
+    usePoints: false,
+    points: 120,
+    payTimer: null,
+    orderTimer: null
   };
 
   /* ---------- 通用 ---------- */
   function overlay() { return $('#mkOverlay'); }
   function openOverlay(html) {
+    if (state.payTimer) { clearInterval(state.payTimer); state.payTimer = null; }
     const o = overlay();
     if (!o) return;
     o.innerHTML = html;
@@ -45,6 +52,7 @@
     requestAnimationFrame(() => o.classList.add('show'));
   }
   function closeOverlay() {
+    if (state.payTimer) { clearInterval(state.payTimer); state.payTimer = null; }
     const o = overlay();
     if (!o) return;
     o.classList.remove('show');
@@ -287,11 +295,27 @@
     state.formFilled = true;
   }
 
-  /* ---------- 配送 / 运费 / 地址簿 ---------- */
+  /* ---------- 配送 / 运费 / 优惠 / 地址簿 ---------- */
+  function checkoutRegion() {
+    const form = $('#mkCheckoutForm');
+    return form && form.address ? String(form.address.value || '').trim() : '';
+  }
+
+  function checkoutOptions() {
+    const ins = $('#mkInsurance');
+    return {
+      couponKey: state.couponKey,
+      points: state.usePoints ? state.points : 0,
+      pointsBalance: state.points,
+      region: checkoutRegion(),
+      addons: ins && ins.checked && L.DELIVERY_ADDONS ? ['insurance'] : []
+    };
+  }
+
   function currentAmount() {
     const sub = cartTotal();
-    if (L.calcOrderAmount) return L.calcOrderAmount(sub, state.delivery);
-    return { subtotal: sub, fee: 0, total: sub, free: false, saved: 0, delivery: { name: '普通快递', days: '3–5 天', fee: 0 }, gap: 0 };
+    if (L.calcOrderAmount) return L.calcOrderAmount(sub, state.delivery, checkoutOptions());
+    return { subtotal: sub, fee: 0, total: sub, free: false, saved: 0, delivery: { name: '普通快递', days: '3–5 天', fee: 0 }, gap: 0, breakdown: [] };
   }
 
   function etaFor(key) {
@@ -303,23 +327,58 @@
     if (!el) return;
     const options = L.DELIVERY_OPTIONS || [];
     const sub = cartTotal();
+    const opts = { region: checkoutRegion(), addons: checkoutOptions().addons };
     el.innerHTML = options.map(d => {
-      const calc = L.calcShipping ? L.calcShipping(sub, d.key) : { fee: d.fee, free: false, gap: d.freeAt };
-      const feeText = calc.free ? '免运费' : money(d.fee);
+      const calc = L.calcShipping ? L.calcShipping(sub, d.key, opts) : { fee: d.fee, free: false, gap: d.freeAt };
+      const feeText = calc.free ? '免运费' : money(calc.fee);
       const promo = d.freeAt > 0 ? (calc.free ? '已满足免邮' : '满 ' + money(d.freeAt) + ' 免邮') : '始终免费';
+      const eta = L.deliveryPromise ? L.deliveryPromise(d.key) : '';
       return '<button type="button" class="mk-delivery' + (state.delivery === d.key ? ' active' : '') + '" data-delivery="' + d.key + '" role="radio" aria-checked="' + (state.delivery === d.key) + '">' +
         '<span class="mk-dl-ico">' + d.icon + '</span>' +
-        '<span class="mk-dl-main"><b>' + esc(d.name) + '</b><small>' + esc(d.desc) + ' · ' + esc(d.days) + '</small><em>' + esc(promo) + '</em></span>' +
+        '<span class="mk-dl-main"><b>' + esc(d.name) + '</b><small>' + esc(d.desc) + ' · ' + esc(d.days) + '</small><em>' + esc(promo) + (calc.remote ? ' · 偏远地区 +' + money(calc.surcharge) : '') + '</em></span>' +
         '<span class="mk-dl-fee' + (calc.free ? ' free' : '') + '">' + feeText + '</span>' +
+        (eta ? '<span class="mk-dl-eta">' + esc(eta) + '</span>' : '') +
       '</button>';
     }).join('');
     el.querySelectorAll('.mk-delivery').forEach(btn => {
       btn.addEventListener('click', () => {
         state.delivery = btn.getAttribute('data-delivery');
         renderDeliveryOptions();
+        renderCoupons();
         renderFeeSummary();
       });
     });
+  }
+
+  /** 优惠券与积分抵扣：可用券置顶，不可用券显示差额原因 */
+  function renderCoupons() {
+    const el = $('#mkCouponList');
+    const bal = $('#mkPointsBalance');
+    if (bal) bal.textContent = '可用积分 ' + state.points;
+    if (!el || !L.availableCoupons) return;
+    const sub = cartTotal();
+    const opts = { region: checkoutRegion(), addons: checkoutOptions().addons };
+    const res = L.availableCoupons(sub, state.delivery, opts);
+    if (state.couponKey && !res.usable.some(c => c.key === state.couponKey)) state.couponKey = '';
+    const card = (c, usable) => {
+      const active = state.couponKey === c.key;
+      return '<button type="button" class="mk-coupon' + (usable ? '' : ' disabled') + (active ? ' active' : '') +
+        '" data-coupon="' + esc(c.key) + '"' + (usable ? '' : ' disabled') + ' role="radio" aria-checked="' + active + '">' +
+        '<span class="mk-cp-val">' + (c.type === 'shipping' ? '免邮' : '¥' + c.value) + '</span>' +
+        '<span class="mk-cp-main"><b>' + esc(c.name) + '</b><small>' + esc(c.desc) + ' · ' + esc(c.scope) + '</small></span>' +
+        '<span class="mk-cp-state">' + (active ? '已选' : usable ? '可用' : esc(c.reason)) + '</span>' +
+      '</button>';
+    };
+    el.innerHTML = '<button type="button" class="mk-coupon' + (!state.couponKey ? ' active' : '') +
+      '" data-coupon="" role="radio" aria-checked="' + (!state.couponKey) + '">' +
+      '<span class="mk-cp-val">—</span><span class="mk-cp-main"><b>不使用优惠券</b><small>按原价结算</small></span>' +
+      '<span class="mk-cp-state">' + (!state.couponKey ? '已选' : '可选') + '</span></button>' +
+      res.usable.map(c => card(c, true)).join('') + res.unusable.map(c => card(c, false)).join('');
+    el.querySelectorAll('.mk-coupon:not(.disabled)').forEach(btn => btn.addEventListener('click', () => {
+      state.couponKey = btn.getAttribute('data-coupon') || '';
+      renderCoupons();
+      renderFeeSummary();
+    }));
   }
 
   function renderFeeSummary() {
@@ -339,9 +398,19 @@
     const tip = a.delivery.key === 'pickup'
       ? '凭订单号到店自提 · 今日可取'
       : '预计 ' + esc(etaFor(state.delivery)) + ' 送达' + (a.gap > 0 && !a.free ? ' · 再买 ' + money(a.gap) + ' 免运费' : '');
+    const rows = (a.breakdown || []).filter(row => !/^(商品小计|基础配送费|满额免运费)$/.test(row.label)).map(row => {
+      if (row.kind === 'total') return ''; // 合计在底部单独展示，避免重复
+      const isSave = row.kind === 'save';
+      const val = isSave ? (row.amount < 0 ? '− ' + money(Math.abs(row.amount)) : money(row.amount))
+        : money(row.amount);
+      return '<div class="mk-fee-row' + (isSave ? ' mk-fee-save' : '') + '"><span>' + esc(row.label) + '</span><span>' + val + '</span></div>';
+    }).join('');
     el.innerHTML = '<div class="mk-fee-row"><span>商品小计（' + qty + ' 件）</span><span>' + money(a.subtotal) + '</span></div>' +
       '<div class="mk-fee-row"><span>配送费 · ' + esc(a.delivery.name) + '</span><span>' +
         (a.free ? '<del>' + money(a.delivery.fee) + '</del> <b class="mk-free">免运费</b>' : money(a.fee)) + '</span></div>' +
+      rows +
+      (a.saved > 0 ? '<div class="mk-fee-row mk-fee-save"><span>共节省</span><span>− ' + money(a.saved) + '</span></div>' : '') +
+      (a.remote ? '<div class="mk-fee-row mk-fee-eta"><span>⚠ 偏远地区配送需加收 ' + money(L.REMOTE_SURCHARGE || 8) + '</span></div>' : '') +
       '<div class="mk-fee-row mk-fee-eta"><span>🚚 ' + tip + '</span></div>' +
       '<div class="mk-fee-row mk-fee-total"><span>应付合计</span><strong>' + money(a.total) + '</strong></div>';
     if (totalEl) totalEl.textContent = money(a.total);
@@ -356,28 +425,26 @@
     const form = $('#mkCheckoutForm');
     if (form && form.receiver && form.phone && form.address && list[0] &&
         !form.receiver.value && !form.phone.value && !form.address.value) {
-      const first = list[0];
-      form.receiver.value = first.receiver || '';
-      form.phone.value = first.phone || '';
-      form.address.value = first.address || '';
-      if (form.zip) form.zip.value = first.zip || '';
+      fillAddressForm(list[0]);
     }
     el.innerHTML = list.map(a =>
-      '<div class="mk-addr-chip" data-id="' + esc(a.id) + '">' +
-        '<button type="button" class="mk-addr-pick" title="' + esc(a.address) + '"><b>' + esc(a.tag || '常用') + '</b> ' + esc(a.receiver) + ' · ' + esc(String(a.phone || '').slice(-4)) + '</button>' +
+      '<div class="mk-addr-chip' + (a.isDefault ? ' default' : '') + '" data-id="' + esc(a.id) + '">' +
+        '<button type="button" class="mk-addr-pick" title="' + esc(a.address) + '">' +
+          (a.isDefault ? '<i class="mk-addr-def">默认</i>' : '') +
+          '<b>' + esc(a.tag || '常用') + '</b> ' + esc(a.receiver) + ' · ' + esc(String(a.phone || '').slice(-4)) + '</button>' +
+        '<button type="button" class="mk-addr-edit" data-id="' + esc(a.id) + '" aria-label="编辑地址">✎</button>' +
         '<button type="button" class="mk-addr-del" data-id="' + esc(a.id) + '" aria-label="删除地址">×</button>' +
       '</div>'
     ).join('');
     el.querySelectorAll('.mk-addr-pick').forEach(btn => btn.addEventListener('click', () => {
       const a = list.find(x => String(x.id) === String(btn.closest('.mk-addr-chip').getAttribute('data-id')));
-      const form = $('#mkCheckoutForm');
-      if (!a || !form) return;
-      form.receiver.value = a.receiver || '';
-      form.phone.value = a.phone || '';
-      form.address.value = a.address || '';
-      if (form.zip) form.zip.value = a.zip || '';
-      form.receiver.focus();
+      fillAddressForm(a);
+      const form2 = $('#mkCheckoutForm');
+      if (form2 && form2.receiver) form2.receiver.focus();
+      renderDeliveryOptions(); renderCoupons(); renderFeeSummary();
     }));
+    el.querySelectorAll('.mk-addr-edit').forEach(btn => btn.addEventListener('click', () =>
+      openAddressManager(btn.getAttribute('data-id'))));
     el.querySelectorAll('.mk-addr-del').forEach(btn => btn.addEventListener('click', async () => {
       try {
         state.addresses = await M.deleteAddress(btn.getAttribute('data-id'));
@@ -385,6 +452,76 @@
         toast('已删除常用地址');
       } catch (e) { toast('删除失败'); }
     }));
+  }
+
+  function fillAddressForm(a) {
+    const form = $('#mkCheckoutForm');
+    if (!a || !form) return;
+    form.receiver.value = a.receiver || '';
+    form.phone.value = a.phone || '';
+    form.address.value = a.address || '';
+    if (form.zip) form.zip.value = a.zip || '';
+  }
+
+  /** 地址管理弹窗：新增 / 编辑 / 默认地址 / 标签 */
+  function openAddressManager(editId) {
+    const list = state.addresses || [];
+    const cur = editId ? list.find(a => String(a.id) === String(editId)) : null;
+    const tags = ['家', '公司', '学校', '其他'];
+    openOverlay(
+      '<div class="mk-panel mk-addr-panel">' +
+        '<div class="mk-panel-head"><h3>地址管理</h3><button type="button" class="mk-close" data-close>✕</button></div>' +
+        '<div class="mk-addr-list">' + (list.length ? list.map(a =>
+          '<div class="mk-addr-row' + (a.isDefault ? ' default' : '') + '">' +
+            '<div><b>' + esc(a.tag || '家') + '</b> ' + esc(a.receiver) + ' ' + esc(a.phone) +
+              (a.isDefault ? '<em class="mk-addr-flag">默认</em>' : '') +
+              '<p>' + esc(a.address) + '</p></div>' +
+            '<div class="mk-addr-row-acts">' +
+              '<button type="button" class="mk-oa" data-addr-def="' + esc(a.id) + '">' + (a.isDefault ? '已默认' : '设为默认') + '</button>' +
+              '<button type="button" class="mk-oa" data-addr-edit="' + esc(a.id) + '">编辑</button>' +
+              '<button type="button" class="mk-oa" data-addr-del="' + esc(a.id) + '">删除</button>' +
+            '</div></div>'
+        ).join('') : '<p class="mk-no-review">还没有常用地址，可在下方添加。</p>') + '</div>' +
+        '<form class="mk-form mk-addr-form" id="mkAddrForm">' +
+          '<h4>' + (cur ? '编辑地址' : '新增地址') + '</h4>' +
+          '<div class="mk-form-row"><label>收货人<input name="receiver" required maxlength="30" value="' + esc(cur && cur.receiver) + '" /></label>' +
+          '<label>手机号<input name="phone" type="tel" required pattern="1[3-9][0-9]{9}" value="' + esc(cur && cur.phone) + '" /></label></div>' +
+          '<label>详细地址<input name="address" required maxlength="120" value="' + esc(cur && cur.address) + '" placeholder="省市区 + 街道门牌" /></label>' +
+          '<div class="mk-form-row"><label>标签<select name="tag">' + tags.map(t =>
+            '<option value="' + t + '"' + (cur && cur.tag === t ? ' selected' : '') + '>' + t + '</option>').join('') +
+            '</select></label><label>邮编（选填）<input name="zip" maxlength="10" value="' + esc(cur && cur.zip) + '" /></label></div>' +
+          '<label class="mk-points-row"><input type="checkbox" name="isDefault"' + (cur && cur.isDefault || !cur && !list.length ? ' checked' : '') + ' /><span>设为默认地址</span></label>' +
+          '<div class="mk-detail-actions"><button type="submit" class="btn-primary">保存地址</button><button type="button" class="btn-outline" data-close>取消</button></div>' +
+        '</form>' +
+      '</div>'
+    );
+    const o = overlay();
+    if (!o) return;
+    o.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeOverlay));
+    o.querySelectorAll('[data-addr-edit]').forEach(b => b.addEventListener('click', () => openAddressManager(b.getAttribute('data-addr-edit'))));
+    o.querySelectorAll('[data-addr-def]').forEach(b => b.addEventListener('click', async () => {
+      try { state.addresses = await M.setDefaultAddress(b.getAttribute('data-addr-def')); renderAddressBook(); openAddressManager(); }
+      catch (e) { toast(e && e.message || '操作失败'); }
+    }));
+    o.querySelectorAll('[data-addr-del]').forEach(b => b.addEventListener('click', async () => {
+      try { state.addresses = await M.deleteAddress(b.getAttribute('data-addr-del')); renderAddressBook(); openAddressManager(); }
+      catch (e) { toast(e && e.message || '删除失败'); }
+    }));
+    const f = $('#mkAddrForm');
+    if (f) f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const addr = {
+        receiver: f.receiver.value.trim(), phone: f.phone.value.trim(),
+        address: f.address.value.trim(), zip: f.zip ? f.zip.value.trim() : '',
+        tag: f.tag ? f.tag.value : '家'
+      };
+      try {
+        state.addresses = await M.saveAddress(addr, { id: cur && cur.id, isDefault: !!(f.isDefault && f.isDefault.checked) });
+        renderAddressBook();
+        closeOverlay();
+        toast(cur ? '地址已更新' : '地址已保存');
+      } catch (err) { toast(err && err.message || '保存失败'); }
+    });
   }
 
   /* ---------- 侧栏 tab ---------- */
@@ -411,6 +548,8 @@
       { key: 'paid', name: '待发货' },
       { key: 'shipped', name: '已发货' },
       { key: 'completed', name: '已完成' },
+      { key: 'refunding', name: '售后' },
+      { key: 'refunded', name: '已退款' },
       { key: 'cancelled', name: '已取消' }
     ];
   }
@@ -440,21 +579,35 @@
     const sub = Number(o.subtotal != null ? o.subtotal : o.total) || 0;
     const fee = Number(o.fee != null ? o.fee : (o.shipping && o.shipping.fee) || 0) || 0;
     const total = Number(o.total) || 0;
-    const d = (L.deliveryOf && L.deliveryOf(o.shipping && o.shipping.delivery)) || { name: '快递' };
+    const sh = o.shipping || {};
+    const discount = Number(sh.discount || o.discount || 0) || 0;
+    const d = (L.deliveryOf && L.deliveryOf(sh.delivery)) || { name: '快递' };
     return '<div class="mk-order-fee">' +
-      '<span>商品 ' + money(sub) + ' · ' + esc(d.name) + (fee ? ' + 运费 ' + money(fee) : ' 免运费') + '</span>' +
+      '<span>商品 ' + money(sub) + ' · ' + esc(d.name) + (fee ? ' + 运费 ' + money(fee) : ' 免运费') +
+        (discount > 0 ? ' − 优惠 ' + money(discount) : '') + '</span>' +
       '<strong>实付 ' + money(total) + '</strong></div>';
   }
 
   function orderActionsHTML(o, meta) {
     const no = esc(o.order_no);
+    const sh = o.shipping || {};
     const btns = [];
     if (meta.action === 'pay') btns.push('<button type="button" class="mk-oa primary" data-act="pay" data-no="' + no + '">继续支付</button>');
     if (meta.action === 'ship') btns.push('<button type="button" class="mk-oa primary" data-act="ship" data-no="' + no + '">演示发货</button>');
     if (meta.action === 'receive') btns.push('<button type="button" class="mk-oa primary" data-act="receive" data-no="' + no + '">确认收货</button>');
     if (o.status === 'pending' || o.status === 'paid') btns.push('<button type="button" class="mk-oa" data-act="cancel" data-no="' + no + '">取消订单</button>');
-    if (o.shipping && o.shipping.tracking) btns.push('<button type="button" class="mk-oa" data-act="track" data-no="' + no + '">查看物流</button>');
-    if (o.status === 'completed' || o.status === 'cancelled') btns.push('<button type="button" class="mk-oa" data-act="rebuy" data-no="' + no + '">再次购买</button>');
+    if (sh.tracking) btns.push('<button type="button" class="mk-oa" data-act="track" data-no="' + no + '">查看物流</button>');
+    if (o.status === 'shipped' && L.canUrgeDelivery && L.canUrgeDelivery(o.status)) {
+      btns.push('<button type="button" class="mk-oa" data-act="urge" data-no="' + no + '">催派</button>');
+    }
+    if (o.status === 'refunding') btns.push('<button type="button" class="mk-oa primary" data-act="aftersale" data-no="' + no + '">售后进度</button>');
+    else if (['paid', 'shipped', 'completed'].includes(o.status)) {
+      btns.push('<button type="button" class="mk-oa" data-act="aftersale" data-no="' + no + '">申请售后</button>');
+    }
+    btns.push('<button type="button" class="mk-oa" data-act="detail" data-no="' + no + '">订单详情</button>');
+    if (o.status === 'completed' || o.status === 'cancelled' || o.status === 'refunded') {
+      btns.push('<button type="button" class="mk-oa" data-act="rebuy" data-no="' + no + '">再次购买</button>');
+    }
     return btns.length ? '<div class="mk-order-actions">' + btns.join('') + '</div>' : '';
   }
 
@@ -462,15 +615,23 @@
     const el = $('#mkOrdersList');
     if (!el) return;
     renderOrderFilters();
-    const list = state.orderFilter === 'all'
+    const kw = String(state.orderKeyword || '').trim().toLowerCase();
+    let list = state.orderFilter === 'all'
       ? state.orders
       : state.orders.filter(o => o.status === state.orderFilter);
+    if (kw) {
+      list = list.filter(o => {
+        const text = [o.order_no, o.shipping && o.shipping.receiver,
+          ...(Array.isArray(o.items) ? o.items.map(i => i.name) : [])].join(' ').toLowerCase();
+        return text.includes(kw);
+      });
+    }
     if (!state.orders.length) {
       el.innerHTML = '<div class="mk-cart-empty"><div class="empty-icon">📦</div><h4>还没有订单</h4><p>挑好装备，在购物车里提交订单吧。</p></div>';
       return;
     }
     if (!list.length) {
-      el.innerHTML = '<div class="mk-cart-empty"><div class="empty-icon">🔎</div><h4>该状态下暂无订单</h4><p>切换上方状态查看其他订单。</p></div>';
+      el.innerHTML = '<div class="mk-cart-empty"><div class="empty-icon">🔎</div><h4>没有符合条件的订单</h4><p>切换状态或清空搜索关键词查看其他订单。</p></div>';
       return;
     }
     el.innerHTML = list.map(o => {
@@ -481,18 +642,34 @@
       const latest = tracking && tracking.events && tracking.events[0];
       const d = (L.deliveryOf && L.deliveryOf(sh.delivery)) || { name: '快递', carrier: '快递' };
       const when = o.created_at ? new Date(o.created_at).toLocaleString('zh-CN') : '';
+      const countdown = o.status === 'pending' && sh.pay_expires_at && L.remainingSeconds
+        ? '<div class="mk-order-countdown">⏱ 剩余支付时间 <b id="mkCd-' + esc(o.order_no) + '">' + esc(L.formatCountdown(L.remainingSeconds(o))) + '</b>，超时自动关闭</div>' : '';
+      const perks = [
+        sh.coupon ? '<span class="mk-order-tag">' + esc(sh.coupon.name) + ' −' + money(sh.coupon.discount) + '</span>' : '',
+        sh.points && sh.points.used ? '<span class="mk-order-tag">积分抵扣 ' + sh.points.used + ' 分</span>' : '',
+        sh.remote ? '<span class="mk-order-tag">偏远地区</span>' : ''
+      ].join('');
+      const as = sh.aftersale;
       return '<div class="mk-order-card">' +
         '<div class="mk-order-head"><span>' + esc(o.order_no) + '</span><span class="mk-status tone-' + esc(meta.tone) + '">' + esc(meta.label) + '</span></div>' +
-        '<p class="mk-order-hint">' + esc(meta.hint) + '</p>' +
+        '<p class="mk-order-hint">' + esc(meta.hint) + '</p>' + countdown +
         stepsHTML(meta) +
         '<div class="mk-order-items">' + items.map(it =>
           '<div class="mk-order-line"><span>' + esc(it.name) + ' × ' + it.qty + '</span><strong>' + money(it.price * it.qty) + '</strong></div>'
         ).join('') + '</div>' +
+        (perks ? '<div class="mk-order-tags">' + perks + '</div>' : '') +
         orderFeeHTML(o) +
-        (sh.payment ? '<div class="mk-order-pay">💳 ' + esc(sh.payment.method_name) + ' · 流水号 ' + esc(sh.payment.pay_no) + ' <span>演示支付</span></div>' : '') +
-        (tracking ? '<div class="mk-order-track"><span>🚚 ' + esc(tracking.carrier) + ' · ' + esc(tracking.tracking_no) + '</span>' +
+        (sh.payment ? '<div class="mk-order-pay">💳 ' + esc(sh.payment.method_name) + ' · 流水号 ' + esc(sh.payment.pay_no) + ' <span>演示支付</span>' +
+          (sh.payment.installment ? ' · ' + esc(sh.payment.installment.label) + ' 每期 ' + money(sh.payment.installment.perMonth) : '') + '</div>' : '') +
+        (tracking ? '<div class="mk-order-track"><span>🚚 ' + esc(tracking.carrier) + ' · ' + esc(tracking.tracking_no) +
+          (tracking.parcels && tracking.parcels.length > 1 ? '（' + tracking.parcels.length + ' 个包裹）' : '') + '</span>' +
           (latest ? '<small>' + esc(latest.title) + (L.formatDate ? ' · ' + esc(L.formatDate(latest.time)) : '') + '</small>' : '') +
-          (tracking.eta ? '<small>预计 ' + esc(tracking.eta) + '</small>' : '') + '</div>' : '') +
+          (tracking.eta ? '<small>预计 ' + esc(tracking.eta) + '</small>' : '') +
+          (tracking.exception && !tracking.exception.resolved ? '<small class="mk-order-alert">⚠ ' + esc(tracking.exception.title) + '：' + esc(tracking.exception.desc) + '</small>' : '') +
+          '</div>' : '') +
+        (as ? '<div class="mk-order-aftersale"><b>售后单 ' + esc(as.id) + ' · ' + esc(as.type_name) + '</b>' +
+          '<span>' + esc(as.reason) + ' · 可退 ' + money(as.amount) + '</span>' +
+          (as.timeline && as.timeline.length ? '<small>最新：' + esc(as.timeline[as.timeline.length - 1].title) + '</small>' : '') + '</div>' : '') +
         (sh.refund ? '<div class="mk-order-refund">↩ 已退款 ' + money(sh.refund.amount) + '（' + esc(sh.refund.method) + ' · 演示）</div>' : '') +
         '<div class="mk-order-foot"><span>' + esc(when) + '</span><strong>' + esc(d.name) + '</strong></div>' +
         orderActionsHTML(o, meta) +
@@ -502,6 +679,23 @@
     el.querySelectorAll('.mk-oa').forEach(btn => btn.addEventListener('click', () => {
       orderAction(btn.getAttribute('data-no'), btn.getAttribute('data-act'));
     }));
+    if (el.isConnected === true) startOrderCountdown();
+  }
+
+  function startOrderCountdown() {
+    if (state.orderTimer) { clearInterval(state.orderTimer); state.orderTimer = null; }
+    if (!state.orders.some(o => o.status === 'pending' && (o.shipping || {}).pay_expires_at)) return;
+    state.orderTimer = setInterval(() => {
+      let expired = false;
+      state.orders.forEach(o => {
+        if (o.status !== 'pending' || !(o.shipping || {}).pay_expires_at || !L.remainingSeconds) return;
+        const sec = L.remainingSeconds(o);
+        const el = $('#mkCd-' + o.order_no);
+        if (el) el.textContent = L.formatCountdown(sec);
+        if (sec <= 0) expired = true;
+      });
+      if (expired) { toast('部分订单已超时关闭'); loadOrders(true); }
+    }, 1000);
   }
 
   async function orderAction(orderNo, act) {
@@ -509,6 +703,21 @@
     if (!o) return;
     if (act === 'pay') { openCheckout(o); return; }
     if (act === 'track') { openTracking(o); return; }
+    if (act === 'detail') { openOrderDetail(o.order_no); return; }
+    if (act === 'aftersale') { openAftersale(o.order_no); return; }
+    if (act === 'urge') {
+      try {
+        await M.urgeDelivery(o.order_no);
+        state.ordersLoaded = false; await loadOrders(true);
+        toast('已催派，承运商将优先安排配送');
+      } catch (e) { toast(e && e.message || '催派失败'); }
+      return;
+    }
+    if (act === 'review') {
+      const first = (o.items || [])[0];
+      if (first) { switchSideTab('cart'); toast('可在商品详情中为「' + first.name + '」发表评价'); }
+      return;
+    }
     if (act === 'rebuy') {
       for (const it of (o.items || [])) {
         const p = state.products.find(x => x.id === Number(it.id));
@@ -529,7 +738,9 @@
       await M.advanceOrder(o.order_no, target);
       state.ordersLoaded = false;
       await loadOrders(true);
+      if (state.payTimer && target !== 'pending') { clearInterval(state.payTimer); state.payTimer = null; }
       toast(target === 'shipped' ? '已模拟发货，可查看物流轨迹' : target === 'completed' ? '已确认收货，订单完成' : '订单已取消，款项已退回');
+      if (target === 'shipped') openTracking(state.orders.find(x => String(x.order_no) === String(orderNo)));
     } catch (e) { toast(e && e.message || '操作失败'); }
   }
 
@@ -570,13 +781,19 @@
       const btn = $('#mkCheckoutBtn');
       if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
       const items = lines.map(l => ({ id: l.p.id, name: l.p.name, price: l.p.price, qty: l.qty, image: l.p.image }));
+      const opts = Object.assign(checkoutOptions(), { region: shipping.address });
       try {
-        const order = await M.createOrder(items, cartTotal(), shipping, form.remark.value.trim(), state.delivery);
+        const order = await M.createOrder(items, cartTotal(), shipping, form.remark.value.trim(), state.delivery, opts);
         await loadProducts(true);
         await refreshCart();
         state.ordersLoaded = false;
+        state.couponKey = ''; state.usePoints = false;
+        const pt = $('#mkPointsUse'); if (pt) pt.checked = false;
+        const ins = $('#mkInsurance'); if (ins) ins.checked = false;
+        state.points = M.getPoints ? M.getPoints() : state.points;
+        renderCoupons(); renderFeeSummary();
         form.reset(); state.formFilled = false; fillFormOnce();
-        toast('订单已生成，请完成支付');
+        toast('订单已生成，请在 30 分钟内完成支付');
         openCheckout(order);
       } catch (err2) {
         toast(err2 && err2.message || '下单失败，请重试');
@@ -588,8 +805,8 @@
     });
   }
 
-  /** 收银台：选择支付方式并完成模拟支付 */
-  function openCheckout(order) {
+  /** 收银台：倒计时、价格明细、支付方式/分期、演示异常与失败重试 */
+  function openCheckout(order, preferredMethod) {
     if (!order) return;
     const sh = order.shipping || {};
     const d = (L.deliveryOf && L.deliveryOf(sh.delivery)) || { name: '普通快递', days: '3–5 天' };
@@ -597,28 +814,69 @@
     const fee = Number(sh.fee || 0) || 0;
     const amount = Number(order.total) || 0;
     const payOpts = L.PAYMENT_OPTIONS || [];
+    const expired = !!(L.isPaymentExpired && L.isPaymentExpired(order));
+    const sec = L.remainingSeconds ? L.remainingSeconds(order) : 0;
+    const countdown = expired ? '订单已超时关闭，请返回重新下单'
+      : (sh.pay_expires_at ? '请在 <b id="mkPaySec">' + esc(L.formatCountdown(sec)) + '</b> 内完成支付，超时订单自动关闭' : '30 分钟内完成支付');
+    const rows = (Array.isArray(sh.breakdown) && sh.breakdown.length ? sh.breakdown : [
+      { label: '商品小计', amount: sub, kind: 'base' },
+      { label: '配送费', amount: fee, kind: 'base' },
+      { label: '应付合计', amount, kind: 'total' }
+    ]).map(r => '<div class="mk-pay-line' + (r.kind === 'save' ? ' save' : '') + (r.kind === 'total' ? ' total' : '') + '">' +
+      '<span>' + esc(r.label) + '</span><b>' + (r.kind === 'save' ? '− ' + money(Math.abs(r.amount)) : money(r.amount)) + '</b></div>').join('');
+    const plans = L.INSTALLMENT_PLANS || [];
+    const planRows = plans.map(pl => {
+      const p = L.installmentPlan ? L.installmentPlan(pl.terms, amount) : null;
+      return p ? '<button type="button" class="mk-plan' + (p.terms === 3 ? ' active' : '') + '" data-terms="' + p.terms + '">' +
+        '<b>' + esc(p.label) + '</b><small>每期 ' + money(p.perMonth) + (p.fee ? ' · 手续费 ' + money(p.fee) : '') + '</small></button>' : '';
+    }).join('');
     openOverlay(
       '<div class="mk-panel mk-pay-panel">' +
         '<div class="mk-panel-head"><h3>收银台</h3><button type="button" class="mk-close" data-close>✕</button></div>' +
         '<div class="mk-pay-body">' +
           '<div class="mk-pay-amount"><small>应付金额</small><strong>' + money(amount) + '</strong><span>订单号 ' + esc(order.order_no) + '</span></div>' +
-          '<div class="mk-pay-meta"><div><span>配送</span><b>' + esc(d.name) + ' · ' + esc(d.days) + '</b></div>' +
+          '<div class="mk-pay-countdown' + (expired ? ' expired' : '') + '" id="mkPayCountdown">' + countdown + '</div>' +
+          '<div class="mk-pay-meta"><div><span>配送</span><b>' + esc(d.name) + ' · ' + esc(d.days) + (L.deliveryPromise ? ' · ' + esc(L.deliveryPromise(sh.delivery)) : '') + '</b></div>' +
             '<div><span>收货</span><b>' + esc(sh.receiver || '') + ' ' + esc(sh.phone || '') + ' · ' + esc(sh.address || '') + '</b></div>' +
-            '<div><span>费用</span><b>商品 ' + money(sub) + ' + 运费 ' + (fee ? money(fee) : '免运费') + '</b></div></div>' +
+            '<div><span>费用</span><b>商品 ' + money(sub) + ' + 运费 ' + (fee ? money(fee) : '免运费') +
+              (sh.discount ? ' − 优惠 ' + money(sh.discount) : '') + '</b></div></div>' +
+          '<details class="mk-pay-detail"><summary>查看完整价格明细</summary><div>' + rows + '</div></details>' +
           '<div class="mk-pay-title">选择支付方式</div>' +
-          '<div class="mk-pay-methods" id="mkPayMethods">' + payOpts.map((p, i) =>
-            '<button type="button" class="mk-pay-method' + (i === 0 ? ' active' : '') + '" data-method="' + p.key + '" role="radio" aria-checked="' + (i === 0) + '">' +
-              '<span class="mk-pm-ico">' + p.icon + '</span><span><b>' + esc(p.name) + '</b><small>' + esc(p.desc) + '</small></span><span class="mk-pm-check">' + (i === 0 ? '✓' : '') + '</span>' +
-            '</button>'
-          ).join('') + '</div>' +
+          '<div class="mk-pay-methods" id="mkPayMethods">' + payOpts.map((p, i) => {
+            const on = p.key === preferredMethod || (!preferredMethod && i === 0);
+            return '<button type="button" class="mk-pay-method' + (on ? ' active' : '') + '" data-method="' + p.key + '" role="radio" aria-checked="' + on + '">' +
+              '<span class="mk-pm-ico">' + p.icon + '</span><span><b>' + esc(p.name) + '</b><small>' + esc(p.desc) + '</small></span><span class="mk-pm-check">' + (on ? '✓' : '') + '</span>' +
+            '</button>';
+          }).join('') + '</div>' +
+          '<div class="mk-plans" id="mkPlans" hidden><div class="mk-pay-title">选择分期期数</div>' + planRows + '</div>' +
+          '<label class="mk-points-row mk-pay-fail"><input type="checkbox" id="mkPayFail" /><span>模拟支付通道异常（用于体验失败后重试）</span></label>' +
           '<p class="mk-demo-note">🔒 演示支付：不会跳转真实支付网关，也不会产生真实扣款。</p>' +
-          '<button type="button" class="btn-primary btn-block mk-pay-confirm" id="mkPayConfirm">确认支付 · ' + money(amount) + '</button>' +
+          '<button type="button" class="btn-primary btn-block mk-pay-confirm" id="mkPayConfirm"' + (expired ? ' disabled' : '') + '>' +
+            (expired ? '支付已超时' : '确认支付 · ' + money(amount)) + '</button>' +
         '</div>' +
       '</div>'
     );
     const o = overlay();
     if (!o) return;
-    let method = payOpts[0] ? payOpts[0].key : 'wechat';
+    let method = preferredMethod || (payOpts[0] ? payOpts[0].key : 'wechat');
+    let terms = 3;
+    const plansBox = $('#mkPlans');
+    const syncPlans = () => { if (plansBox) plansBox.hidden = method !== 'card' || !plans.length; };
+    syncPlans();
+    const cd = $('#mkPayCountdown');
+    if (cd && cd.isConnected === true && !expired && sh.pay_expires_at) {
+      state.payTimer = setInterval(() => {
+        const left = L.remainingSeconds ? L.remainingSeconds(order) : 0;
+        const secEl = $('#mkPaySec');
+        if (secEl) secEl.textContent = L.formatCountdown(left);
+        if (left <= 0) {
+          if (state.payTimer) { clearInterval(state.payTimer); state.payTimer = null; }
+          if (cd) cd.textContent = '订单已超时关闭，请返回重新下单';
+          const b = $('#mkPayConfirm');
+          if (b) { b.disabled = true; b.textContent = '支付已超时'; }
+        }
+      }, 1000);
+    }
     o.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeOverlay));
     o.querySelectorAll('.mk-pay-method').forEach(btn => btn.addEventListener('click', () => {
       method = btn.getAttribute('data-method');
@@ -626,18 +884,29 @@
         const on = b === btn;
         b.classList.toggle('active', on);
         b.setAttribute('aria-checked', String(on));
-        b.querySelector('.mk-pm-check').textContent = on ? '✓' : '';
+        const chk = b.querySelector('.mk-pm-check');
+        if (chk) chk.textContent = on ? '✓' : '';
       });
+      syncPlans();
+    }));
+    o.querySelectorAll('.mk-plan').forEach(btn => btn.addEventListener('click', () => {
+      terms = Number(btn.getAttribute('data-terms'));
+      o.querySelectorAll('.mk-plan').forEach(b => b.classList.toggle('active', b === btn));
     }));
     const confirm = $('#mkPayConfirm');
     if (confirm) confirm.addEventListener('click', async () => {
       confirm.disabled = true; confirm.textContent = '支付处理中…';
+      const failEl = $('#mkPayFail');
       try {
-        await M.payOrder(order.order_no, method);
-        closeOverlay();
+        const result = await M.payOrder(order.order_no, method, {
+          fail: !!(failEl && failEl.checked),
+          installment: method === 'card' ? terms : 0
+        });
+        if (result.status === 'pending') { openPaymentResult(result, result.shipping.payment, true); return; }
+        state.points = M.getPoints ? M.getPoints() : state.points;
         state.ordersLoaded = false;
-        switchSideTab('orders');
-        toast('支付成功，仓库正在备货');
+        await loadOrders(true);
+        openPaymentResult(result, result.shipping.payment, false);
       } catch (e) {
         toast(e && e.message || '支付失败，请重试');
         confirm.disabled = false; confirm.textContent = '确认支付 · ' + money(amount);
@@ -645,13 +914,68 @@
     });
   }
 
-  /** 物流详情弹窗：承运商、运单号、预计送达与时间轴 */
+  /** 支付结果页：失败可切换方式重试，成功展示流水、积分与后续入口 */
+  function openPaymentResult(order, pay, failed) {
+    const sh = (order && order.shipping) || {};
+    const earned = sh.points && sh.points.earned ? sh.points.earned : 0;
+    const d = (L.deliveryOf && L.deliveryOf(sh.delivery)) || { name: '快递' };
+    openOverlay(
+      '<div class="mk-panel mk-result-panel">' +
+        '<div class="mk-panel-head"><h3>支付结果</h3><button type="button" class="mk-close" data-close>✕</button></div>' +
+        '<div class="mk-result-body">' +
+          '<div class="mk-result-icon ' + (failed ? 'fail' : 'ok') + '">' + (failed ? '!' : '✓') + '</div>' +
+          '<h4>' + (failed ? '支付未完成' : '支付成功') + '</h4>' +
+          '<p class="mk-result-msg">' + esc(failed ? (pay && pay.message || '支付通道异常，请重试') : '仓库正在备货，' + (L.deliveryPromise ? L.deliveryPromise(sh.delivery) : '请留意物流更新')) + '</p>' +
+          '<div class="mk-pay-meta">' +
+            '<div><span>订单号</span><b>' + esc(order.order_no) + '</b></div>' +
+            '<div><span>金额</span><b>' + money(order.total) + '</b></div>' +
+            (failed ? '<div><span>原因</span><b>' + esc(pay && pay.message || '通道异常') + '</b></div>' :
+              '<div><span>流水号</span><b>' + esc(pay && pay.pay_no || '') + '</b></div>' +
+              '<div><span>支付</span><b>' + esc(pay && pay.method_name || '在线支付') + ' · 演示支付</b></div>' +
+              (pay && pay.installment ? '<div><span>分期</span><b>' + esc(pay.installment.label) + ' · 每期 ' + money(pay.installment.perMonth) + '</b></div>' : '') +
+              (earned ? '<div><span>积分</span><b>本次获得 +' + earned + ' 积分</b></div>' : '') +
+              '<div><span>配送</span><b>' + esc(d.name) + '</b></div>') +
+          '</div>' +
+          '<div class="mk-detail-actions">' +
+            (failed
+              ? '<button type="button" class="btn-primary" id="mkRetryPay">重新支付</button><button type="button" class="btn-outline" id="mkSwitchPay">切换支付方式</button>'
+              : '<button type="button" class="btn-primary" id="mkGoTrack">查看物流</button><button type="button" class="btn-outline" id="mkGoDetail">订单详情</button>') +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    );
+    const o = overlay();
+    if (!o) return;
+    o.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => {
+      closeOverlay(); state.ordersLoaded = false; switchSideTab('orders');
+    }));
+    const retry = $('#mkRetryPay');
+    if (retry) retry.addEventListener('click', () => openCheckout(order));
+    const sw = $('#mkSwitchPay');
+    if (sw) sw.addEventListener('click', () => openCheckout(order, 'alipay'));
+    const track = $('#mkGoTrack');
+    if (track) track.addEventListener('click', () => openTracking(order));
+    const detail = $('#mkGoDetail');
+    if (detail) detail.addEventListener('click', () => openOrderDetail(order.order_no));
+  }
+
+  /** 物流详情弹窗：承运商、分包裹、进度、异常件、催派与精细化时间轴 */
   function openTracking(order) {
     if (!order) return;
     const sh = order.shipping || {};
     const t = sh.tracking || (L.buildTracking ? L.buildTracking(order, order.status) : null);
     if (!t) { toast('暂无物流信息'); return; }
+    const parcels = Array.isArray(t.parcels) ? t.parcels : [];
     const events = t.events || [];
+    const courier = t.courier || { hotline: L.SERVICE_HOTLINE };
+    const milestones = (t.milestones || (L.trackingProgress ? L.trackingProgress(order.status).milestones : []));
+    const exception = t.exception && !t.exception.resolved ? t.exception : null;
+    const renderEvents = list => list.map((ev, i) =>
+      '<div class="mk-tl-item' + (i === 0 ? ' latest' : '') + '"><span class="mk-tl-dot"></span>' +
+        '<div><b>' + esc(ev.title) + (ev.tag ? '<em class="mk-tl-tag">' + esc(ev.tag) + '</em>' : '') + '</b><p>' + esc(ev.desc || '') + '</p>' +
+        (ev.location ? '<small>📍 ' + esc(ev.location) + '</small> · ' : '') +
+        '<small>' + esc(L.formatDate ? L.formatDate(ev.time) : ev.time) + '</small></div></div>'
+    ).join('');
     openOverlay(
       '<div class="mk-panel mk-track-panel">' +
         '<div class="mk-panel-head"><h3>物流详情</h3><button type="button" class="mk-close" data-close>✕</button></div>' +
@@ -659,12 +983,26 @@
           '<div class="mk-track-no"><div><small>承运商</small><b>' + esc(t.carrier) + '</b></div>' +
             '<div><small>运单号</small><b id="mkWaybill">' + esc(t.tracking_no) + '</b></div>' +
             '<button type="button" class="btn-outline mk-copy-no" id="mkCopyNo">复制</button></div>' +
-          (t.eta ? '<div class="mk-track-eta">预计送达：<b>' + esc(t.eta) + '</b> · 订单号 ' + esc(order.order_no) + '</div>' : '') +
-          '<div class="mk-timeline">' + events.map((ev, i) =>
-            '<div class="mk-tl-item' + (i === 0 ? ' latest' : '') + '"><span class="mk-tl-dot"></span>' +
-              '<div><b>' + esc(ev.title) + '</b><p>' + esc(ev.desc || '') + '</p>' +
-              '<small>' + esc(L.formatDate ? L.formatDate(ev.time) : ev.time) + '</small></div></div>'
-          ).join('') + '</div>' +
+          (t.eta ? '<div class="mk-track-eta">预计送达：<b>' + esc(t.eta) + '</b> · 订单号 ' + esc(order.order_no) +
+            (t.signed_by ? ' · 签收人：' + esc(t.signed_by) : '') + '</div>' : '') +
+          (milestones.length ? '<div class="mk-milestones">' + milestones.map(m =>
+            '<div class="mk-ms ' + esc(m.state) + '"><span></span><small>' + esc(m.label) + '</small></div>').join('') + '</div>' : '') +
+          (exception ? '<div class="mk-track-alert"><b>⚠ ' + esc(exception.title) + '</b><p>' + esc(exception.desc) + '</p>' +
+            '<button type="button" class="mk-oa primary" id="mkResolveExc">联系客服处理（演示）</button></div>' : '') +
+          (parcels.length > 1 ? '<div class="mk-parcel-tabs" id="mkParcelTabs">' + parcels.map((p, i) =>
+            '<button type="button" class="mk-parcel-tab' + (i === 0 ? ' active' : '') + '" data-parcel="' + i + '">包裹 ' + (i + 1) + ' · ' + p.itemCount + ' 件</button>'
+          ).join('') + '</div>' : '') +
+          (parcels.length ? '<div class="mk-parcel-info" id="mkParcelInfo">' + esc(parcels[0].parcel_no) + ' · ' + esc(parcels[0].carrier) +
+            ' · ' + esc(parcels[0].tracking_no) + ' · ' + (parcels[0].weight || 0) + 'kg</div>' : '') +
+          '<div class="mk-timeline" id="mkTimeline">' + renderEvents(events) + '</div>' +
+          '<div class="mk-track-tools">' +
+            (L.canUrgeDelivery && L.canUrgeDelivery(order.status)
+              ? '<button type="button" class="mk-oa" id="mkUrgeBtn">⏰ 催派' + (t.urge ? '（已催 ' + t.urge.count + ' 次）' : '') + '</button>' : '') +
+            (order.status === 'shipped' && !exception
+              ? '<button type="button" class="mk-oa" id="mkDemoExc">模拟异常件</button>' : '') +
+            (courier.hotline ? '<span class="mk-hotline">客服热线 ' + esc(courier.hotline) +
+              (courier.name ? ' · 派送员 ' + esc(courier.name) + ' ' + esc(courier.phone || '') : '') + '</span>' : '') +
+          '</div>' +
           '<div class="mk-track-addr"><b>收货地址</b><p>' + esc(sh.receiver || '') + ' ' + esc(sh.phone || '') + ' · ' + esc(sh.address || '') + '</p></div>' +
           (sh.payment ? '<div class="mk-track-addr"><b>支付信息</b><p>' + esc(sh.payment.method_name || '在线支付') + ' · ' + esc(sh.payment.pay_no || '') + '（演示支付）</p></div>' : '') +
         '</div>' +
@@ -672,13 +1010,214 @@
     );
     const o = overlay();
     if (!o) return;
+    let activeParcel = 0;
     o.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeOverlay));
     const copy = $('#mkCopyNo');
     if (copy) copy.addEventListener('click', () => {
-      const no = t.tracking_no || '';
+      const p = parcels[activeParcel];
+      const no = (p && p.tracking_no) || t.tracking_no || '';
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(no);
       toast('运单号已复制：' + no);
     });
+    o.querySelectorAll('.mk-parcel-tab').forEach(btn => btn.addEventListener('click', () => {
+      activeParcel = Number(btn.getAttribute('data-parcel'));
+      const p = parcels[activeParcel];
+      o.querySelectorAll('.mk-parcel-tab').forEach(b => b.classList.toggle('active', b === btn));
+      const info = $('#mkParcelInfo');
+      if (info && p) info.textContent = p.parcel_no + ' · ' + p.carrier + ' · ' + p.tracking_no + ' · ' + (p.weight || 0) + 'kg';
+      const wb = $('#mkWaybill');
+      if (wb && p) wb.textContent = p.tracking_no;
+      const tl = $('#mkTimeline');
+      if (tl && p) tl.innerHTML = renderEvents([{
+        title: '包裹 ' + (activeParcel + 1) + ' 已出库', desc: p.carrier + ' 已揽收 ' + p.itemCount + ' 件商品',
+        time: (events[0] && events[0].time) || new Date().toISOString(), tag: '揽收', location: '杭州自营仓'
+      }].concat(events.slice(0, 2)));
+    }));
+    const urge = $('#mkUrgeBtn');
+    if (urge) urge.addEventListener('click', async () => {
+      try {
+        const fresh = await M.urgeDelivery(order.order_no);
+        toast('已催派，承运商将优先安排配送');
+        openTracking(fresh);
+      } catch (e) { toast(e && e.message || '催派失败'); }
+    });
+    const demoExc = $('#mkDemoExc');
+    if (demoExc) demoExc.addEventListener('click', async () => {
+      try {
+        const fresh = await M.reportException(order.order_no, 'phone_unreachable');
+        openTracking(fresh);
+        toast('已模拟派送异常，可体验处理流程');
+      } catch (e) { toast(e && e.message || '操作失败'); }
+    });
+    const resolve = $('#mkResolveExc');
+    if (resolve) resolve.addEventListener('click', async () => {
+      try {
+        const fresh = await M.resolveException(order.order_no);
+        openTracking(fresh);
+        toast('异常已处理，恢复正常派送');
+      } catch (e) { toast(e && e.message || '处理失败'); }
+    });
+  }
+
+  /** 订单详情弹窗：完整状态、价格明细、支付/配送/售后/退款进度 */
+  function openOrderDetail(orderNo) {
+    let o = state.orders.find(x => String(x.order_no) === String(orderNo));
+    if (!o) return toast('订单不存在，请刷新后再试');
+    const sh = o.shipping || {};
+    const meta = L.statusMeta ? L.statusMeta(o.status) : { label: o.status, tone: 'muted', hint: '', step: 0 };
+    const rows = (Array.isArray(sh.breakdown) && sh.breakdown.length ? sh.breakdown : [
+      { label: '商品小计', amount: o.subtotal || o.total, kind: 'base' },
+      { label: '配送费', amount: sh.fee || o.fee || 0, kind: 'base' },
+      { label: '应付合计', amount: o.total, kind: 'total' }
+    ]).map(r => '<div class="mk-pay-line' + (r.kind === 'save' ? ' save' : '') + (r.kind === 'total' ? ' total' : '') + '">' +
+      '<span>' + esc(r.label) + '</span><b>' + (r.kind === 'save' ? '− ' + money(Math.abs(r.amount)) : money(r.amount)) + '</b></div>').join('');
+    const as = sh.aftersale;
+    const rf = sh.refund;
+    openOverlay(
+      '<div class="mk-panel mk-order-detail-panel">' +
+        '<div class="mk-panel-head"><h3>订单详情</h3><button type="button" class="mk-close" data-close>✕</button></div>' +
+        '<div class="mk-order-detail-body">' +
+          '<div class="mk-detail-status"><span class="mk-status tone-' + esc(meta.tone) + '">' + esc(meta.label) + '</span>' +
+            '<small>' + esc(meta.hint || '') + '</small></div>' + stepsHTML(meta) +
+          '<div class="mk-detail-sec"><h4>商品清单</h4>' + (o.items || []).map(it =>
+            '<div class="mk-order-line"><span>' + esc(it.name) + ' × ' + it.qty + '</span><strong>' + money(it.price * it.qty) + '</strong></div>').join('') +
+            '<div class="mk-pay-detail"><div>' + rows + '</div></div></div>' +
+          '<div class="mk-detail-sec"><h4>收货与配送</h4>' +
+            '<p>' + esc(sh.receiver || '') + ' ' + esc(sh.phone || '') + ' · ' + esc(sh.address || '') + '</p>' +
+            '<p>' + esc((L.deliveryOf && L.deliveryOf(sh.delivery) || {}).name || '快递') +
+              (sh.tracking ? ' · ' + esc(sh.tracking.carrier) + ' ' + esc(sh.tracking.tracking_no) : '') +
+              (sh.remote ? ' · 偏远地区附加费' : '') + '</p>' +
+            (o.remark ? '<p>备注：' + esc(o.remark) + '</p>' : '') + '</div>' +
+          (sh.coupon || (sh.points && sh.points.used) ? '<div class="mk-detail-sec"><h4>优惠明细</h4>' +
+            (sh.coupon ? '<p>优惠券：' + esc(sh.coupon.name) + ' −' + money(sh.coupon.discount) + '</p>' : '') +
+            (sh.points && sh.points.used ? '<p>积分抵扣：' + sh.points.used + ' 分 −' + money(sh.points.discount) + '</p>' : '') +
+            '</div>' : '') +
+          (sh.payment ? '<div class="mk-detail-sec"><h4>支付信息</h4><p>' + esc(sh.payment.method_name) + ' · ' + esc(sh.payment.pay_no) +
+            ' · ' + money(sh.payment.amount) + '（演示支付）</p>' +
+            (sh.payment.installment ? '<p>' + esc(sh.payment.installment.label) + ' · 每期 ' + money(sh.payment.installment.perMonth) + '</p>' : '') +
+            '<p>下单时间：' + esc(o.created_at ? new Date(o.created_at).toLocaleString('zh-CN') : '') + '</p></div>' : '') +
+          (as ? '<div class="mk-detail-sec"><h4>售后进度 · ' + esc(as.type_name) + '</h4><p>' + esc(as.reason) + ' · 申请金额 ' + money(as.amount) + '</p>' +
+            '<div class="mk-timeline">' + (as.timeline || []).map(ev =>
+              '<div class="mk-tl-item"><span class="mk-tl-dot"></span><div><b>' + esc(ev.title) + '</b>' +
+              '<small>' + esc(L.formatDate ? L.formatDate(ev.time) : ev.time) + '</small></div></div>').join('') + '</div></div>' : '') +
+          (rf ? '<div class="mk-detail-sec"><h4>退款记录</h4><p>' + money(rf.amount) + ' · ' + esc(rf.method) + '（演示）' +
+            (rf.reason ? ' · ' + esc(rf.reason) : '') + '</p></div>' : '') +
+          '<div class="mk-order-actions">' + orderActionsHTML(o, meta).replace(/class="mk-order-actions"/, '') + '</div>' +
+        '</div>' +
+      '</div>'
+    );
+    const overlayEl = overlay();
+    if (!overlayEl) return;
+    overlayEl.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeOverlay));
+    overlayEl.querySelectorAll('.mk-oa').forEach(btn => btn.addEventListener('click', () =>
+      orderAction(btn.getAttribute('data-no'), btn.getAttribute('data-act'))));
+  }
+
+  /** 售后弹窗：申请（仅退款 / 退货退款 / 换货）与售后进度处理 */
+  function openAftersale(orderNo) {
+    const o = state.orders.find(x => String(x.order_no) === String(orderNo));
+    if (!o) return toast('订单不存在');
+    const sh = o.shipping || {};
+    const as = sh.aftersale;
+    if (as) {
+      openOverlay(
+        '<div class="mk-panel mk-aftersale-panel">' +
+          '<div class="mk-panel-head"><h3>售后进度</h3><button type="button" class="mk-close" data-close>✕</button></div>' +
+          '<div class="mk-aftersale-body">' +
+            '<div class="mk-track-no"><div><small>售后单号</small><b>' + esc(as.id) + '</b></div>' +
+              '<div><small>类型 / 金额</small><b>' + esc(as.type_name) + ' · ' + money(as.amount) + '</b></div></div>' +
+            '<div class="mk-pay-meta"><div><span>原因</span><b>' + esc(as.reason) + '</b></div>' +
+              (as.desc ? '<div><span>说明</span><b>' + esc(as.desc) + '</b></div>' : '') + '</div>' +
+            '<div class="mk-timeline">' + (as.timeline || []).map((ev, i) =>
+              '<div class="mk-tl-item' + (i === 0 ? ' latest' : '') + '"><span class="mk-tl-dot"></span>' +
+              '<div><b>' + esc(ev.title) + '</b><p>' + esc(ev.desc || '') + '</p>' +
+              '<small>' + esc(L.formatDate ? L.formatDate(ev.time) : ev.time) + '</small></div></div>').join('') + '</div>' +
+            (as.status === 'processing' ? '<div class="mk-order-actions">' +
+              '<button type="button" class="mk-oa primary" id="mkAsApprove">同意售后（演示）</button>' +
+              '<button type="button" class="mk-oa" id="mkAsReject">驳回（演示）</button>' +
+              '<button type="button" class="mk-oa" id="mkAsCancel">撤回申请</button></div>' : '') +
+          '</div>' +
+        '</div>'
+      );
+      const ov = overlay();
+      if (ov) ov.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeOverlay));
+      const bindAct = (id, action) => {
+        const btn = $(id);
+        if (btn) btn.addEventListener('click', async () => {
+          try {
+            await M.resolveAftersale(o.order_no, action);
+            state.ordersLoaded = false; await loadOrders(true);
+            closeOverlay();
+            toast(action === 'approve' ? '售后已同意，退款已原路退回（演示）' : action === 'reject' ? '售后申请已驳回' : '售后申请已撤回');
+          } catch (e) { toast(e && e.message || '操作失败'); }
+        });
+      };
+      bindAct('#mkAsApprove', 'approve');
+      bindAct('#mkAsReject', 'reject');
+      bindAct('#mkAsCancel', 'cancel');
+      return;
+    }
+    const err = L.canApplyAftersale ? L.canApplyAftersale(o) : '';
+    if (err) { toast(err); return; }
+    const types = L.AFTERSALE_TYPES || [];
+    const reasons = L.AFTERSALE_REASONS || [];
+    const items = Array.isArray(o.items) ? o.items : [];
+    openOverlay(
+      '<div class="mk-panel mk-aftersale-panel">' +
+        '<div class="mk-panel-head"><h3>申请售后</h3><button type="button" class="mk-close" data-close>✕</button></div>' +
+        '<form class="mk-form mk-aftersale-body" id="mkAftersaleForm">' +
+          '<div class="mk-pay-meta"><div><span>订单号</span><b>' + esc(o.order_no) + '</b></div>' +
+            '<div><span>实付</span><b>' + money(o.total) + '（演示支付）</b></div></div>' +
+          '<div class="mk-pay-title">售后类型</div>' +
+          '<div class="mk-as-types">' + types.map((t, i) =>
+            '<button type="button" class="mk-as-type' + (i === 0 ? ' active' : '') + '" data-as-type="' + t.key + '">' +
+            '<b>' + esc(t.name) + '</b><small>' + esc(t.desc) + '</small></button>').join('') + '</div>' +
+          '<div class="mk-pay-title">选择商品</div>' +
+          '<div class="mk-as-items">' + items.map(it =>
+            '<label class="mk-as-item"><input type="checkbox" name="item" value="' + esc(it.id) + '" checked /><span>' +
+            esc(it.name) + ' × ' + it.qty + ' · ' + money(it.price * it.qty) + '</span></label>').join('') + '</div>' +
+          '<div class="mk-form-row"><label>售后原因<select name="reason">' + reasons.map(r =>
+            '<option value="' + esc(r) + '">' + esc(r) + '</option>').join('') + '</select></label>' +
+            '<label>可退金额<b class="mk-as-amount" id="mkRefundPreview">' + money(o.total) + '</b></label></div>' +
+          '<label>补充说明（选填）<input name="desc" maxlength="200" placeholder="如：鞋码偏小，商品未拆封" /></label>' +
+          '<p class="mk-demo-note">签收后 7 天内可申请；未发货仅退款可退运费，已发货退商品金额。退款为模拟原路退回。</p>' +
+          '<button type="submit" class="btn-primary btn-block">提交售后申请</button>' +
+        '</form>' +
+      '</div>'
+    );
+    const ov = overlay();
+    if (!ov) return;
+    let asType = types[0] ? types[0].key : 'refund_only';
+    const form = $('#mkAftersaleForm');
+    const preview = $('#mkRefundPreview');
+    const calcPreview = () => {
+      if (!form || !preview || !L.calcRefundAmount) return;
+      const checked = Array.from(form.querySelectorAll ? form.querySelectorAll('input[name="item"]:checked') : [])
+        .map(el => el.value);
+      preview.textContent = money(L.calcRefundAmount(o, { type: asType, itemIds: checked }));
+    };
+    ov.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeOverlay));
+    ov.querySelectorAll('.mk-as-type').forEach(btn => btn.addEventListener('click', () => {
+      asType = btn.getAttribute('data-as-type');
+      ov.querySelectorAll('.mk-as-type').forEach(b => b.classList.toggle('active', b === btn));
+      calcPreview();
+    }));
+    if (form) form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const checked = Array.from(form.querySelectorAll ? form.querySelectorAll('input[name="item"]:checked') : [])
+        .map(el => el.value);
+      try {
+        await M.applyAftersale(o.order_no, {
+          type: asType, itemIds: checked,
+          reason: form.reason ? form.reason.value : reasons[0],
+          desc: form.desc ? form.desc.value.trim() : ''
+        });
+        state.ordersLoaded = false; await loadOrders(true);
+        toast('售后申请已提交，等待处理');
+        openAftersale(o.order_no);
+      } catch (err2) { toast(err2 && err2.message || '提交失败'); }
+    });
+    calcPreview();
   }
 
   /* ---------- 商品详情（弹窗保留，含评价） ---------- */
@@ -762,6 +1301,18 @@
       else if (side) { side.classList.add('mk-flash'); setTimeout(() => side.classList.remove('mk-flash'), 900); }
     });
     $$('.mk-side-tab').forEach(b => b.addEventListener('click', () => switchSideTab(b.getAttribute('data-tab'))));
+    const orderSearch = $('#mkOrderSearch');
+    if (orderSearch) orderSearch.addEventListener('input', () => { state.orderKeyword = orderSearch.value.trim(); renderOrders(); });
+    const addrManage = $('#mkAddrManage');
+    if (addrManage) addrManage.addEventListener('click', () => openAddressManager());
+    const pointsUse = $('#mkPointsUse');
+    if (pointsUse) pointsUse.addEventListener('change', () => { state.usePoints = !!pointsUse.checked; renderFeeSummary(); });
+    const insurance = $('#mkInsurance');
+    if (insurance) insurance.addEventListener('change', () => { renderDeliveryOptions(); renderCoupons(); renderFeeSummary(); });
+    const addrField = $('#mkCheckoutForm') && $('#mkCheckoutForm').elements && $('#mkCheckoutForm').elements.address;
+    if (addrField && addrField.addEventListener) addrField.addEventListener('input', () => {
+      renderDeliveryOptions(); renderCoupons(); renderFeeSummary();
+    });
     bindCheckout();
     if (overlay()) overlay().addEventListener('click', e => { if (e.target === overlay()) closeOverlay(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && overlay() && !overlay().hidden) closeOverlay(); });
@@ -777,6 +1328,7 @@
   async function loadAddresses() {
     try { state.addresses = await M.listAddresses(); }
     catch (e) { state.addresses = []; }
+    state.points = M.getPoints ? M.getPoints() : state.points;
     renderAddressBook();
   }
 
@@ -805,6 +1357,6 @@
     openOrders: () => switchSideTab('orders'),
     openCart: () => switchSideTab('cart'),
     reload: () => loadProducts(true),
-    openCheckout, openTracking
+    openCheckout, openTracking, openOrderDetail, openAftersale, openAddressManager
   };
 })(window);

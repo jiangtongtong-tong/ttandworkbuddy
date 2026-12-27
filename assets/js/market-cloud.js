@@ -24,7 +24,8 @@
     cart: 'balance_market_cart',
     orders: 'balance_market_orders',
     reviews: 'balance_market_reviews',
-    addresses: 'balance_market_addresses'
+    addresses: 'balance_market_addresses',
+    points: 'balance_market_points'
   };
 
   function localMode() {
@@ -57,13 +58,17 @@
   }
   function num(v, d) { const n = Number(v); return Number.isFinite(n) ? n : (d || 0); }
 
-  /** 统一订单字段：兼容旧订单（无小计/运费/支付/物流） */
+  /** 统一订单字段：兼容旧订单（无小计/运费/支付/物流/优惠） */
   function normalizeOrder(o) {
     const x = Object.assign({}, o || {});
     x.shipping = Object.assign({}, x.shipping || {});
     x.subtotal = num(x.subtotal != null ? x.subtotal : x.total);
     x.fee = num(x.shipping.fee || 0);
+    x.discount = num(x.shipping.discount || 0);
     if (!x.shipping.delivery) x.shipping.delivery = 'express';
+    if (!x.shipping.points) x.shipping.points = { used: 0, discount: 0, earned: 0 };
+    if (!Array.isArray(x.shipping.breakdown)) x.shipping.breakdown = [];
+    if (!Array.isArray(x.shipping.addons)) x.shipping.addons = [];
     x.status = x.status || 'pending';
     if (!x.shipping.tracking && L.buildTracking && ['paid', 'shipped', 'completed'].includes(x.status)) {
       x.shipping.tracking = L.buildTracking(x, x.status);
@@ -161,19 +166,33 @@
     },
 
     /** 下单：写入待付款订单 + 扣减库存 + 累加销量 + 清空购物车 */
-    async createOrder(items, subtotal, shipping, remark, deliveryKey) {
+    async createOrder(items, subtotal, shipping, remark, deliveryKey, options) {
       if (!items || !items.length) throw new Error('购物车为空');
       const orderNo = 'SM' + Date.now() + Math.random().toString(36).slice(2, 6).toUpperCase();
       const key = deliveryKey || (shipping && shipping.delivery);
+      const opts = Object.assign({}, options || {});
+      if (opts.points && opts.pointsBalance == null) opts.pointsBalance = this.getPoints();
       const amount = key && L.calcOrderAmount
-        ? L.calcOrderAmount(subtotal, key)
-        : { subtotal: num(subtotal), fee: 0, total: num(subtotal) };
+        ? L.calcOrderAmount(subtotal, key, opts)
+        : { subtotal: num(subtotal), fee: 0, total: num(subtotal), discount: 0, coupon: null,
+            couponDiscount: 0, pointsDiscount: 0, pointsUsed: 0, pointsEarned: 0, breakdown: [], remote: false };
       const ship = Object.assign({}, shipping || {});
       ship.delivery = key || 'express';
       ship.fee = amount.fee;
       ship.subtotal = amount.subtotal;
+      ship.discount = num(amount.couponDiscount) + num(amount.pointsDiscount);
+      ship.coupon = amount.coupon
+        ? { key: amount.coupon.key, name: amount.coupon.name, type: amount.coupon.type, discount: amount.couponDiscount }
+        : null;
+      ship.points = { used: num(amount.pointsUsed), discount: num(amount.pointsDiscount), earned: num(amount.pointsEarned) };
+      ship.breakdown = amount.breakdown || [];
+      ship.addons = Array.isArray(opts.addons) ? opts.addons : [];
+      ship.remote = !!amount.remote;
+      ship.pay_expires_at = new Date(Date.now() + (L.PAYMENT_TIMEOUT_MS || 1800000)).toISOString();
       ship.payment = null;
+      ship.payment_attempts = 0;
       ship.tracking = null;
+      ship.aftersale = null;
       // 本地账号/未登录：订单落在本浏览器，不写云端库存
       if (localMode()) {
         const order = {
@@ -182,6 +201,7 @@
           items: items,
           subtotal: amount.subtotal,
           total: amount.total,
+          discount: ship.discount,
           status: 'pending',
           shipping: ship,
           remark: String(remark || '').slice(0, 200),
@@ -205,6 +225,7 @@
         items: items,
         subtotal: amount.subtotal,
         total: amount.total,
+        discount: ship.discount,
         status: 'pending',
         shipping: ship,
         remark: String(remark || '').slice(0, 200)
@@ -227,25 +248,64 @@
       return normalizeOrder(created);
     },
 
-    /** 模拟支付：待付款 → 待发货，写入支付流水与初始物流轨迹 */
-    async payOrder(orderNo, method) {
+    /** 积分账户（按本地用户名隔离；新用户赠送 120 体验积分便于体验抵扣） */
+    getPoints() {
+      const all = localRead(LK.points, {});
+      const name = localName();
+      return all && typeof all === 'object' && !Array.isArray(all) && Number.isFinite(Number(all[name]))
+        ? Math.max(0, Math.floor(Number(all[name])))
+        : 120;
+    },
+
+    _adjustPoints(delta) {
+      const all = localRead(LK.points, {});
+      const name = localName();
+      const obj = (all && typeof all === 'object' && !Array.isArray(all)) ? all : {};
+      obj[name] = Math.max(0, this.getPoints() + Math.floor(num(delta)));
+      localWrite(LK.points, obj);
+      return obj[name];
+    },
+
+    /** 支付成功后结算积分：扣减抵扣积分 + 发放实付积分 */
+    _settlePoints(points) {
+      const p = points || {};
+      const delta = num(p.earned) - num(p.used);
+      if (delta) this._adjustPoints(delta);
+    },
+
+    /** 模拟支付：待付款 → 待发货；支持超时校验、分期、演示失败重试 */
+    async payOrder(orderNo, method, opts) {
       const found = await this._findOrder(orderNo);
       if (!found) throw new Error('订单不存在');
       const order = normalizeOrder(found.order);
       if (order.status !== 'pending') throw new Error('该订单当前状态无法支付');
-      const pay = L.makePayment ? L.makePayment(method, order.total) : {
+      if (L.isPaymentExpired && L.isPaymentExpired(order)) throw new Error('订单已超时关闭，请重新下单');
+      const o = opts || {};
+      const pay = L.makePayment ? L.makePayment(method, order.total, undefined, {
+        fail: o.fail, installment: o.installment, attempts: order.shipping.payment_attempts
+      }) : {
         method: method || 'wechat', method_name: '在线支付', pay_no: 'PAY' + Date.now(),
-        amount: order.total, paid_at: new Date().toISOString(), demo: true
+        amount: order.total, paid_at: new Date().toISOString(), demo: true, status: 'success', attempts: 1
       };
+      order.shipping.payment_attempts = num(order.shipping.payment_attempts) + 1;
+      if (pay.status === 'failed') {
+        order.shipping.last_payment_error = pay.message;
+        await this._saveOrder(found, order);
+        return normalizeOrder(order);
+      }
       order.shipping.payment = pay;
+      order.shipping.pay_expires_at = null;
+      order.shipping.last_payment_error = '';
+      order.paid_at = pay.paid_at;
       order.status = 'paid';
+      this._settlePoints(order.shipping.points);
       order.shipping.tracking = L.buildTracking ? L.buildTracking(order, 'paid') : null;
       await this._saveOrder(found, order);
       return normalizeOrder(order);
     },
 
     /** 推进订单：paid→shipped / shipped→completed / pending|paid→cancelled */
-    async advanceOrder(orderNo, target) {
+    async advanceOrder(orderNo, target, data) {
       if (!['shipped', 'completed', 'cancelled'].includes(target)) throw new Error('不支持的订单操作');
       const found = await this._findOrder(orderNo);
       if (!found) throw new Error('订单不存在');
@@ -253,19 +313,126 @@
       if (L.canTransition && !L.canTransition(order.status, target)) {
         throw new Error('订单状态不能变更为「' + target + '」');
       }
+      const now = new Date().toISOString();
       order.status = target;
       if (target === 'cancelled') {
         order.shipping.refund = {
           amount: order.total,
           method: (order.shipping.payment && order.shipping.payment.method_name) || '原路退回',
-          at: new Date().toISOString(),
-          demo: true
+          at: now,
+          demo: true,
+          status: 'done',
+          reason: '订单取消退款',
+          timeline: [{ title: '退款申请已提交', time: now }, { title: '退款已完成（演示）', time: now }]
         };
+        const p = order.shipping.points || {};
+        this._adjustPoints(num(p.used) - num(p.earned));
       } else {
         order.shipping.tracking = L.buildTracking ? L.buildTracking(order, target) : null;
+        if (target === 'completed') {
+          order.shipping.signed_at = now;
+          order.completed_at = now;
+          if (order.shipping.tracking) {
+            order.shipping.tracking.signed_by = (data && data.signedBy) || '本人签收';
+            order.shipping.tracking.signed_at = now;
+          }
+        }
       }
       await this._saveOrder(found, order);
       if (target === 'cancelled' && !found.local) await this._restoreStock(order.items);
+      return normalizeOrder(order);
+    },
+
+    /** 催派：仅已发货订单可催，1 小时内限一次 */
+    async urgeDelivery(orderNo) {
+      const found = await this._findOrder(orderNo);
+      if (!found) throw new Error('订单不存在');
+      const order = normalizeOrder(found.order);
+      if (!L.canUrgeDelivery || !L.canUrgeDelivery(order.status)) throw new Error('当前状态无需催派');
+      const last = order.shipping.urge;
+      if (last && last.at && Date.now() - Date.parse(last.at) < (L.URGE_COOLDOWN_MS || 3600000)) {
+        throw new Error('催派太频繁，请 1 小时后再试');
+      }
+      order.shipping.urge = L.makeUrge ? L.makeUrge(Date.now(), last && last.count) : { at: new Date().toISOString(), count: 1 };
+      await this._saveOrder(found, order);
+      return normalizeOrder(order);
+    },
+
+    /** 演示物流异常与恢复 */
+    async reportException(orderNo, code) {
+      const found = await this._findOrder(orderNo);
+      if (!found) throw new Error('订单不存在');
+      const order = normalizeOrder(found.order);
+      if (order.status !== 'shipped' || !order.shipping.tracking) throw new Error('仅已发货订单可上报物流异常');
+      order.shipping.tracking.exception = L.makeException ? L.makeException(code) : {
+        code: code || 'phone_unreachable', title: '派送异常', desc: '快递员将安排二次派送', at: new Date().toISOString(), resolved: false
+      };
+      await this._saveOrder(found, order);
+      return normalizeOrder(order);
+    },
+
+    async resolveException(orderNo) {
+      const found = await this._findOrder(orderNo);
+      if (!found) throw new Error('订单不存在');
+      const order = normalizeOrder(found.order);
+      const t = order.shipping.tracking;
+      if (!t || !t.exception) throw new Error('当前没有待处理的物流异常');
+      t.exception = Object.assign({}, t.exception, { resolved: true });
+      t.events = [{ title: '异常已处理', desc: '已联系承运商，恢复正常派送', time: new Date().toISOString(), tag: '处理', location: '客服中心', current: true }]
+        .concat((t.events || []).map(e => Object.assign({}, e, { current: false })));
+      await this._saveOrder(found, order);
+      return normalizeOrder(order);
+    },
+
+    /** 申请售后：仅退款 / 退货退款 / 换货 */
+    async applyAftersale(orderNo, req) {
+      const found = await this._findOrder(orderNo);
+      if (!found) throw new Error('订单不存在');
+      const order = normalizeOrder(found.order);
+      const err = L.canApplyAftersale ? L.canApplyAftersale(order) : '';
+      if (err) throw new Error(err);
+      const as = L.makeAftersale ? L.makeAftersale(order, req) : null;
+      if (!as) throw new Error('售后组件未就绪');
+      order.shipping.aftersale = as;
+      order.status = 'refunding';
+      await this._saveOrder(found, order);
+      return normalizeOrder(order);
+    },
+
+    /** 处理售后：approve（同意退款）/ reject（驳回）/ cancel（撤回） */
+    async resolveAftersale(orderNo, action, note) {
+      const found = await this._findOrder(orderNo);
+      if (!found) throw new Error('订单不存在');
+      const order = normalizeOrder(found.order);
+      const as = order.shipping.aftersale;
+      if (!as || as.status !== 'processing') throw new Error('该订单没有处理中的售后申请');
+      let next = L.aftersaleNext ? L.aftersaleNext(as, action) : as;
+      const now = new Date().toISOString();
+      if (action === 'approve') {
+        if (as.type === 'exchange') {
+          order.status = 'shipped';
+          order.shipping.tracking = L.buildTracking ? L.buildTracking(order, 'shipped') : order.shipping.tracking;
+          if (order.shipping.tracking) order.shipping.tracking.events.unshift({
+            title: '换货已发出', desc: '新商品已出库，请您留意查收', time: now, tag: '换货', location: '杭州自营仓', current: true
+          });
+        } else {
+          order.status = 'refunded';
+          order.shipping.refund = {
+            amount: num(as.amount),
+            method: (order.shipping.payment && order.shipping.payment.method_name) || '原路退回',
+            at: now, demo: true, status: 'done', reason: as.type_name + ' · ' + as.reason,
+            timeline: (as.timeline || []).concat([{ title: '退款已完成（演示）', time: now }])
+          };
+          const p = order.shipping.points || {};
+          this._adjustPoints(num(p.used) - num(p.earned));
+          next = L.aftersaleNext ? L.aftersaleNext(next, 'refund_done') : next;
+        }
+      } else {
+        order.status = as.previous_status || 'completed';
+      }
+      order.shipping.aftersale = next;
+      await this._saveOrder(found, order);
+      if (action === 'approve' && as.type !== 'exchange' && !found.local) await this._restoreStock(order.items);
       return normalizeOrder(order);
     },
 
@@ -317,13 +484,15 @@
       }
     },
 
-    /** 常用收货地址簿（浏览器本地，最多 20 条） */
+    /** 常用收货地址簿（浏览器本地，最多 20 条；默认地址优先） */
     async listAddresses() {
       const list = localRead(LK.addresses, []);
-      return Array.isArray(list) ? list : [];
+      if (!Array.isArray(list)) return [];
+      return list.slice().sort((a, b) => (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0));
     },
 
-    async saveAddress(addr) {
+    async saveAddress(addr, opts) {
+      const o = opts || {};
       const clean = {
         receiver: String(addr && addr.receiver || '').trim().slice(0, 30),
         phone: String(addr && addr.phone || '').trim().slice(0, 20),
@@ -335,19 +504,52 @@
         const err = L.validateAddress(clean);
         if (err) throw new Error(err);
       }
-      const list = await this.listAddresses();
-      const dup = list.find(a => a.receiver === clean.receiver && a.phone === clean.phone && a.address === clean.address);
-      if (dup) return dup;
-      const row = Object.assign({ id: 'ADDR' + Date.now() + Math.random().toString(36).slice(2, 5).toUpperCase() }, clean);
-      list.unshift(row);
-      localWrite(LK.addresses, list.slice(0, 20));
+      const list = localRead(LK.addresses, []);
+      const arr = Array.isArray(list) ? list : [];
+      if (o.id) {
+        const i = arr.findIndex(a => String(a.id) === String(o.id));
+        if (i < 0) throw new Error('地址不存在');
+        arr[i] = Object.assign({}, arr[i], clean, { isDefault: !!o.isDefault || !!arr[i].isDefault });
+        if (arr[i].isDefault) arr.forEach((a, k) => { if (k !== i) a.isDefault = false; });
+        localWrite(LK.addresses, arr);
+        return arr[i];
+      }
+      const dup = arr.find(a => a.receiver === clean.receiver && a.phone === clean.phone && a.address === clean.address);
+      if (dup) {
+        if (o.isDefault) arr.forEach(a => { a.isDefault = a === dup; });
+        localWrite(LK.addresses, arr);
+        return dup;
+      }
+      const row = Object.assign({
+        id: 'ADDR' + Date.now() + Math.random().toString(36).slice(2, 5).toUpperCase(),
+        isDefault: !!o.isDefault || arr.length === 0
+      }, clean);
+      if (row.isDefault) arr.forEach(a => { a.isDefault = false; });
+      arr.unshift(row);
+      localWrite(LK.addresses, arr.slice(0, 20));
       return row;
     },
 
+    async updateAddress(id, addr) {
+      return this.saveAddress(addr, { id });
+    },
+
+    async setDefaultAddress(id) {
+      const list = localRead(LK.addresses, []);
+      const arr = Array.isArray(list) ? list : [];
+      let hit = null;
+      arr.forEach(a => { a.isDefault = String(a.id) === String(id); if (a.isDefault) hit = a; });
+      if (!hit) throw new Error('地址不存在');
+      localWrite(LK.addresses, arr);
+      return this.listAddresses();
+    },
+
     async deleteAddress(id) {
-      const list = (await this.listAddresses()).filter(a => String(a.id) !== String(id));
-      localWrite(LK.addresses, list);
-      return list;
+      const list = localRead(LK.addresses, []);
+      const arr = (Array.isArray(list) ? list : []).filter(a => String(a.id) !== String(id));
+      if (arr.length && !arr.some(a => a.isDefault)) arr[0].isDefault = true;
+      localWrite(LK.addresses, arr);
+      return arr;
     },
 
     async listOrders() {
