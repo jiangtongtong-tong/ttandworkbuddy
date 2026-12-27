@@ -69,7 +69,7 @@
 
 ## 5. map-tracker.js 规约
 
-- 只使用高德地图；Key / 安全密钥来自 `index.html` 占位符。
+- 只使用高德地图；Key / 安全密钥来自被 gitignore 的 `assets/js/local-config.js`（`window.BALANCE_AMAP_KEY` / `window.BALANCE_AMAP_SECURITY_CODE`），`index.html` 仅保留空占位符兜底，禁止写入真实值。
 - 定位坐标 WGS-84，绘制前用 `wgs84ToGcj02` 转 GCJ-02；境外坐标不转换。
 - 距离用 8 秒质心 + Haversine 累计，过滤 > 30m/s 跳点与静止抖动。
 - 无地图 SDK / 无定位权限时降级示意图，功能不中断。
@@ -81,15 +81,33 @@
 - 模型名用 `auto`，避免绑定具体模型导致下线后调用失败。
 - 社区失败不影响本地使用；本地种子数据始终可用。
 
-## 6b. market-cloud.js / market-ui.js 规约
+## 6a. community-forum-logic.js / community-forum-ui.js 规约
+
+- 纯逻辑与 UI 分离：`community-forum-logic.js` 不碰 DOM，负责 `parsePost`、话题统计、热度排序、热帖榜、楼中楼评论解析、分页；`community-forum-ui.js` 负责双社区瀑布流、详情轮播、发布器与侧栏。
+- 示例帖的图集通过 `LOOKBOOK` 按 id 注入，必须兼容 localStorage 中已有的旧数据（缺图不报错）。
+- 所有用户可控文本（标题、正文、昵称、评论、话题）写入 innerHTML 前经 `esc()`；侧栏与弹窗统一使用事件委托，重渲染后不丢监听。
+- 详情轮播切图时只更新图片区，不重建评论区，避免丢失未发送的评论草稿。
+- 复制运单号 / 笔记链接一律走带降级（`execCommand` + textarea）的 `copyText()`，不在 `file://` 下静默 reject。
+
+## 6b. challenge-logic.js / challenge-ui.js 规约
+
+- 日期统一本地 `YYYY-MM-DD`；连续天数以「今日或昨日」为锚点，历史最长连续独立计算；不依赖 `toISOString()`。
+- 挑战状态走 `BalanceStore` 的 `KEY.CHALLENGES`（`{ joined, created }`），用户隔离、打卡记录上限 120、自定义挑战上限 20，纳入导出导入与 `resetAll()`。
+- 达标判定读取饮食 / 运动 / 饮水记录，未记录时允许手动补卡；完成后解锁徽章且不重复解锁。
+- `challenge-ui.js` 通过包装 `BalanceApp.goPage` 接入；跳社区分享话题时调用 `BalanceCommunityForumUI.focusTopic()` 并高亮筛选。
+
+## 6c. market-logistics.js / market-cloud.js / market-ui.js 规约
 
 - 商品表公共读；购物车 / 订单 / 评价按 `owner_id` 隔离；未登录云账号时落到本地存储，键格式 `balance_market_*`。
 - 下单流程：写订单 → 逐件扣库存 / 加销量（失败不回滚，仅记录）→ 清空购物车；数量一律 `Math.max(0, Math.floor(n))`。
 - 所有用户可控文本（商品名、评价、昵称）渲染前经 `esc()` 转义。
 - `market-ui.js` 通过包装 `goPage` 接入，重复进入集市不应重复加载（`state.loaded` 去重）。
 - 库存 / 售罄 / 云失败都有兜底文案，不静默失败。
+- 价格明细 / 优惠券 / 30 分钟支付超时 / 分包裹 / 物流时间轴 / 售后 / GCJ-02 路线节点属于纯逻辑，统一放在 `market-logistics.js`，便于单测。
+- 内置演示商品 12 件的 `image` 必须指向真实存在的 `assets/images/market/1.jpg`～`12.jpg`，且名称与图片内容一致。
+- `file://` 协议下云端请求须设超时并降级到内置目录；先调用 `renderGrid()` 绑定卡片事件，再插入离线提示条，避免降级后按钮失效。
 
-## 6c. coach-ui.js 规约
+## 6d. coach-ui.js 规约
 
 - AI 教练复用 community-cloud 的云客户端，模型名跟随 `recipeModel`（默认 `auto`），自由文本对话不加 `response_format`。
 - 流式返回兼容 ReadableStream / async iterable / Promise 三种形态，统一走 `collectAnswer`。

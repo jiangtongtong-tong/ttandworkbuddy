@@ -12,7 +12,8 @@ alwaysApply: false
 - [ ] 用 `vm.runInContext(code, sandbox, { filename: 真实路径 })`，覆盖率依赖 filename。
 - [ ] 内部纯函数用 `exposeInternals: true` 测试期注入，不修改磁盘源码。
 - [ ] 新功能有对应测试；覆盖正常、空数据、非法输入、服务失败、降级路径。
-- [ ] `npm test` 全绿；`npm run test:coverage` ≥ 50%。
+- [ ] `npm test`（218 项前端用例）全绿；`npm run test:coverage` ≥ 50%（当前 71.7%）；后端改动另需 `npm run test:server`（60 项）全绿。
+- [ ] 新增测试文件时同步更新 `tests/AGENTS.md` 的文件职责表；`tests/helpers.js` 的 `SOURCE_ORDER` 与 `index.html` 脚本顺序保持一致。
 - [ ] 测试结束前清理定时器（`stop()` / `destroy()`），避免 unhandledRejection。
 
 ## 断言注意
@@ -35,5 +36,7 @@ alwaysApply: false
 ```bash
 npm test
 npm run test:coverage
+npm run test:server
+npm run check:secrets
 node --test tests/<单文件>
 ```

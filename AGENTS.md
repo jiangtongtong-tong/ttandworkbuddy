@@ -14,7 +14,7 @@
 
 ## 1. 项目定位
 
-纯静态、零运行时依赖的减脂健康管理平台。前端十个页面分区：首页今日总览、专属计划、AI 菜谱、健康工具（饮水/收藏/购物清单/周报/成就徽章）、饮食社区、运动打卡（含地图轨迹与瘦局部训练）、运动社区、运动集市（商品/购物车/订单/评价）、AI 教练、设置。另有一个**可选**的零依赖 Node 后端（`server/`），用于补齐纯静态架构做不到的通知隔离与服务端口数据层。
+纯静态、零运行时依赖的减脂健康管理平台。前端十个页面分区：首页今日总览、专属计划、AI 菜谱、健康工具（饮水/收藏/购物清单/周报/成就徽章）、饮食社区、运动打卡（含地图轨迹与瘦局部训练）、打卡挑战中心、运动社区、运动集市（商品/购物车/订单/评价）、设置；另有 AI 教练对话增强（`coach-ui.js`）。另有一个**可选**的零依赖 Node 后端（`server/`），用于补齐纯静态架构做不到的通知隔离与服务端口数据层。
 
 技术栈：原生 HTML / CSS / JavaScript（IIFE + 全局命名空间），Node 内置测试工具，WorkBuddy 云服务（LLM / Vision / DB），高德地图 JS API 2.0。
 
@@ -25,14 +25,18 @@
 | 路径 | 职责 | 详情 |
 | --- | --- | --- |
 | `index.html` | 单页入口与十分区 DOM | 见本级规约第 3 节 |
+| `assets/` | 静态资源总目录 | [子目录规约](assets/AGENTS.md) |
 | `assets/js/` | 全部前端 JS 逻辑 | [子目录规约](assets/js/AGENTS.md) |
 | `assets/css/` | 全部样式 | [子目录规约](assets/css/AGENTS.md) |
 | `assets/images/` | 本地配图 | [子目录规约](assets/images/AGENTS.md) |
 | `docs/` | 需求 / 计划 / 部署 / 架构 | [子目录规约](docs/AGENTS.md) |
 | `tests/` | 前端单元测试与覆盖率 | [子目录规约](tests/AGENTS.md) |
-| `review/` | 项目评审规范 | [子目录规约](review/AGENTS.md) |
-| `server/` | 可选零依赖 Node 后端（通知隔离 / 服务端数据层） | [README](server/README.md) |
+| `review/` | 项目评审规范与评审记录 | [子目录规约](review/AGENTS.md) |
+| `server/` | 可选零依赖 Node 后端（通知隔离 / 服务端数据层） | [子目录规约](server/AGENTS.md) |
+| `scripts/` | 仓库维护脚本（密钥泄露检测） | [子目录规约](scripts/AGENTS.md) |
 | `.codebuddy/` | CodeBuddy AI 规则 | [子目录规约](.codebuddy/AGENTS.md) |
+
+所有业务子目录均提供独立 `AGENTS.md`；`server/src/`、`server/tests/` 另有更细的分层规约。
 
 ## 3. 开发约定
 

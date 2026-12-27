@@ -11,7 +11,9 @@ alwaysApply: false
 - [ ] 颜色 / 圆角 / 阴影复用 `:root` 变量；硬编码颜色需说明理由。
 - [ ] 类名语义化并带区块前缀（`.page-home` / `.recipe-*` / `.dash-*` / `.diary-*`）。
 - [ ] 新增卡片沿用首页薄荷青玻璃质感（半透明 + `backdrop-filter` + 高光）。
-- [ ] 配图缩略图固定 46px、30% 透明度、`loading="lazy"`、`alt=""`，不抢文字。
+- [ ] 首页仪表盘配图缩略图固定 46px、30% 透明度、`loading="lazy"`、`alt=""`，不抢文字；社区瀑布流与挑战中心使用真实图文卡片，不受该尺寸约束。
+- [ ] 榜单 / 推荐 / 弹窗等窄容器中的标题与副行统一 `min-width: 0`、`overflow: hidden`、`text-overflow: ellipsis`，长正文用 `overflow-wrap: anywhere`，防止横向溢出。
+- [ ] 新增社区 / 挑战卡片须同时检查浅色与深色主题，以及 390px 移动端双列或单列布局。
 - [ ] 超出目标的热量用红色 `#c0392b`。
 - [ ] 新增样式在移动端媒体查询中验证；玻璃卡片保留 blur 降级。
 - [ ] 表单有 label、placeholder、min/max/step；必填项加 `required`。

@@ -13,7 +13,15 @@
 | `modules.test.js` | 数据完整性、云服务降级、地图基础能力 |
 | `integration.test.js` | 主流程串联：计划 → 菜谱 → 日记 → 体重 → 打卡 → 社区 |
 | `map-detail.test.js` | 坐标转换、Haversine 距离、质心、定位状态机 |
+| `wellness.test.js` | 饮水、食材估重、周报等纯计算 |
+| `extras.test.js` | 本地演示商品目录、图片路径与配套数据校验 |
+| `market-logistics.test.js` | 价格明细、优惠券、支付超时/分期、运费险、状态机、分包裹、物流与售后 |
+| `market-commerce.test.js` | 集市云/本地购物车勾选、领券、下单、物流与售后流程 |
+| `community-forum.test.js` | 话题统计、排序搜索、热度、楼中楼、分页与社区交互 |
+| `challenge.test.js` | 挑战定义、本地日期、连续天数、进度日历、达标判定、用户隔离持久化 |
 | `coverage-report.js` | 运行测试并生成 V8 行覆盖率报告（阈值 50%） |
+
+按需加载的模块（集市 / 教练 / 社区论坛 / 挑战）在 `createContext({ loadExtras: true, exposeInternals: true })` 下测试，避免影响既有 200+ 用例；`tests/helpers.js` 的 `SOURCE_ORDER` 必须与 `index.html` 脚本顺序保持一致。
 
 ## 2. 沙箱规则
 

@@ -8,7 +8,7 @@ alwaysApply: true
 
 ## 必须遵守
 
-- [ ] `publishableKey` 只在 `cloud-config.js`；高德 Key / jscode 只在 `index.html` 占位符。
+- [ ] `publishableKey` 只在 `assets/js/cloud-config.js`；高德 Key / jscode 只在被 gitignore 的 `assets/js/local-config.js`，`index.html` 仅保留空占位符。
 - [ ] 密钥不写进 `docs/`、`review/`、`tests/`、README、日志或提交信息。
 - [ ] 所有用户可控文本（菜名、笔记、昵称、补记名称）经 `esc()` 后写入 innerHTML。
 - [ ] 不用 `eval` / `new Function` 处理模型输出或用户输入。
@@ -22,7 +22,7 @@ alwaysApply: true
 
 ## 已知风险
 
-公开仓库 `index.html` 含明文高德 Key，靠域名白名单防护。每次改动都要确认未新增密钥泄露，并在架构文档保留轮换建议。
+历史提交中的明文高德 Key 已于 2026-12-21 用 `git filter-repo` 清除（替换为 `REDACTED_*`），`index.html` 现为空占位符；但**旧 Key 仍视为已泄露，需用户在控制台轮换**（见 `docs/05-密钥轮换指南.md`）。每次改动都要确认未新增密钥泄露，生产环境如需彻底隐藏应使用服务端代理或平台环境变量。
 
 ## 发现泄露时
 
@@ -34,5 +34,7 @@ alwaysApply: true
 ## 自检
 
 ```bash
-grep -rn "wbpk_[A-Za-z0-9]\{10,\}\|jscode" docs review tests README.md 2>/dev/null
+npm run check:secrets       # 工作区 + git 历史形态扫描，发布前必跑
+# 或快速扫描工作区
+node scripts/check-secrets.js --workspace
 ```
