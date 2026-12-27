@@ -108,10 +108,10 @@ function main() {
 
   const data = collect();
   const rows = [];
-  // 配置文件（本地密钥模板 / 本地密钥）不计入覆盖率：它们不是可执行业务逻辑，
-  // 且本地密钥文件通常不参与测试加载，纳入只会产生 0% 噪声。
-  const isConfig = f => /^local-config/.test(f);
-  for (const file of fs.readdirSync(SRC).filter(f => f.endsWith('.js') && !isConfig(f)).sort()) {
+  // 配置文件与自动生成的静态数据模块（*-data.js）不计入覆盖率：
+  // 它们不是可执行业务逻辑，数据正确性由构建期校验与数据完整性单测保障。
+  const isSkipped = f => /^local-config/.test(f) || /-data\.js$/.test(f);
+  for (const file of fs.readdirSync(SRC).filter(f => f.endsWith('.js') && !isSkipped(f)).sort()) {
     const ranges = data.get(file);
     const stat = ranges ? lineCoverage(path.join(SRC, file), ranges) : { executable: 0, covered: 0, percent: 0 };
     rows.push({ file, ...stat });

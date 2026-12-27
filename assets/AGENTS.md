@@ -7,7 +7,7 @@
 | 子目录 | 内容 | 规约 |
 | --- | --- | --- |
 | `assets/js/` | 全部前端浏览器脚本（IIFE + `window.BalanceXxx`） | [assets/js/AGENTS.md](js/AGENTS.md) |
-| `assets/css/` | 单一 `style.css`，设计令牌与响应式 | [assets/css/AGENTS.md](css/AGENTS.md) |
+| `assets/css/` | `style.css`（基础设计令牌与响应式）+ `advanced.css`（进阶工具样式） | [assets/css/AGENTS.md](css/AGENTS.md) |
 | `assets/images/` | 轻食 / 运动场景配图与集市商品实拍图 | [assets/images/AGENTS.md](images/AGENTS.md) |
 
 ## 2. 通用约束

@@ -9,9 +9,10 @@ alwaysApply: false
 ## 必须遵守
 
 - [ ] 沿用 `(function (global) { ... })(window)` 结构，末尾挂 `global.BalanceXxx`。
-- [ ] 新增模块按依赖顺序加入 `index.html`，以根目录 `AGENTS.md` §3.2 为准；`community-forum-ui.js` / `challenge-ui.js` / `market-ui.js` / `coach-ui.js` 必须排在 `app.js` 之后。
-- [ ] 纯逻辑（社区论坛 / 集市交易物流 / 打卡挑战 / 健康工具）与 DOM 分离，独立文件便于单测。
-- [ ] 新增纯函数后，在 `tests/helpers.js` 的 `exposeInternals` 注入列表追加，并同步 `SOURCE_ORDER`，便于测试。
+- [ ] 新增模块按依赖顺序加入 `index.html`，以根目录 `AGENTS.md` §3.2 为准；`community-forum-ui.js` / `challenge-ui.js` / `market-ui.js` / `coach-ui.js` / `food-atlas.js` / `workout-lab.js` / `insights-ui.js` / `meal-prep.js` 必须排在 `app.js` 之后。
+- [ ] 纯逻辑（社区论坛 / 集市交易物流 / 打卡挑战 / 健康工具 / 数据洞察 / 食物图鉴 / 训练计划 / 周备餐）与 DOM 分离，独立文件便于单测。
+- [ ] 新增纯函数后，在 `tests/helpers.js` 的 `exposeInternals` 注入列表追加，并同步 `SOURCE_ORDER` / `ADVANCED_SOURCE_ORDER`，便于测试。
+- [ ] 静态 `*-data.js` 由 `scripts/data-source/` 源表经 `scripts/build-advanced-data.js` 生成，禁止手改；运行时零构建依赖。
 - [ ] 新持久化字段：新增 `KEY` 常量 + 读写方法 + `_userKey()` 隔离 + `resetAll()` 清理 + 测试。
 - [ ] 版本号等元数据用独立键，不挂数组属性（JSON 会丢）。
 - [ ] 日期用 `localDate()` / `dateStr()`；热量 / 营养素取整；百分比钳制 0–100。

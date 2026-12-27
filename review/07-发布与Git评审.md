@@ -44,7 +44,7 @@ curl -s "https://balance-ai-recipes.app.workbuddy.host/?sharecode=<分享码>" \
 
 ## 4. 同步一致性【必须】
 
-- [ ] 部署源目录与 Git 仓库目录的 `assets/js/*.js`、`assets/css/style.css`、`index.html` 内容一致。
+- [ ] 部署源目录与 Git 仓库目录的 `assets/js/*.js`、`assets/css/style.css`、`assets/css/advanced.css`、`index.html` 内容一致。
 - [ ] `cloud-config.js` 保持独立（两个目录各自的环境配置，不做全量覆盖）。
 - [ ] 新增文件（docs / tests / review / AGENTS）同步到仓库目录。
 - [ ] 用 `diff -q` 或 `git diff --stat` 确认同步结果。

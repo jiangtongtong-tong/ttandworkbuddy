@@ -46,6 +46,22 @@ const EXTRA_SOURCE_ORDER = [
   'coach-ui.js'
 ];
 
+/**
+ * 进阶工具模块：离线食物图鉴 / 训练动作库 / 数据洞察 / 成就 / 周备餐。
+ * 静态数据模块较大且加载时有 DOM 副作用，仅在 loadAdvanced 时追加，避免拖慢既有测试。
+ */
+const ADVANCED_SOURCE_ORDER = [
+  'food-atlas-data.js',
+  'workout-library-data.js',
+  'food-atlas.js',
+  'workout-lab.js',
+  'insights-logic.js',
+  'insights-ui.js',
+  'achievements.js',
+  'meal-prep.js',
+  'advanced-ui.js'
+];
+
 /** 极简 localStorage 替身，行为与浏览器一致（字符串存取、key/length/removeItem） */
 function createLocalStorage() {
   const store = new Map();
@@ -183,7 +199,8 @@ function createContext(options = {}) {
 
   vm.createContext(sandbox);
 
-  const order = options.loadExtras ? SOURCE_ORDER.concat(EXTRA_SOURCE_ORDER) : SOURCE_ORDER;
+  const order = (options.loadExtras ? SOURCE_ORDER.concat(EXTRA_SOURCE_ORDER) : SOURCE_ORDER.slice())
+    .concat(options.loadAdvanced ? ADVANCED_SOURCE_ORDER : []);
   for (const file of order) {
     const filename = path.join(SRC, file);
     let code = fs.readFileSync(filename, 'utf8');
@@ -279,7 +296,7 @@ function sseChunks(text, chunkSize = 64) {
 }
 
 module.exports = {
-  ROOT, SRC, SOURCE_ORDER,
+  ROOT, SRC, SOURCE_ORDER, EXTRA_SOURCE_ORDER, ADVANCED_SOURCE_ORDER,
   createLocalStorage, createElement, createDocument,
   createContext, loggedInContext, sseChunks
 };

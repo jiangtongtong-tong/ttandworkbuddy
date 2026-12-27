@@ -8,6 +8,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%231d1d1f'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle' fill='white' font-family='Arial'%3Eb%3C/text%3E%3C/svg%3E" />
   <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
   <link rel="stylesheet" href="assets/css/style.css" />
+  <link rel="stylesheet" href="assets/css/advanced.css" />
   <!-- 在首屏绘制前恢复主题，避免深色偏好下出现白屏闪烁 -->
   <script>
     (function () {
@@ -267,6 +268,30 @@
             <h3>运动集市</h3>
             <p>跑鞋、装备、营养补剂一站选购，下单直接送到家。</p>
             <span class="f-link">去逛逛 →</span>
+          </article>
+          <article class="feature-card reveal" data-nav="food-atlas" tabindex="0" role="button">
+            <div class="f-icon">📖</div>
+            <h3>食物图鉴</h3>
+            <p>361 种常见食物的热量、营养与升糖指数，按克数换算、对比与过敏原筛查。</p>
+            <span class="f-link">去查一查 →</span>
+          </article>
+          <article class="feature-card reveal" data-nav="workout-lab" tabindex="0" role="button">
+            <div class="f-icon">🏋️</div>
+            <h3>训练计划</h3>
+            <p>215 个标准动作与周期化方案，按器械、难度和伤病禁忌量身编排。</p>
+            <span class="f-link">去编排 →</span>
+          </article>
+          <article class="feature-card reveal" data-nav="insights" tabindex="0" role="button">
+            <div class="f-icon">📊</div>
+            <h3>数据洞察</h3>
+            <p>趋势曲线、健康评分、异常识别与 55 枚成就徽章，让坚持有据可查。</p>
+            <span class="f-link">去看报告 →</span>
+          </article>
+          <article class="feature-card reveal" data-nav="meal-prep" tabindex="0" role="button">
+            <div class="f-icon">🍱</div>
+            <h3>周备餐</h3>
+            <p>按天数、人数与热量目标自动排餐，生成分区购物清单与备餐时间线。</p>
+            <span class="f-link">去规划 →</span>
           </article>
         </div>
       </div>
@@ -827,6 +852,26 @@
       </div>
     </section>
 
+    <!-- ==================== 食物营养图鉴 ==================== -->
+    <section class="page section section-alt" id="food-atlas">
+      <div id="faRoot"></div>
+    </section>
+
+    <!-- ==================== 训练动作库与周期化计划 ==================== -->
+    <section class="page section section-alt" id="workout-lab">
+      <div id="wlRoot"></div>
+    </section>
+
+    <!-- ==================== 数据洞察与成就 ==================== -->
+    <section class="page section section-alt" id="insights">
+      <div id="insRoot"></div>
+    </section>
+
+    <!-- ==================== 周备餐与购物规划 ==================== -->
+    <section class="page section section-alt" id="meal-prep">
+      <div id="mpRoot"></div>
+    </section>
+
     <!-- ==================== 设置 ==================== -->
     <section class="page section" id="settings">
       <div class="section-head reveal">
@@ -986,6 +1031,10 @@
   <div class="cf-overlay" id="cfDetailOverlay" hidden></div>
   <div class="cf-overlay" id="cfComposerOverlay" hidden></div>
 
+  <!-- 进阶工具浮层：食物详情 / 动作详情 -->
+  <div class="fa-overlay" id="faOverlay" hidden></div>
+  <div class="wl-overlay" id="wlOverlay" hidden></div>
+
   <!-- 云服务 SDK（本地打包，免密钥大模型调用，用于拍照 AI 识别） -->
   <script src="assets/js/workbuddy-cloud-sdk.js"></script>
   <script src="assets/js/cloud-config.js"></script>
@@ -999,10 +1048,19 @@
   <script src="assets/js/wellness.js"></script>
   <script src="assets/js/market-logistics.js"></script>
   <script src="assets/js/market-cloud.js"></script>
+  <script src="assets/js/food-atlas-data.js"></script>
+  <script src="assets/js/workout-library-data.js"></script>
+  <script src="assets/js/food-atlas.js"></script>
+  <script src="assets/js/workout-lab.js"></script>
+  <script src="assets/js/insights-logic.js"></script>
+  <script src="assets/js/insights-ui.js"></script>
+  <script src="assets/js/achievements.js"></script>
+  <script src="assets/js/meal-prep.js"></script>
   <script src="assets/js/app.js"></script>
   <script src="assets/js/community-forum-ui.js"></script>
   <script src="assets/js/challenge-ui.js"></script>
   <script src="assets/js/market-ui.js"></script>
   <script src="assets/js/coach-ui.js"></script>
+  <script src="assets/js/advanced-ui.js"></script>
 </body>
 </html>

@@ -1,10 +1,10 @@
 # assets/css 模块规约
 
-> 遵循根目录 [AGENTS.md](../../AGENTS.md)。本目录只有 `style.css`，禁止拆分成多个样式文件（会增加请求与加载顺序风险）。
+> 遵循根目录 [AGENTS.md](../../AGENTS.md)。本目录有两个样式文件：`style.css`（基础平台，含设计令牌与全部既有页面）与 `advanced.css`（v1.8 进阶工具四分区）；`index.html` 中先引 `style.css` 再引 `advanced.css`，禁止再拆分更多样式文件。
 
 ## 1. 设计令牌
 
-所有颜色、圆角、阴影、间距优先复用 `:root` 中的 CSS 变量：
+所有颜色、圆角、阴影、间距优先复用 `style.css` 的 `:root` 中的 CSS 变量；`advanced.css` 必须复用同一套变量并适配 `[data-theme="dark"]`，禁止新增独立主题色板：
 
 - `--ink` / `--ink-2` / `--ink-3`：主文字 / 次级 / 弱化文字
 - `--mint` 系列：首页薄荷青玻璃质感
@@ -14,7 +14,7 @@
 
 ## 2. 命名约定
 
-- 区块前缀：`.page-home`、`.recipe-*`、`.dash-*`、`.weight-*`、`.diary-*`、`.ex-*`、`.checkin-*`。
+- 区块前缀：`.page-home`、`.recipe-*`、`.dash-*`、`.weight-*`、`.diary-*`、`.ex-*`、`.checkin-*`；`advanced.css` 使用 `.adv-subnav`、`.fa-*`、`.wl-*`、`.ins-*`、`.ach-*`、`.mp-*`。
 - 状态类：`.is-loading`、`.open`、`.active`、`.warn`。
 - 禁止用无语义的缩写类名（如 `.a1`、`.box2`）。
 
@@ -29,7 +29,8 @@
 
 - 断点沿用文件底部已有的媒体查询段；新增样式必须在移动端验证。
 - 移动端玻璃卡片的 `backdrop-filter` 需要降级处理（见现有 `@media` 段）。
-- 表单在窄屏下应纵向排列，输入框宽度自适应。
+- 表单在窄屏下应纵向排列，输入框宽度自适应；筛选标签 `white-space: nowrap`，文本容器 `min-width: 0` + `text-overflow: ellipsis` 防长文本撑破布局。
+- 进阶工具桌面 1440px 与移动 390px 均要求 `document.documentElement.scrollWidth <= window.innerWidth`。
 
 ## 5. 修改后自检
 

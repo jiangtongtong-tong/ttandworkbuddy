@@ -19,9 +19,10 @@
 | `market-commerce.test.js` | 集市云/本地购物车勾选、领券、下单、物流与售后流程 |
 | `community-forum.test.js` | 话题统计、排序搜索、热度、楼中楼、分页与社区交互 |
 | `challenge.test.js` | 挑战定义、本地日期、连续天数、进度日历、达标判定、用户隔离持久化 |
+| `advanced-modules.test.js` | 静态食物/动作数据完整性、食物图鉴、训练计划、数据洞察与 SVG、成就等级、周备餐、子导航 |
 | `coverage-report.js` | 运行测试并生成 V8 行覆盖率报告（阈值 50%） |
 
-按需加载的模块（集市 / 教练 / 社区论坛 / 挑战）在 `createContext({ loadExtras: true, exposeInternals: true })` 下测试，避免影响既有 200+ 用例；`tests/helpers.js` 的 `SOURCE_ORDER` 必须与 `index.html` 脚本顺序保持一致。
+按需加载的模块（集市 / 教练 / 社区论坛 / 挑战）在 `createContext({ loadExtras: true, exposeInternals: true })` 下测试，避免影响既有用例；进阶工具与大型静态数据在 `createContext({ loadAdvanced: true })` 下测试。`tests/helpers.js` 的 `SOURCE_ORDER` / `EXTRA_SOURCE_ORDER` / `ADVANCED_SOURCE_ORDER` 必须与 `index.html` 脚本顺序保持一致。
 
 ## 2. 沙箱规则
 
@@ -51,4 +52,4 @@
 - Node 原生 `--experimental-test-coverage` 不统计 `vm.runInContext` 脚本，因此用 `NODE_V8_COVERAGE` 环境变量收集原始数据。
 - V8 ranges 是嵌套的：最外层 IIFE 只要执行过就 count > 0，不能据此认为所有行都执行了。按 istanbul 思路取「包含该位置的最内层 range」的 count。
 - 每个测试进程生成独立 JSON，同一脚本在不同进程执行范围不同；必须**按进程分别计算、按行取并集**。直接跨进程合并会让同一 offset 同时存在 count=0 与 count>0 的最内层 range，导致覆盖率随机波动。
-- 只统计 `assets/js/*.js`，排除测试自身与 Node shim。
+- 只统计 `assets/js/*.js`，排除测试自身、Node shim、配置文件（`local-config*.js`）与自动生成的静态数据模块（`*-data.js`）；后者由构建期校验与 `advanced-modules.test.js` 数据完整性单测保障。

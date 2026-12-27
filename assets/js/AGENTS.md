@@ -22,9 +22,18 @@
 | `community-forum-ui.js` | 社区论坛 UI（瀑布流/侧栏/详情/发布器） | community-forum-logic、community-cloud、store、app（覆盖社区渲染入口） |
 | `market-ui.js` | 运动集市 UI（分类/搜索/购物车/下单/评价） | market-cloud、community-cloud、app（包装 goPage） |
 | `coach-ui.js` | AI 教练自由对话 | community-cloud（LLM）、config、store、app（包装 goPage） |
+| `food-atlas-data.js` | 离线食物图鉴静态数据（361 条，自动生成） | `scripts/build-advanced-data.js` 生成；无运行时依赖 |
+| `workout-library-data.js` | 离线训练动作库静态数据（215 条，自动生成） | `scripts/build-advanced-data.js` 生成；无运行时依赖 |
+| `food-atlas.js` | 食物图鉴筛选/对比/克数换算与 `#food-atlas` 页面 | food-atlas-data、store、app（包装 goPage） |
+| `workout-lab.js` | 动作库/伤病筛查/周期化计划与 `#workout-lab` 页面 | workout-library-data、store、app（包装 goPage） |
+| `insights-logic.js` | 洞察统计纯逻辑（趋势/相关/预测/评分/导出） | 无 DOM；数据由调用方传入 |
+| `insights-ui.js` | 内联 SVG 图表与 `#insights` 页面 | insights-logic、store、achievements、app（包装 goPage） |
+| `achievements.js` | 55 枚成就徽章与 10 级经验墙 | store、insights-logic、workout-lab.state |
+| `meal-prep.js` | 周备餐排餐/分区购物清单/备餐时间线 | food-atlas-data、food-atlas、store、app（包装 goPage） |
+| `advanced-ui.js` | 五个进阶分区顶部的统一 `.adv-subnav` | app（点击调用 `goPage`） |
 | `local-config.example.js` | 高德密钥配置模板（占位符） | 无；复制为 `local-config.js`（gitignore）后生效 |
 
-所有文件都是 `(function (global) { ... })(window)` 形式的 IIFE，末尾挂 `global.BalanceXxx`。新增模块必须沿用该模式，并在 `index.html` 中按依赖顺序引入。`community-forum-ui.js` 覆盖社区渲染入口，`challenge-ui.js` / `market-ui.js` / `coach-ui.js` 通过包装 `BalanceApp.goPage` 接入，四者必须排在 `app.js` 之后。
+所有文件都是 `(function (global) { ... })(window)` 形式的 IIFE，末尾挂 `global.BalanceXxx`。新增模块必须沿用该模式，并在 `index.html` 中按依赖顺序引入。`community-forum-ui.js` 覆盖社区渲染入口，`challenge-ui.js` / `market-ui.js` / `coach-ui.js` / `food-atlas.js` / `workout-lab.js` / `insights-ui.js` / `meal-prep.js` 通过包装 `BalanceApp.goPage` 接入，须排在 `app.js` 之后；`advanced-ui.js` 最后加载并注入子导航。`*-data.js` 为自动生成产物，禁止手改。
 
 ## 2. engine.js 规约
 
@@ -114,6 +123,17 @@
 - 系统提示词注入用户热量 / 饮水目标（来自 store），明确「不做医疗诊断、不编造数据、200 字以内」。
 - 错误码经 `aiErrorMessage` 映射为友好文案；`SDK_UNAVAILABLE` / `capability_disabled` 单独提示。
 - 通过包装 `goPage` 在进入 `#coach` 时刷新上下文，不侵入 `app.js`。
+
+## 6e. 进阶工具模块规约（v1.8）
+
+- 纯逻辑与 UI 分离：`insights-logic.js` / `food-atlas.js` 与 `workout-lab.js` 的统计、筛选、评分、预测、校验均为纯函数；UI 层只做模板渲染与事件委托。
+- 静态 `*-data.js` 由 `scripts/data-source/` 源表经构建器生成并入库，禁止手改；运行时不依赖构建脚本，也不发网络请求。
+- 新增食物 / 动作数据一律改源表后跑 `node scripts/build-advanced-data.js`，校验唯一 ID、分类、MET / 难度、宏量自洽；生成物不计入 V8 行覆盖率，由构建期校验与数据完整性单测保障。
+- 所有用户可控文本与数据字段写入 innerHTML 前经 `esc()`；筛选标签 `white-space: nowrap`，卡片与长文本容器 `min-width: 0` 防溢出，390px 下 0 横向滚动。
+- `food-atlas.js` 记入饮食调用 `BalanceStore.addFood`；`meal-prep.js` 写入购物清单调用 `store.addShoppingItems()`，调用前先确认接口存在，不臆造 store 方法。
+- `achievements.js` 的指标全部由本机真实记录推导，不额外写库；`planGenerated` 读取 `BalanceWorkoutLab.state.plan`，避免依赖不存在的 store 方法。
+- `insights-ui.js` 图表全为内联 SVG（折线 / 环图 / 雷达），不引入图表库；`getPlan()` 可能返回 null，取值须兜底。
+- 各页面 `boot()` 在 `DOMContentLoaded` 时包装 `BalanceApp.goPage`，用 `app.__xxxBound` 防重复包装；离开页面时关闭详情弹窗并释放 `ch-lock`。
 
 ## 7. 修改后自检
 
