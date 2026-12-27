@@ -815,7 +815,7 @@
       try {
         this.cloudCache = await C.loadAll();
         // local: 前缀为站点内置示例图（静态资源），无需签名；其余为用户上传的云存储图
-        const paths = this.cloudCache.filter(r => r.kind === 'post' && r.image_path && r.image_path.indexOf('local:') !== 0)
+        const paths = this.cloudCache.filter(r => r.kind === 'post' && r.image_path && r.image_path.indexOf('local:') !== 0 && r.image_path.indexOf('assets/images/') !== 0)
           .map(r => r.image_path);
         this.imageUrls = await C.signImages(paths);
         this.offlineFeed = false;
@@ -859,7 +859,8 @@
         imagePath: p.image_path || '',
         imageUrl: !p.image_path ? '' : (p.image_path.indexOf('local:') === 0
           ? 'assets/images/' + p.image_path.slice(6)
-          : (p.image_path.indexOf('data:') === 0 ? p.image_path : (this.imageUrls[p.image_path] || ''))),
+          : (p.image_path.indexOf('assets/images/') === 0 || p.image_path.indexOf('data:') === 0
+            ? p.image_path : (this.imageUrls[p.image_path] || ''))),
         emoji: p.emoji || '',
         stats: p.stats || null,
         time: p.time || this.timeAgo(p.created_at),

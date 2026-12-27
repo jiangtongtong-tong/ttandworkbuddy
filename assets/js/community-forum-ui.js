@@ -1,6 +1,6 @@
 /**
  * balance · 饮食 / 运动社区论坛化界面
- * 简约双列文字卡片瀑布流 + 论坛侧栏（话题榜 / 热帖榜 / 社区数据 / 我的主页）。
+ * 小红书式双列图文瀑布流（真实封面 / 多图轮播 / 话题与数据） + 论坛侧栏（挑战 / 话题榜 / 热帖榜 / 达人榜 / 我的主页）。
  * 通过覆盖 BalanceApp 的社区渲染与绑定入口接入，不改云端表结构，
  * 所有互动均沿用 app.js 的云端 / 本地双路径。
  */
@@ -45,6 +45,40 @@
     'linear-gradient(135deg,#e6f3d8,#bedfa0)'
   ];
 
+  /** 内置示例笔记的多图画廊：让离线/演示内容也具备小红书式图文层次 */
+  const LOOKBOOK = {
+    p1: ['assets/images/food-salad-bowl.jpg', 'assets/images/food-balanced-meal.jpg', 'assets/images/food-healthy-plate.jpg'],
+    p2: ['assets/images/food-grilled.jpg', 'assets/images/food-yogurt-bowl.jpg'],
+    p3: ['assets/images/food-breakfast.jpg', 'assets/images/food-yogurt-bowl.jpg'],
+    p4: ['assets/images/food-veggie-bowl.jpg', 'assets/images/food-salad-bowl.jpg'],
+    p5: ['assets/images/food-balanced-meal.jpg', 'assets/images/food-breakfast.jpg'],
+    p6: ['assets/images/food-healthy-plate.jpg', 'assets/images/food-veggie-bowl.jpg'],
+    p7: ['assets/images/food-yogurt-bowl.jpg', 'assets/images/food-grilled.jpg'],
+    p8: ['assets/images/food-grilled.jpg', 'assets/images/food-salad-bowl.jpg'],
+    s1: ['assets/images/sport/morning-run.jpg', 'assets/images/market/1.jpg'],
+    s2: ['assets/images/sport/cycling.jpg', 'assets/images/market/6.jpg'],
+    s3: ['assets/images/sport/morning-run.jpg', 'assets/images/sport/yoga-stretch.jpg'],
+    s4: ['assets/images/sport/strength.jpg', 'assets/images/market/4.jpg'],
+    s5: ['assets/images/sport/yoga-stretch.jpg', 'assets/images/market/5.jpg'],
+    s6: ['assets/images/market/1.jpg', 'assets/images/sport/morning-run.jpg'],
+    s7: ['assets/images/market/5.jpg', 'assets/images/sport/yoga-stretch.jpg'],
+    s8: ['assets/images/market/10.jpg', 'assets/images/market/12.jpg']
+  };
+
+  function withLookbook(posts) {
+    return posts.map(p => {
+      const key = String(p.rawId || p.id || '').replace(/^offline-/, '');
+      const gallery = LOOKBOOK[key];
+      if (!gallery) return p;
+      return Object.assign({}, p, { cover: p.cover || gallery[0], gallery: gallery });
+    });
+  }
+
+  function galleryOf(p) {
+    if (p && Array.isArray(p.gallery) && p.gallery.length) return p.gallery;
+    return (p && p.cover) ? [p.cover] : [];
+  }
+
   const state = {
     food: { category: 'all', tag: '', query: '', sort: 'latest', view: 'all', layout: 'grid', page: 1, cache: [], ready: false },
     sport: { category: 'all', tag: '', query: '', sort: 'latest', view: 'all', layout: 'grid', page: 1, cache: [], ready: false },
@@ -63,12 +97,6 @@
     const name = String(author || 'balance 用户');
     const g = AVATAR_GRADIENTS[hashOf(name) % AVATAR_GRADIENTS.length];
     return '<span class="cf-avatar ' + (cls || '') + '" style="--av-bg:' + g + '">' + esc(name.charAt(0).toUpperCase()) + '</span>';
-  }
-
-  /** 仅展示用户主动上传的照片；内置示例图与彩色封面不再展示，保持社区简约 */
-  function userPhoto(p) {
-    const src = String((p && p.cover) || '');
-    return src.indexOf('assets/images/') !== 0 ? src : '';
   }
 
   function catLabel(p) {
@@ -98,10 +126,19 @@
 
   function cardHTML(p) {
     const likeCls = p.liked ? ' liked' : '';
-    const badge = p.featured ? '<span class="cf-card-badge">精华</span>' : (p.own ? '<span class="cf-card-badge own">我的</span>' : '');
+    const saveCls = p.saved ? ' saved' : '';
+    const gallery = galleryOf(p);
+    const badge = p.featured ? '<span class="cf-cover-badge">精华</span>' : (p.own ? '<span class="cf-cover-badge own">我的</span>' : '');
+    const multi = gallery.length > 1 ? '<span class="cf-cover-multi">▤ ' + gallery.length + '</span>' : '';
+    const cover = gallery.length
+      ? '<img class="cf-cover-img" src="' + esc(gallery[0]) + '" alt="' + esc(p.title) + '" loading="lazy" />'
+      : '<div class="cf-cover-emoji">' + esc(p.emoji || (p.board === 'food' ? '🥗' : '🏃')) + '</div>';
     return '<article class="cf-card post-card' + (state[p.board].layout === 'list' ? ' cf-card-list' : '') +
       '" data-id="' + esc(p.id) + '" data-offline="' + (p.offline ? '1' : '0') + '" data-raw-id="' + esc(p.rawId) + '" tabindex="0">' +
-      '<div class="cf-card-top"><span class="cf-card-cat">' + esc(catLabel(p)) + '</span>' + badge + '</div>' +
+      '<div class="cf-cover">' + cover +
+        '<div class="cf-cover-tags"><span class="cf-cover-cat">' + esc(catLabel(p)) + '</span>' + badge + '</div>' + multi +
+        '<button type="button" class="cf-cover-save post-action' + saveCls + '" data-act="save" aria-label="收藏" aria-pressed="' + p.saved + '">' + (p.saved ? '★' : '☆') + '</button>' +
+      '</div>' +
       '<div class="cf-card-body">' +
         '<h3 class="cf-card-title">' + esc(p.title) + '</h3>' +
         '<p class="cf-excerpt" title="' + esc(p.rawText) + '">' + esc(p.rawText) + '</p>' +
@@ -132,8 +169,23 @@
         '<span>' + esc(t.icon) + '</span> #' + esc(t.key) + (t.count ? '<small>' + t.count + '</small>' : '') + '</button>').join('');
   }
 
+  function authorRank(posts, limit) {
+    const map = {};
+    (posts || []).forEach(p => {
+      const a = String(p.author || 'balance 用户');
+      if (!map[a]) map[a] = { author: a, posts: 0, likes: 0 };
+      map[a].posts += 1;
+      map[a].likes += Number(p.likes) || 0;
+    });
+    return Object.keys(map).map(k => map[k])
+      .sort((a, b) => (b.likes + b.posts * 20) - (a.likes + a.posts * 20))
+      .slice(0, limit || 4);
+  }
+
   function sidebarHTML(board, posts, st) {
     const stats = F.communityStats(posts);
+    const creators = authorRank(posts, 4);
+    const followed = (S() && S().getFollowing) ? S().getFollowing() : [];
     const topics = F.topicStats(posts, board).slice(0, 6);
     const tops = F.topPosts(posts, 5);
     const maxHeat = Math.max(1, ...topics.map(t => t.heat));
@@ -163,6 +215,12 @@
             '<i>' + (i + 1) + '</i><span>' + esc(t.icon) + ' #' + esc(t.key) + '</span><small>' + t.heat + '</small>' +
             '<b style="width:' + Math.round(t.heat / maxHeat * 100) + '%"></b></button>').join('') + '</div>' +
       '</div>' +
+      '<div class="cf-side-card cf-side-challenge">' +
+        '<span class="cf-challenge-tag">' + (isFood ? '本周活动' : '打卡挑战') + '</span>' +
+        '<b>' + (isFood ? '7 天轻食打卡挑战' : '21 天运动习惯养成') + '</b>' +
+        '<p>' + (isFood ? '每天分享一餐，和同路的人一起把健康吃成日常' : '每天记录一次运动，哪怕只走 20 分钟也算数') + '</p>' +
+        '<button type="button" class="cf-challenge-btn" data-topic="' + (isFood ? '今日轻食' : '坚持打卡') + '">参与话题 →</button>' +
+      '</div>' +
       '<div class="cf-side-card">' +
         '<div class="cf-side-title">🏆 热帖榜</div>' +
         '<div class="cf-hot-list">' + (tops.length ? tops.map((p, i) =>
@@ -170,13 +228,22 @@
             '<i>' + (i + 1) + '</i><span class="cf-hot-text"><b>' + esc(p.title) + '</b><small>' + esc(p.author) + ' · ♥ ' + p.likes + '</small></span></button>').join('')
           : '<p class="cf-side-empty">暂无热帖</p>') + '</div>' +
       '</div>' +
+      '<div class="cf-side-card">' +
+        '<div class="cf-side-title">✨ 活跃达人榜</div>' +
+        '<div class="cf-creator-list">' + (creators.length ? creators.map((c, i) => {
+          const on = followed.indexOf(c.author) >= 0;
+          return '<div class="cf-creator">' + avatarHTML(c.author, 'mini') +
+            '<div class="cf-creator-info"><b>' + esc(c.author) + '</b><small>' + c.posts + ' 篇 · ♥ ' + c.likes + '</small></div>' +
+            '<button type="button" class="cf-creator-follow' + (on ? ' active' : '') + '" data-act="follow" data-author="' + esc(c.author) + '">' + (on ? '已关注' : '+ 关注') + '</button></div>';
+        }).join('') : '<p class="cf-side-empty">暂无创作者</p>') + '</div>' +
+      '</div>' +
       '<p class="cf-side-note">🔒 ' + (isFood ? '只公开你主动发布的内容与照片。' : '轨迹坐标与个人定位永不公开，分享仅含汇总数据。') + '</p>';
   }
 
   function renderBoard(board) {
     const st = state[board];
     const raw = (A() && A().feedRows) ? A().feedRows(board) : [];
-    const posts = raw.map(r => F.parsePost(r, board));
+    const posts = withLookbook(raw.map(r => F.parsePost(r, board)));
     st.cache = posts;
     const store = S();
     const bookmarks = store && store.getBookmarks ? store.getBookmarks() : [];
@@ -308,13 +375,41 @@
         .map(k => children[k].map(ch => one(ch, false)).join('')).join('');
   }
 
-  function detailHTML(p, board, replyTo) {
+  function mediaHTML(p, idx) {
+    const g = galleryOf(p);
+    const i = Math.max(0, Math.min(Number(idx) || 0, Math.max(0, g.length - 1)));
+    if (!g.length) return '<div class="cf-detail-media cf-media-empty">' + esc(p.emoji || (p.board === 'food' ? '🥗' : '🏃')) + '</div>';
+    return '<div class="cf-detail-media" data-idx="' + i + '">' +
+      '<img class="cf-detail-photo" src="' + esc(g[i]) + '" alt="' + esc(p.title) + '" />' +
+      (g.length > 1
+        ? '<button type="button" class="cf-media-nav prev" data-photo-nav="-1" aria-label="上一张">‹</button>' +
+          '<button type="button" class="cf-media-nav next" data-photo-nav="1" aria-label="下一张">›</button>' +
+          '<span class="cf-media-count">' + (i + 1) + ' / ' + g.length + '</span>' +
+          '<div class="cf-media-dots">' + g.map((_, n) =>
+            '<button type="button" class="cf-media-dot' + (n === i ? ' active' : '') + '" data-photo-dot="' + n + '" aria-label="第 ' + (n + 1) + ' 张"></button>').join('') + '</div>'
+        : '') +
+    '</div>';
+  }
+
+  function setPhotoIndex(delta, idx) {
+    const d = state.detail;
+    if (!d) return;
+    const p = (state[d.board] && state[d.board].cache || []).find(x => String(x.id) === String(d.id));
+    if (!p) return;
+    const g = galleryOf(p);
+    if (g.length < 2) return;
+    d.photoIndex = idx != null ? idx : (d.photoIndex + delta + g.length) % g.length;
+    const pane = document.querySelector('#cfDetailOverlay .cf-detail-media-pane');
+    if (pane) pane.innerHTML = mediaHTML(p, d.photoIndex);
+  }
+
+  function detailHTML(p, board, replyTo, photoIndex) {
     const following = S().getFollowing ? S().getFollowing() : [];
     const isFollowing = following.indexOf(p.author) >= 0;
     const related = F.topPosts(state[board].cache.filter(x => x.id !== p.id), 4);
-    const photo = userPhoto(p);
     return '<div class="cf-detail" data-board="' + board + '" data-id="' + esc(p.id) + '" data-offline="' + (p.offline ? '1' : '0') + '" data-raw-id="' + esc(p.rawId) + '">' +
       '<button type="button" class="cf-close" data-close aria-label="关闭">✕</button>' +
+      '<div class="cf-detail-media-pane">' + mediaHTML(p, photoIndex) + '</div>' +
       '<div class="cf-detail-main">' +
         '<div class="cf-detail-content">' +
           '<div class="cf-detail-top"><span class="cf-card-cat">' + esc(catLabel(p)) + '</span></div>' +
@@ -324,7 +419,6 @@
             '<button type="button" class="cf-follow' + (isFollowing ? ' active' : '') + '" data-act="follow" data-author="' + esc(p.author) + '">' + (isFollowing ? '已关注' : '+ 关注') + '</button>' +
           '</div>' +
           '<div class="cf-detail-text">' + nl2br(p.rawText) + '</div>' +
-          (photo ? '<img class="cf-detail-photo" src="' + esc(photo) + '" alt="配图" />' : '') +
           tagsHTML(p, 6) + metaLineHTML(p) +
           '<div class="cf-detail-actions">' +
             '<button type="button" class="cf-act-btn post-action like' + (p.liked ? ' liked' : '') + '" data-act="like">' + (p.liked ? '♥' : '♡') + ' ' + p.likes + ' 赞</button>' +
@@ -343,11 +437,14 @@
       '</div>' +
       '<aside class="cf-detail-aside">' +
         '<div class="cf-side-title">💡 相关推荐</div>' +
-        (related.length ? related.map((r, i) =>
-          '<button type="button" class="cf-related" data-open="' + esc(r.id) + '">' +
-            '<i class="cf-related-idx">' + (i + 1) + '</i>' +
-            '<span><b>' + esc(r.title) + '</b><small>♥ ' + r.likes + ' · ' + esc(r.author) + '</small></span></button>').join('')
-          : '<p class="cf-side-empty">暂无推荐</p>') +
+        (related.length ? related.map(r => {
+          const rg = galleryOf(r);
+          return '<button type="button" class="cf-related" data-open="' + esc(r.id) + '">' +
+            (rg.length
+              ? '<span class="cf-related-cover"><img src="' + esc(rg[0]) + '" alt="" loading="lazy" /></span>'
+              : '<span class="cf-related-cover cf-related-empty">' + esc(r.emoji || '✨') + '</span>') +
+            '<span><b>' + esc(r.title) + '</b><small>♥ ' + r.likes + ' · ' + esc(r.author) + '</small></span></button>';
+        }).join('') : '<p class="cf-side-empty">暂无推荐</p>') +
       '</aside>' +
     '</div>';
   }
@@ -375,8 +472,8 @@
     renderBoard(board);
     const p = state[board].cache.find(x => String(x.id) === String(id));
     if (!p) { (A() && A().showToast) ? A().showToast('笔记不存在或已删除', 'warn') : null; return; }
-    state.detail = { board: board, id: String(id), replyTo: (options && options.replyTo) || '' };
-    showOverlay($('#cfDetailOverlay'), detailHTML(p, board, state.detail.replyTo));
+    state.detail = { board: board, id: String(id), replyTo: (options && options.replyTo) || '', photoIndex: 0 };
+    showOverlay($('#cfDetailOverlay'), detailHTML(p, board, state.detail.replyTo, state.detail.photoIndex));
     if (options && options.focusComment) {
       const input = $('#cfCommentForm input');
       if (input) setTimeout(() => input.focus(), 100);
@@ -392,7 +489,7 @@
     const active = document.activeElement;
     const focused = active && active.closest && active.closest('#cfCommentForm') ? active : null;
     const caret = focused ? focused.value : '';
-    el.innerHTML = detailHTML(p, d.board, d.replyTo);
+    el.innerHTML = detailHTML(p, d.board, d.replyTo, d.photoIndex || 0);
     if (focused) {
       const input = $('#cfCommentForm input');
       if (input) { input.value = caret; input.focus(); }
@@ -440,6 +537,13 @@
     return all.map(t => '<button type="button" class="cf-pick-tag' + ((selected || []).indexOf(t) >= 0 ? ' active' : '') + '" data-tag="' + esc(t) + '">#' + esc(t) + '</button>').join('');
   }
 
+  function coverLibrary(board) {
+    const list = board === 'food'
+      ? ['food-salad-bowl.jpg', 'food-breakfast.jpg', 'food-veggie-bowl.jpg', 'food-balanced-meal.jpg', 'food-healthy-plate.jpg', 'food-grilled.jpg']
+      : ['sport/morning-run.jpg', 'sport/cycling.jpg', 'sport/yoga-stretch.jpg', 'sport/strength.jpg', 'market/1.jpg', 'market/5.jpg'];
+    return list.map(f => 'assets/images/' + f);
+  }
+
   function composerHTML(board, preset) {
     const isFood = board === 'food';
     const draft = (preset && (preset.text || preset.title)) ? null : (S() && S().getForumDraft ? S().getForumDraft(board) : null);
@@ -469,7 +573,10 @@
             '<div class="cf-composer-row"><label>关联打卡（选填）<select id="cfPostLog"><option value="">不关联</option>' +
               logs.slice(0, 10).map(e => '<option value="' + esc(e.id) + '">' + esc(e.date) + ' ' + esc(e.typeLabel || '运动') + ' ' + esc(e.minutes || 0) + ' 分钟</option>').join('') + '</select></label></div>') +
         '<details class="cf-upload-fold"><summary>＋ 添加' + (isFood ? '餐食' : '运动') + '照片（可选）</summary>' +
-        '<label class="cf-upload" id="cfUploadZone"><input type="file" id="cfPostImage" accept="image/*" aria-label="选择配图" /><span>选择照片（自动压缩，仅在详情展示）</span></label>' +
+        '<div class="cf-library-label">从精选图库选择</div>' +
+        '<div class="cf-library">' + coverLibrary(board).map(src =>
+          '<button type="button" class="cf-library-item" data-cover="' + esc(src) + '" aria-label="选用配图"><img src="' + esc(src) + '" alt="" loading="lazy" /></button>').join('') + '</div>' +
+        '<label class="cf-upload" id="cfUploadZone"><input type="file" id="cfPostImage" accept="image/*" aria-label="选择配图" /><span>或上传本地照片（自动压缩）</span></label>' +
         '<img id="cfPostPreview" class="cf-preview" alt="配图预览" hidden /><button type="button" class="cf-remove-img" id="cfRemoveImg" hidden>移除照片</button></details>' +
         (draft ? '<p class="cf-draft-note">📝 已恢复上次未发布的草稿</p>' : '') +
         '<p class="cf-form-note">☁️ ' + (board === 'food' ? '照片上传到云存储' : '只分享汇总数据，轨迹坐标不公开') + '；内容仅公开你主动发布的部分。</p>' +
@@ -528,6 +635,19 @@
     };
     $('#cfAddTag').addEventListener('click', addCustomTag);
     $('#cfCustomTag').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addCustomTag(); } });
+
+    const lib = el.querySelector('.cf-library');
+    if (lib) lib.addEventListener('click', e => {
+      const btn = e.target.closest('[data-cover]');
+      if (!btn) return;
+      c.image = btn.getAttribute('data-cover');
+      lib.querySelectorAll('.cf-library-item').forEach(x => x.classList.toggle('active', x === btn));
+      const prev = $('#cfPostPreview');
+      prev.src = c.image;
+      prev.hidden = false;
+      $('#cfRemoveImg').hidden = false;
+      $('#cfUploadZone').querySelector('span').textContent = '已选用图库配图，可上传本地照片替换';
+    });
 
     const fileInput = $('#cfPostImage');
     fileInput.addEventListener('change', e => {
@@ -610,7 +730,10 @@
     try {
       if (cloudMode) {
         let imagePath = null;
-        if (c.image) { app.showToast('正在上传照片…'); imagePath = await C().uploadImage(c.image); }
+        if (c.image) {
+          if (c.image.indexOf('assets/images/') === 0) imagePath = c.image;
+          else { app.showToast('正在上传照片…'); imagePath = await C().uploadImage(c.image); }
+        }
         await C().addPost(board, {
           category: category, sport: sport || undefined, text: fullText,
           imagePath: imagePath, emoji: imagePath ? null : (isFood ? '🍽️' : '🏃'), stats: stats
@@ -679,6 +802,8 @@
       if (open) { openDetail(board, open.getAttribute('data-open')); return; }
       const view = e.target.closest('[data-view]');
       if (view) { setView(board, view.getAttribute('data-view')); return; }
+      const follow = e.target.closest('[data-act="follow"]');
+      if (follow) { toggleFollow(follow.getAttribute('data-author')); return; }
       onTopicClick(e);
     });
     const grid = $(ids.grid);
@@ -718,6 +843,10 @@
         if (e.target === detail || e.target.closest('[data-close]')) { closeDetail(); return; }
         const d = state.detail;
         if (!d) return;
+        const nav = e.target.closest('[data-photo-nav]');
+        if (nav) { setPhotoIndex(Number(nav.getAttribute('data-photo-nav')), null); return; }
+        const dot = e.target.closest('[data-photo-dot]');
+        if (dot) { setPhotoIndex(0, Number(dot.getAttribute('data-photo-dot'))); return; }
         const box = detail.querySelector('.cf-detail');
         const follow = e.target.closest('[data-act="follow"]');
         if (follow) { toggleFollow(follow.getAttribute('data-author')); return; }
