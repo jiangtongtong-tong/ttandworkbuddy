@@ -38,6 +38,8 @@ const SOURCE_ORDER = [
 const EXTRA_SOURCE_ORDER = [
   'community-forum-logic.js',
   'community-forum-ui.js',
+  'challenge-logic.js',
+  'challenge-ui.js',
   'market-logistics.js',
   'market-cloud.js',
   'market-ui.js',

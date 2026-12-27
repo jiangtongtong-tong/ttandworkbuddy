@@ -32,7 +32,8 @@
     FORUM_FOLLOWING: 'balance_forum_following',
     FORUM_SAVED: 'balance_forum_saved',
     FORUM_COMMENT_LIKES: 'balance_forum_comment_likes',
-    FORUM_DRAFT: 'balance_forum_draft'
+    FORUM_DRAFT: 'balance_forum_draft',
+    CHALLENGES: 'balance_challenges'
   };
 
   const SCHEMA_VERSION = 1;
@@ -608,6 +609,61 @@
       return true;
     },
 
+    /** ---------- 打卡挑战（按用户隔离） ---------- */
+    getChallengeState() {
+      const raw = read(this._userKey(KEY.CHALLENGES), null);
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { joined: {}, created: [] };
+      return {
+        joined: raw.joined && typeof raw.joined === 'object' && !Array.isArray(raw.joined) ? raw.joined : {},
+        created: Array.isArray(raw.created) ? raw.created : []
+      };
+    },
+    saveChallengeState(state) {
+      if (!state || typeof state !== 'object' || Array.isArray(state)) return false;
+      const joined = state.joined && typeof state.joined === 'object' && !Array.isArray(state.joined) ? state.joined : {};
+      const created = Array.isArray(state.created) ? state.created.slice(0, 20) : [];
+      return write(this._userKey(KEY.CHALLENGES), { joined, created });
+    },
+    joinChallenge(id, at) {
+      if (!id) return false;
+      const st = this.getChallengeState();
+      if (st.joined[id]) return true;
+      st.joined[id] = { joinedAt: at || localDate(), checkins: [], notes: {} };
+      return this.saveChallengeState(st);
+    },
+    leaveChallenge(id) {
+      const st = this.getChallengeState();
+      if (!st.joined[id]) return false;
+      delete st.joined[id];
+      return this.saveChallengeState(st);
+    },
+    checkinChallenge(id, date, note) {
+      const st = this.getChallengeState();
+      const e = st.joined[id];
+      if (!e) return { ok: false, msg: '请先加入挑战' };
+      const key = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? String(date) : localDate();
+      e.checkins = Array.isArray(e.checkins) ? e.checkins : [];
+      if (e.checkins.indexOf(key) >= 0) return { ok: false, msg: '今天已经打过卡啦', duplicate: true };
+      e.checkins.push(key);
+      e.checkins.sort();
+      if (e.checkins.length > 120) e.checkins = e.checkins.slice(-120);
+      if (note) {
+        e.notes = e.notes && typeof e.notes === 'object' ? e.notes : {};
+        e.notes[key] = String(note).slice(0, 60);
+      }
+      return { ok: this.saveChallengeState(st), date: key, state: st };
+    },
+    createChallenge(challenge) {
+      if (!challenge || !challenge.id || !challenge.title) return false;
+      const st = this.getChallengeState();
+      if (!Array.isArray(st.created)) st.created = [];
+      if (st.created.some(c => c.id === challenge.id)) return true;
+      st.created.push(challenge);
+      if (st.created.length > 20) st.created = st.created.slice(-20);
+      st.joined[challenge.id] = { joinedAt: challenge.joinedAt || localDate(), checkins: [], notes: {} };
+      return this.saveChallengeState(st);
+    },
+
     /** 导出当前账号的个人数据快照（不含账号表、会话与社区共享内容） */
     exportData() {
       return {
@@ -622,7 +678,8 @@
         favorites: this.getFavorites(), shopping: this.getShoppingList(),
         doneRecipes: this.getDoneRecipes(), badges: this.getBadges(),
         customFoods: this.getCustomFoods(),
-        mealTemplates: this.getMealTemplates(), bodyMetrics: this.getBodyMetrics()
+        mealTemplates: this.getMealTemplates(), bodyMetrics: this.getBodyMetrics(),
+        challenges: this.getChallengeState()
       };
     },
 
@@ -645,7 +702,10 @@
         [KEY.FAVORITES]: 'favorites', [KEY.SHOPPING]: 'shopping', [KEY.RECIPE_DONE]: 'doneRecipes', [KEY.MENU]: 'menu',
         [KEY.CUSTOM_FOODS]: 'customFoods', [KEY.MEAL_TEMPLATES]: 'mealTemplates', [KEY.BODY_METRICS]: 'bodyMetrics'
       };
-      const objectFields = { [KEY.PLAN]: 'plan', [KEY.EXERCISE]: 'exercise', [KEY.BADGES]: 'badges' };
+      const objectFields = {
+        [KEY.PLAN]: 'plan', [KEY.EXERCISE]: 'exercise', [KEY.BADGES]: 'badges',
+        [KEY.CHALLENGES]: 'challenges'
+      };
       const pending = {};
       const imported = {};
 
@@ -686,6 +746,9 @@
         const v = snapshot[field];
         if (v === null) { pending[key] = null; imported[field] = 0; return; }
         if (!v || typeof v !== 'object' || Array.isArray(v)) { errors.push(field + ' 必须是对象'); return; }
+        if (key === KEY.CHALLENGES && v.joined && (typeof v.joined !== 'object' || Array.isArray(v.joined))) {
+          errors.push('challenges.joined 必须是对象'); return;
+        }
         pending[key] = v;
         imported[field] = 1;
       });

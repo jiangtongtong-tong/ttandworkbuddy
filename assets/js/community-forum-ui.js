@@ -1,6 +1,6 @@
 /**
  * balance · 饮食 / 运动社区论坛化界面
- * 小红书式双列图文瀑布流（真实封面 / 多图轮播 / 话题与数据） + 论坛侧栏（挑战 / 话题榜 / 热帖榜 / 达人榜 / 我的主页）。
+ * 小红书式双列图文瀑布流（真实封面 / 多图轮播 / 话题与数据） + 论坛侧栏（话题榜 / 热帖榜 / 达人榜 / 我的主页）。
  * 通过覆盖 BalanceApp 的社区渲染与绑定入口接入，不改云端表结构，
  * 所有互动均沿用 app.js 的云端 / 本地双路径。
  */
@@ -164,6 +164,7 @@
 
   function topicStripHTML(board, posts, st) {
     const list = F.topicStats(posts, board).slice(0, 7);
+    if (st.tag && !list.some(t => t.key === st.tag)) list.push({ key: st.tag, icon: '✦', count: 0, heat: 0 });
     return '<button type="button" class="cf-topic-pill' + (!st.tag ? ' active' : '') + '" data-topic="">全部话题</button>' +
       list.map(t => '<button type="button" class="cf-topic-pill' + (st.tag === t.key ? ' active' : '') + '" data-topic="' + esc(t.key) + '">' +
         '<span>' + esc(t.icon) + '</span> #' + esc(t.key) + (t.count ? '<small>' + t.count + '</small>' : '') + '</button>').join('');
@@ -202,6 +203,7 @@
           '<button type="button" class="' + (st.view === 'saved' ? 'active' : '') + '" data-view="saved">我的收藏 ' + (saved ? '<i>' + saved + '</i>' : '') + '</button>' +
           '<button type="button" class="' + (st.view === 'following' ? 'active' : '') + '" data-view="following">我的关注 ' + (following ? '<i>' + following + '</i>' : '') + '</button>' +
         '</div>' +
+        '<a class="cf-side-entry" href="#challenges" data-nav="challenges">🏅 打卡挑战中心 →</a>' +
       '</div>' +
       '<div class="cf-side-card cf-side-stats">' +
         '<div class="cf-side-title">📊 社区数据</div>' +
@@ -214,12 +216,6 @@
           '<button type="button" class="cf-rank-topic' + (st.tag === t.key ? ' active' : '') + '" data-topic="' + esc(t.key) + '">' +
             '<i>' + (i + 1) + '</i><span>' + esc(t.icon) + ' #' + esc(t.key) + '</span><small>' + t.heat + '</small>' +
             '<b style="width:' + Math.round(t.heat / maxHeat * 100) + '%"></b></button>').join('') + '</div>' +
-      '</div>' +
-      '<div class="cf-side-card cf-side-challenge">' +
-        '<span class="cf-challenge-tag">' + (isFood ? '本周活动' : '打卡挑战') + '</span>' +
-        '<b>' + (isFood ? '7 天轻食打卡挑战' : '21 天运动习惯养成') + '</b>' +
-        '<p>' + (isFood ? '每天分享一餐，和同路的人一起把健康吃成日常' : '每天记录一次运动，哪怕只走 20 分钟也算数') + '</p>' +
-        '<button type="button" class="cf-challenge-btn" data-topic="' + (isFood ? '今日轻食' : '坚持打卡') + '">参与话题 →</button>' +
       '</div>' +
       '<div class="cf-side-card">' +
         '<div class="cf-side-title">🏆 热帖榜</div>' +
@@ -293,6 +289,14 @@
     const st = state[board];
     st.tag = st.tag === tag ? '' : tag;
     st.page = 1;
+    renderBoard(board);
+  }
+
+  /** 幂等设置话题筛选，供打卡挑战中心跳转到对应社区话题 */
+  function focusTag(board, tag) {
+    if (!state[board]) return;
+    state[board].tag = tag || '';
+    state[board].page = 1;
     renderBoard(board);
   }
 
@@ -796,6 +800,8 @@
     };
     if ($(ids.strip)) $(ids.strip).addEventListener('click', onTopicClick);
     if ($(ids.side)) $(ids.side).addEventListener('click', e => {
+      const nav = e.target.closest('[data-nav]');
+      if (nav) { e.preventDefault(); if (A() && A().goPage) A().goPage(nav.getAttribute('data-nav'), true); return; }
       const compose = e.target.closest('[data-compose]');
       if (compose) { e.preventDefault(); openComposer(compose.getAttribute('data-compose') || board); return; }
       const open = e.target.closest('[data-open]');
@@ -927,7 +933,7 @@
 
   global.BalanceCommunityForumUI = {
     openComposer, openDetail, closeComposer, closeDetail,
-    renderBoard, setCategory, setTag, setView, syncLogs,
+    renderBoard, setCategory, setTag, focusTag, setView, syncLogs,
     state, cardHTML, detailHTML, sidebarHTML, topicStripHTML,
     toggleFollow, submitComment, initBoard, bindGlobal
   };

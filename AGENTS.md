@@ -18,7 +18,7 @@
 
 技术栈：原生 HTML / CSS / JavaScript（IIFE + 全局命名空间），Node 内置测试工具，WorkBuddy 云服务（LLM / Vision / DB），高德地图 JS API 2.0。
 
-当前版本：v1.5.0。功能基线以 `docs/01-需求分析.md` 为准，实际细节以代码为准。
+当前版本：v1.7.0。功能基线以 `docs/01-需求分析.md` 为准，实际细节以代码为准。
 
 ## 2. 目录职责
 
@@ -37,7 +37,7 @@
 ## 3. 开发约定
 
 ### 3.1 命名
-- 全局对象统一 `window.BalanceXxx`：`BalanceApp` / `BalanceEngine` / `BalanceStore` / `BalanceData` / `BalanceMapTracker` / `BalanceCommunityCloud` / `BalanceCommunityForum` / `BalanceCommunityForumUI` / `BalanceCloudConfig` / `BalanceWellness` / `BalanceMarketLogistics` / `BalanceMarketCloud` / `BalanceMarketUI`。
+- 全局对象统一 `window.BalanceXxx`：`BalanceApp` / `BalanceEngine` / `BalanceStore` / `BalanceData` / `BalanceMapTracker` / `BalanceCommunityCloud` / `BalanceCommunityForum` / `BalanceCommunityForumUI` / `BalanceCloudConfig` / `BalanceWellness` / `BalanceMarketLogistics` / `BalanceMarketCloud` / `BalanceMarketUI` / `BalanceChallengeLogic` / `BalanceChallengeUI`。
 - 高德地图配置键为 `window.BALANCE_AMAP_KEY` / `window.BALANCE_AMAP_SECURITY_CODE`，来自被 gitignore 的 `assets/js/local-config.js`，不写入公开文档或日志。
 - 私有函数用 camelCase；常量用 UPPER_SNAKE（如 `RECIPE_SCHEMA_VERSION`）。
 - DOM id 用语义化 camelCase（如 `recipeKcal`、`weightChart`、`diaryDate`）。
@@ -48,8 +48,8 @@
 ```
 （head）local-config.js 可选本地密钥 → 占位符兜底
 workbuddy-cloud-sdk.js → cloud-config.js → data.js → engine.js
-→ store.js → community-cloud.js → community-forum-logic.js → map-tracker.js → wellness.js
-→ market-logistics.js → market-cloud.js → app.js → community-forum-ui.js → market-ui.js → coach-ui.js
+→ store.js → challenge-logic.js → community-cloud.js → community-forum-logic.js → map-tracker.js → wellness.js
+→ market-logistics.js → market-cloud.js → app.js → community-forum-ui.js → challenge-ui.js → market-ui.js → coach-ui.js
 ```
 
 > 说明：`community-forum-ui.js` 覆盖 `BalanceApp` 社区渲染与绑定入口，`market-ui.js` / `coach-ui.js` 通过包装 `BalanceApp.goPage` 接入，三者必须放在 `app.js` 之后；`market-cloud.js` 依赖 `community-cloud.js` 的客户端，须在 `app.js` 之前加载。

@@ -54,6 +54,7 @@
         <a href="#recipes" data-nav="recipes">AI 菜谱</a>
         <a href="#community" data-nav="community">饮食社区</a>
         <a href="#fitness" data-nav="fitness">运动打卡</a>
+        <a href="#challenges" data-nav="challenges">打卡挑战</a>
         <a href="#wellness" data-nav="wellness">健康工具</a>
         <a href="#sport-community" data-nav="sport-community">运动社区</a>
         <a href="#market" data-nav="market">运动集市</a>
@@ -248,6 +249,12 @@
             <h3>运动打卡</h3>
             <p>手动打卡或地图记录跑步、慢走、骑行，自动统计距离与消耗。</p>
             <span class="f-link">去打卡 →</span>
+          </article>
+          <article class="feature-card reveal" data-nav="challenges" tabindex="0" role="button">
+            <div class="f-icon">◎</div>
+            <h3>打卡挑战</h3>
+            <p>轻食、运动、饮水与习惯挑战，日历进度、连续天数与同路人排行一站掌握。</p>
+            <span class="f-link">去挑战 →</span>
           </article>
           <article class="feature-card reveal" data-nav="sport-community" tabindex="0" role="button">
             <div class="f-icon">↗</div>
@@ -648,6 +655,11 @@
       </div>
     </section>
 
+    <!-- ==================== 打卡挑战中心 ==================== -->
+    <section class="page section section-alt" id="challenges">
+      <div id="challengeRoot"></div>
+    </section>
+
     <!-- ==================== 运动分享社区 ==================== -->
     <section class="page section section-alt community-page sport-community" id="sport-community">
       <div class="community-hero reveal">
@@ -980,6 +992,7 @@
   <script src="assets/js/data.js"></script>
   <script src="assets/js/engine.js"></script>
   <script src="assets/js/store.js"></script>
+  <script src="assets/js/challenge-logic.js"></script>
   <script src="assets/js/community-cloud.js"></script>
   <script src="assets/js/community-forum-logic.js"></script>
   <script src="assets/js/map-tracker.js"></script>
@@ -988,6 +1001,7 @@
   <script src="assets/js/market-cloud.js"></script>
   <script src="assets/js/app.js"></script>
   <script src="assets/js/community-forum-ui.js"></script>
+  <script src="assets/js/challenge-ui.js"></script>
   <script src="assets/js/market-ui.js"></script>
   <script src="assets/js/coach-ui.js"></script>
 </body>

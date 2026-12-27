@@ -11,6 +11,8 @@
 | `data.js` | 静态数据集 | 无 |
 | `engine.js` | 营养规则引擎 | data |
 | `store.js` | 存储与本地账号 | data（种子数据） |
+| `challenge-logic.js` | 打卡挑战纯逻辑（进度/连续/日历/排行/筛选） | 无 DOM；数据由调用方传入 |
+| `challenge-ui.js` | 打卡挑战中心 UI（总览/筛选/详情/自定义） | challenge-logic、store、app（包装 goPage） |
 | `community-cloud.js` | 社区云同步 | SDK + config |
 | `community-forum-logic.js` | 社区论坛纯逻辑（话题/榜单/筛选/楼中楼） | 无 DOM；数据由调用方传入 |
 | `map-tracker.js` | 高德地图轨迹 | 高德 SDK（可选） |
@@ -22,7 +24,7 @@
 | `coach-ui.js` | AI 教练自由对话 | community-cloud（LLM）、config、store、app（包装 goPage） |
 | `local-config.example.js` | 高德密钥配置模板（占位符） | 无；复制为 `local-config.js`（gitignore）后生效 |
 
-所有文件都是 `(function (global) { ... })(window)` 形式的 IIFE，末尾挂 `global.BalanceXxx`。新增模块必须沿用该模式，并在 `index.html` 中按依赖顺序引入。`community-forum-ui.js` 覆盖社区渲染入口，`market-ui.js` / `coach-ui.js` 通过包装 `BalanceApp.goPage` 接入，三者必须排在 `app.js` 之后。
+所有文件都是 `(function (global) { ... })(window)` 形式的 IIFE，末尾挂 `global.BalanceXxx`。新增模块必须沿用该模式，并在 `index.html` 中按依赖顺序引入。`community-forum-ui.js` 覆盖社区渲染入口，`challenge-ui.js` / `market-ui.js` / `coach-ui.js` 通过包装 `BalanceApp.goPage` 接入，四者必须排在 `app.js` 之后。
 
 ## 2. engine.js 规约
 
