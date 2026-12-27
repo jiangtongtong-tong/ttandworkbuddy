@@ -1,6 +1,6 @@
 /**
  * balance · 饮食 / 运动社区论坛化界面
- * 小红书式双列图文瀑布流 + 论坛侧栏（话题榜 / 热帖榜 / 社区数据 / 我的主页）。
+ * 简约双列文字卡片瀑布流 + 论坛侧栏（话题榜 / 热帖榜 / 社区数据 / 我的主页）。
  * 通过覆盖 BalanceApp 的社区渲染与绑定入口接入，不改云端表结构，
  * 所有互动均沿用 app.js 的云端 / 本地双路径。
  */
@@ -36,7 +36,7 @@
   const A = () => global.BalanceApp;
   const C = () => global.BalanceCommunityCloud;
 
-  const COVER_GRADIENTS = [
+  const AVATAR_GRADIENTS = [
     'linear-gradient(135deg,#d9f4e6,#a7e3c6)',
     'linear-gradient(135deg,#dceeff,#a9d3f5)',
     'linear-gradient(135deg,#ffead6,#f7cba0)',
@@ -61,17 +61,14 @@
 
   function avatarHTML(author, cls) {
     const name = String(author || 'balance 用户');
-    const g = COVER_GRADIENTS[hashOf(name) % COVER_GRADIENTS.length];
+    const g = AVATAR_GRADIENTS[hashOf(name) % AVATAR_GRADIENTS.length];
     return '<span class="cf-avatar ' + (cls || '') + '" style="--av-bg:' + g + '">' + esc(name.charAt(0).toUpperCase()) + '</span>';
   }
 
-  function coverBg(p) {
-    return COVER_GRADIENTS[hashOf(p.title + p.author) % COVER_GRADIENTS.length];
-  }
-
-  function coverHTML(p, large) {
-    if (p.cover) return '<img class="cf-cover-img" src="' + esc(p.cover) + '" alt="' + esc(p.title) + '"' + (large ? '' : ' loading="lazy"') + ' />';
-    return '<span class="cf-cover-emoji' + (large ? ' large' : '') + '">' + esc(p.emoji || (p.board === 'food' ? '🥗' : '🏃')) + '</span>';
+  /** 仅展示用户主动上传的照片；内置示例图与彩色封面不再展示，保持社区简约 */
+  function userPhoto(p) {
+    const src = String((p && p.cover) || '');
+    return src.indexOf('assets/images/') !== 0 ? src : '';
   }
 
   function catLabel(p) {
@@ -101,10 +98,10 @@
 
   function cardHTML(p) {
     const likeCls = p.liked ? ' liked' : '';
-    const badge = p.featured ? '<span class="cf-cover-badge">🔥 精华</span>' : (p.own ? '<span class="cf-cover-badge own">我的</span>' : '');
+    const badge = p.featured ? '<span class="cf-card-badge">精华</span>' : (p.own ? '<span class="cf-card-badge own">我的</span>' : '');
     return '<article class="cf-card post-card' + (state[p.board].layout === 'list' ? ' cf-card-list' : '') +
-      '" data-id="' + esc(p.id) + '" data-offline="' + (p.offline ? '1' : '0') + '" data-raw-id="' + esc(p.rawId) + '" tabindex="0" style="--cf-cover:' + coverBg(p) + '">' +
-      '<div class="cf-cover">' + coverHTML(p) + '<span class="cf-cover-cat">' + esc(catLabel(p)) + '</span>' + badge + '</div>' +
+      '" data-id="' + esc(p.id) + '" data-offline="' + (p.offline ? '1' : '0') + '" data-raw-id="' + esc(p.rawId) + '" tabindex="0">' +
+      '<div class="cf-card-top"><span class="cf-card-cat">' + esc(catLabel(p)) + '</span>' + badge + '</div>' +
       '<div class="cf-card-body">' +
         '<h3 class="cf-card-title">' + esc(p.title) + '</h3>' +
         '<p class="cf-excerpt" title="' + esc(p.rawText) + '">' + esc(p.rawText) + '</p>' +
@@ -315,17 +312,19 @@
     const following = S().getFollowing ? S().getFollowing() : [];
     const isFollowing = following.indexOf(p.author) >= 0;
     const related = F.topPosts(state[board].cache.filter(x => x.id !== p.id), 4);
-    return '<div class="cf-detail" data-board="' + board + '" data-id="' + esc(p.id) + '" data-offline="' + (p.offline ? '1' : '0') + '" data-raw-id="' + esc(p.rawId) + '" style="--cf-cover:' + coverBg(p) + '">' +
+    const photo = userPhoto(p);
+    return '<div class="cf-detail" data-board="' + board + '" data-id="' + esc(p.id) + '" data-offline="' + (p.offline ? '1' : '0') + '" data-raw-id="' + esc(p.rawId) + '">' +
       '<button type="button" class="cf-close" data-close aria-label="关闭">✕</button>' +
       '<div class="cf-detail-main">' +
-        '<div class="cf-detail-cover">' + coverHTML(p, true) + '<span class="cf-cover-cat">' + esc(catLabel(p)) + '</span></div>' +
         '<div class="cf-detail-content">' +
+          '<div class="cf-detail-top"><span class="cf-card-cat">' + esc(catLabel(p)) + '</span></div>' +
           '<h2>' + esc(p.title) + '</h2>' +
           '<div class="cf-detail-author">' + avatarHTML(p.author) +
             '<div><b>' + esc(p.author) + '</b><small>' + esc(p.time) + (p.sport ? ' · ' + esc(p.sport) : '') + '</small></div>' +
             '<button type="button" class="cf-follow' + (isFollowing ? ' active' : '') + '" data-act="follow" data-author="' + esc(p.author) + '">' + (isFollowing ? '已关注' : '+ 关注') + '</button>' +
           '</div>' +
           '<div class="cf-detail-text">' + nl2br(p.rawText) + '</div>' +
+          (photo ? '<img class="cf-detail-photo" src="' + esc(photo) + '" alt="配图" />' : '') +
           tagsHTML(p, 6) + metaLineHTML(p) +
           '<div class="cf-detail-actions">' +
             '<button type="button" class="cf-act-btn post-action like' + (p.liked ? ' liked' : '') + '" data-act="like">' + (p.liked ? '♥' : '♡') + ' ' + p.likes + ' 赞</button>' +
@@ -344,9 +343,9 @@
       '</div>' +
       '<aside class="cf-detail-aside">' +
         '<div class="cf-side-title">💡 相关推荐</div>' +
-        (related.length ? related.map(r =>
+        (related.length ? related.map((r, i) =>
           '<button type="button" class="cf-related" data-open="' + esc(r.id) + '">' +
-            '<span class="cf-related-cover" style="--cf-cover:' + coverBg(r) + '">' + coverHTML(r) + '</span>' +
+            '<i class="cf-related-idx">' + (i + 1) + '</i>' +
             '<span><b>' + esc(r.title) + '</b><small>♥ ' + r.likes + ' · ' + esc(r.author) + '</small></span></button>').join('')
           : '<p class="cf-side-empty">暂无推荐</p>') +
       '</aside>' +
@@ -452,7 +451,7 @@
     const logs = (S() && S().getLog) ? S().getLog() : [];
     return '<div class="cf-composer" data-board="' + board + '">' +
       '<div class="cf-composer-head"><div><h3>✎ ' + (isFood ? '写一篇饮食笔记' : '写一篇运动笔记') + '</h3><p>' +
-        (isFood ? '配上餐食照片与话题，让更多人看到你的灵感' : '分享打卡、心得或疑问，轨迹坐标永不公开') + '</p></div>' +
+        (isFood ? '记录每一餐与话题，让坚持有迹可循' : '分享打卡、心得或疑问，轨迹坐标永不公开') + '</p></div>' +
         '<button type="button" class="cf-close" data-close aria-label="关闭">✕</button></div>' +
       '<form id="cfComposerForm">' +
         '<div class="cf-field"><input type="text" id="cfPostTitle" maxlength="40" placeholder="给笔记起个标题（选填，留空自动提取）" value="' + esc(title) + '" /></div>' +
@@ -469,8 +468,9 @@
             '<label>运动项目<select id="cfPostSport">' + ['跑步', '慢走', '骑行', '力量训练', '瑜伽', '其他'].map(x => '<option value="' + x + '"' + (sport === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label></div>' +
             '<div class="cf-composer-row"><label>关联打卡（选填）<select id="cfPostLog"><option value="">不关联</option>' +
               logs.slice(0, 10).map(e => '<option value="' + esc(e.id) + '">' + esc(e.date) + ' ' + esc(e.typeLabel || '运动') + ' ' + esc(e.minutes || 0) + ' 分钟</option>').join('') + '</select></label></div>') +
-        '<label class="cf-upload" id="cfUploadZone"><input type="file" id="cfPostImage" accept="image/*" aria-label="选择配图" /><span>＋ 添加' + (isFood ? '餐食' : '运动') + '照片（可选，自动压缩）</span></label>' +
-        '<img id="cfPostPreview" class="cf-preview" alt="配图预览" hidden /><button type="button" class="cf-remove-img" id="cfRemoveImg" hidden>移除照片</button>' +
+        '<details class="cf-upload-fold"><summary>＋ 添加' + (isFood ? '餐食' : '运动') + '照片（可选）</summary>' +
+        '<label class="cf-upload" id="cfUploadZone"><input type="file" id="cfPostImage" accept="image/*" aria-label="选择配图" /><span>选择照片（自动压缩，仅在详情展示）</span></label>' +
+        '<img id="cfPostPreview" class="cf-preview" alt="配图预览" hidden /><button type="button" class="cf-remove-img" id="cfRemoveImg" hidden>移除照片</button></details>' +
         (draft ? '<p class="cf-draft-note">📝 已恢复上次未发布的草稿</p>' : '') +
         '<p class="cf-form-note">☁️ ' + (board === 'food' ? '照片上传到云存储' : '只分享汇总数据，轨迹坐标不公开') + '；内容仅公开你主动发布的部分。</p>' +
         '<div class="cf-composer-foot"><button type="button" class="btn-outline" data-close>取消</button>' +

@@ -3,6 +3,8 @@
 
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { createContext } = require('./helpers');
 
 /** 建一个带 extras 的沙箱（默认未登录 → market-cloud 走本地模式） */
@@ -173,6 +175,8 @@ describe('运动集市 · 云数据层本地模式', () => {
     const cats = new Set(list.map(p => p.category));
     assert.equal(Array.from(cats).sort().join(','), M.categories.filter(c => c.key !== 'all').map(c => c.key).sort().join(','));
     assert.ok(list.every(p => p.stock > 0 && p.price > 0 && p.discount >= 0 && p.tags.length));
+    assert.ok(list.every(p => /^assets\/images\/market\/\d+\.jpg$/.test(p.image)));
+    assert.ok(list.every(p => fs.existsSync(path.join(__dirname, '..', p.image))), '内置商品图片文件应存在');
     list[0].name = '已修改';
     assert.notEqual(M.localProducts()[0].name, '已修改');
   });
