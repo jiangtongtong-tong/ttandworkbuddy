@@ -265,6 +265,14 @@ describe('数据洞察纯逻辑与图表', () => {
     assert.equal(td.length, 2);
     assert.equal(td[0].name, '跑步');
     assert.equal(td[0].sessions, 2);
+    // 兼容真实打卡日志的 typeLabel / typeId 字段
+    const td2 = l.trainingDistribution([
+      { typeLabel: '跑步', minutes: 30, kcal: 300 },
+      { typeLabel: '跑步', minutes: 32, kcal: 320 },
+      { typeId: 'yoga', minutes: 25, kcal: 110 }
+    ]);
+    assert.equal(td2.length, 2);
+    assert.equal(td2.find(x => x.name === '跑步').sessions, 2);
     const series = l.lastNDays('2026-12-27', 3).map((d, i) => ({ date: d, intake: 1800, burn: 200, water: 2000, net: 1600 }));
     const r = l.goalAchievementRate(series, 1800, 2000);
     assert.equal(r.kcalRate, 100);

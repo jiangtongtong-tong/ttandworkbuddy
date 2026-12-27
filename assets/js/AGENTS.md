@@ -31,9 +31,10 @@
 | `achievements.js` | 55 枚成就徽章与 10 级经验墙 | store、insights-logic、workout-lab.state |
 | `meal-prep.js` | 周备餐排餐/分区购物清单/备餐时间线 | food-atlas-data、food-atlas、store、app（包装 goPage） |
 | `advanced-ui.js` | 五个进阶分区顶部的统一 `.adv-subnav` | app（点击调用 `goPage`） |
+| `demo-account.js` | 演示账户近 14 天确定性数据生成、一键装配与全站刷新 | store / engine / community-forum-ui / market-logistics / market-cloud / app |
 | `local-config.example.js` | 高德密钥配置模板（占位符） | 无；复制为 `local-config.js`（gitignore）后生效 |
 
-所有文件都是 `(function (global) { ... })(window)` 形式的 IIFE，末尾挂 `global.BalanceXxx`。新增模块必须沿用该模式，并在 `index.html` 中按依赖顺序引入。`community-forum-ui.js` 覆盖社区渲染入口，`challenge-ui.js` / `market-ui.js` / `coach-ui.js` / `food-atlas.js` / `workout-lab.js` / `insights-ui.js` / `meal-prep.js` 通过包装 `BalanceApp.goPage` 接入，须排在 `app.js` 之后；`advanced-ui.js` 最后加载并注入子导航。`*-data.js` 为自动生成产物，禁止手改。
+所有文件都是 `(function (global) { ... })(window)` 形式的 IIFE，末尾挂 `global.BalanceXxx`。新增模块必须沿用该模式，并在 `index.html` 中按依赖顺序引入。`community-forum-ui.js` 覆盖社区渲染入口，`challenge-ui.js` / `market-ui.js` / `coach-ui.js` / `food-atlas.js` / `workout-lab.js` / `insights-ui.js` / `meal-prep.js` 通过包装 `BalanceApp.goPage` 接入，须排在 `app.js` 之后；`advanced-ui.js` 注入子导航，`demo-account.js` 最后加载（依赖全部业务模块以便装配后刷新全站）。`*-data.js` 为自动生成产物，禁止手改。
 
 ## 2. engine.js 规约
 

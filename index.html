@@ -943,6 +943,15 @@
           </div>
           <p class="form-note" id="settingsDataNote">导出文件包含当前账号的个人数据，请妥善保管。</p>
         </div>
+
+        <div class="wellness-panel reveal settings-card demo-card" id="demoDataCard">
+          <div class="wellness-card-head"><div><span class="tool-badge">演示体验</span><h3>一键载入演示账户数据</h3></div></div>
+          <p class="settings-desc">想快速查看填满数据的效果？进入演示账户 <b>demo</b> 后，可生成最近 14 天（含近 7 天）连贯的饮食日记、运动打卡、饮水、体重围度、挑战记录、自发社区笔记与集市订单物流。演示数据与其他账号完全隔离，可随时重置。</p>
+          <p class="form-note" id="demoDataStatus">当前不是演示账户。点击下方按钮可直接进入并载入完整数据。</p>
+          <div class="settings-actions">
+            <button type="button" class="btn-dark" id="demoDataBtn">进入演示账户 →</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1011,9 +1020,10 @@
         <label>密码<input type="password" id="authPass" placeholder="至少 7 位" minlength="7" required autocomplete="current-password" /></label>
         <p class="auth-pwd-hint">密码必须大于 6 位（至少 7 位）· 本地账号可正常发帖互动</p>
         <div class="auth-demo-tip">
-          <div class="auth-demo-title">🎬 演示账号（任何设备都能登录）</div>
+          <div class="auth-demo-title">🎬 演示账户（含近 14 天真实数据）</div>
           <div class="auth-demo-line">用户名：<b>demo</b>　密码：<b>demo123456</b></div>
-          <button type="button" class="auth-demo-fill" id="demoFillBtn">一键填入演示账号 →</button>
+          <div class="auth-demo-desc">预置 14 天饮食 / 运动 / 饮水 / 体重、自发社区笔记、挑战打卡与集市订单，点一下即可完整体验。</div>
+          <button type="button" class="auth-demo-fill" id="demoFillBtn">一键进入演示账户（含近 14 天数据）→</button>
         </div>
         <button type="submit" class="btn-primary btn-block" id="authSubmit">登录本地账号</button>
       </form>
@@ -1062,5 +1072,6 @@
   <script src="assets/js/market-ui.js"></script>
   <script src="assets/js/coach-ui.js"></script>
   <script src="assets/js/advanced-ui.js"></script>
+  <script src="assets/js/demo-account.js"></script>
 </body>
 </html>

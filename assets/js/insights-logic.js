@@ -128,7 +128,7 @@
     const map = {};
     for (const e of (logs || [])) {
       if (!(e.type === 'sport' || e.kind === 'sport' || num(e.minutes) > 0)) continue;
-      const name = e.sport || e.category || e.name || '其他运动';
+      const name = e.sport || e.category || e.name || e.typeLabel || e.typeId || '其他运动';
       if (!map[name]) map[name] = { name, sessions: 0, minutes: 0, kcal: 0, distance: 0 };
       map[name].sessions++;
       map[name].minutes += num(e.minutes);

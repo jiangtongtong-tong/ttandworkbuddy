@@ -62,6 +62,9 @@ const ADVANCED_SOURCE_ORDER = [
   'advanced-ui.js'
 ];
 
+/** 演示账户装配模块：依赖主控与各业务模块，置于加载序列末尾 */
+const DEMO_SOURCE_ORDER = ['demo-account.js'];
+
 /** 极简 localStorage 替身，行为与浏览器一致（字符串存取、key/length/removeItem） */
 function createLocalStorage() {
   const store = new Map();
@@ -200,7 +203,8 @@ function createContext(options = {}) {
   vm.createContext(sandbox);
 
   const order = (options.loadExtras ? SOURCE_ORDER.concat(EXTRA_SOURCE_ORDER) : SOURCE_ORDER.slice())
-    .concat(options.loadAdvanced ? ADVANCED_SOURCE_ORDER : []);
+    .concat(options.loadAdvanced ? ADVANCED_SOURCE_ORDER : [])
+    .concat(options.loadDemo ? DEMO_SOURCE_ORDER : []);
   for (const file of order) {
     const filename = path.join(SRC, file);
     let code = fs.readFileSync(filename, 'utf8');
@@ -296,7 +300,7 @@ function sseChunks(text, chunkSize = 64) {
 }
 
 module.exports = {
-  ROOT, SRC, SOURCE_ORDER, EXTRA_SOURCE_ORDER, ADVANCED_SOURCE_ORDER,
+  ROOT, SRC, SOURCE_ORDER, EXTRA_SOURCE_ORDER, ADVANCED_SOURCE_ORDER, DEMO_SOURCE_ORDER,
   createLocalStorage, createElement, createDocument,
   createContext, loggedInContext, sseChunks
 };

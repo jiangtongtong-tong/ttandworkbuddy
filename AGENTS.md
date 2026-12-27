@@ -18,7 +18,7 @@
 
 技术栈：原生 HTML / CSS / JavaScript（IIFE + 全局命名空间），Node 内置测试工具，WorkBuddy 云服务（LLM / Vision / DB），高德地图 JS API 2.0。
 
-当前版本：v1.9.0。功能基线以 `docs/01-需求分析.md` 为准，实际细节以代码为准；项目全貌见根目录 `README.md`，自编 AI 技能见 `skills/`，安全扫描报告见 `security/`，持续集成见 `.github/ci-workflow.yml`。
+当前版本：v1.10.0。功能基线以 `docs/01-需求分析.md` 为准，实际细节以代码为准；项目全貌见根目录 `README.md`，自编 AI 技能见 `skills/`，安全扫描报告见 `security/`，持续集成见 `.github/ci-workflow.yml`。内置演示账户 `demo` / `demo123456`（`demo-account.js`）可一键载入近 14 天全站连贯数据。
 
 ## 2. 目录职责
 
@@ -45,7 +45,7 @@
 ## 3. 开发约定
 
 ### 3.1 命名
-- 全局对象统一 `window.BalanceXxx`：`BalanceApp` / `BalanceEngine` / `BalanceStore` / `BalanceData` / `BalanceMapTracker` / `BalanceCommunityCloud` / `BalanceCommunityForum` / `BalanceCommunityForumUI` / `BalanceCloudConfig` / `BalanceWellness` / `BalanceMarketLogistics` / `BalanceMarketCloud` / `BalanceMarketUI` / `BalanceChallengeLogic` / `BalanceChallengeUI` / `BalanceFoodAtlasData` / `BalanceWorkoutLibraryData` / `BalanceFoodAtlas` / `BalanceWorkoutLab` / `BalanceInsightsLogic` / `BalanceInsightsUI` / `BalanceAchievements` / `BalanceMealPrep` / `BalanceAdvancedUI`。
+- 全局对象统一 `window.BalanceXxx`：`BalanceApp` / `BalanceEngine` / `BalanceStore` / `BalanceData` / `BalanceMapTracker` / `BalanceCommunityCloud` / `BalanceCommunityForum` / `BalanceCommunityForumUI` / `BalanceCloudConfig` / `BalanceWellness` / `BalanceMarketLogistics` / `BalanceMarketCloud` / `BalanceMarketUI` / `BalanceChallengeLogic` / `BalanceChallengeUI` / `BalanceFoodAtlasData` / `BalanceWorkoutLibraryData` / `BalanceFoodAtlas` / `BalanceWorkoutLab` / `BalanceInsightsLogic` / `BalanceInsightsUI` / `BalanceAchievements` / `BalanceMealPrep` / `BalanceAdvancedUI` / `BalanceDemoAccount`。
 - 高德地图配置键为 `window.BALANCE_AMAP_KEY` / `window.BALANCE_AMAP_SECURITY_CODE`，来自被 gitignore 的 `assets/js/local-config.js`，不写入公开文档或日志。
 - 私有函数用 camelCase；常量用 UPPER_SNAKE（如 `RECIPE_SCHEMA_VERSION`）。
 - DOM id 用语义化 camelCase（如 `recipeKcal`、`weightChart`、`diaryDate`）。
@@ -59,10 +59,10 @@ workbuddy-cloud-sdk.js → cloud-config.js → data.js → engine.js
 → store.js → challenge-logic.js → community-cloud.js → community-forum-logic.js → map-tracker.js → wellness.js
 → market-logistics.js → market-cloud.js → food-atlas-data.js → workout-library-data.js
 → food-atlas.js → workout-lab.js → insights-logic.js → insights-ui.js → achievements.js → meal-prep.js
-→ app.js → community-forum-ui.js → challenge-ui.js → market-ui.js → coach-ui.js → advanced-ui.js
+→ app.js → community-forum-ui.js → challenge-ui.js → market-ui.js → coach-ui.js → advanced-ui.js → demo-account.js
 ```
 
-> 说明：`community-forum-ui.js` 覆盖 `BalanceApp` 社区渲染与绑定入口，`market-ui.js` / `coach-ui.js` / `food-atlas.js` / `workout-lab.js` / `insights-ui.js` / `meal-prep.js` 通过包装 `BalanceApp.goPage` 接入，均须放在 `app.js` 之后加载（其 `boot()` 在 `DOMContentLoaded` 时执行，故 `BalanceApp` 已就位）；`advanced-ui.js` 最后注入五个分区的 `.adv-subnav`。`assets/css/advanced.css` 紧跟 `style.css` 引入。静态 `*-data.js` 由 `node scripts/build-advanced-data.js` 从 `scripts/data-source/` 生成并入库，运行时不依赖构建脚本。
+> 说明：`community-forum-ui.js` 覆盖 `BalanceApp` 社区渲染与绑定入口，`market-ui.js` / `coach-ui.js` / `food-atlas.js` / `workout-lab.js` / `insights-ui.js` / `meal-prep.js` 通过包装 `BalanceApp.goPage` 接入，均须放在 `app.js` 之后加载（其 `boot()` 在 `DOMContentLoaded` 时执行，故 `BalanceApp` 已就位）；`advanced-ui.js` 注入五个分区的 `.adv-subnav`，`demo-account.js` 最后加载，依赖 `BalanceApp` 与全部业务模块以便一键装配后刷新全站。`assets/css/advanced.css` 紧跟 `style.css` 引入。静态 `*-data.js` 由 `node scripts/build-advanced-data.js` 从 `scripts/data-source/` 生成并入库，运行时不依赖构建脚本。
 
 ### 3.3 状态与持久化
 - 所有个人数据走 `BalanceStore`，键格式 `{业务键}::{用户名}`，未登录归到 `guest`。
@@ -86,8 +86,8 @@ workbuddy-cloud-sdk.js → cloud-config.js → data.js → engine.js
 2. **实现**：最小改动；不重构无关代码。
 3. **验证**：
 ```bash
-npm test                 # 前端用例（当前 243，含 advanced-modules / extras / market / community-forum / challenge）
-npm run test:coverage    # 前端覆盖率（当前 73.8%，≥ 50%）
+npm test                 # 前端用例（当前 255，含 demo-account / advanced-modules / extras / market / community-forum / challenge）
+npm run test:coverage    # 前端覆盖率（当前 76.1%，≥ 50%）
 npm run test:server      # 后端用例（当前 60）
 npm run check:secrets    # 密钥泄露检测（工作区 + git 历史，发布前必跑）
 npm run security:scan    # 四合一静态安全扫描（SAST/SCA/密钥/提示词注入），同步更新 security/

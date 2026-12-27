@@ -98,7 +98,8 @@
     const store = S();
     const lg = L();
     const foods = store && store.getFoodLog ? store.getFoodLog() : [];
-    const logs = store && store.getTodayLogs ? store.getTodayLogs() : [];
+    // 运动类徽章按历史累计统计，需读取全量打卡日志而非仅今日
+    const logs = store && store.getLog ? store.getLog() : [];
     const waters = store && store.getWaterLog ? store.getWaterLog() : [];
     const weights = store && store.getWeights ? store.getWeights() : [];
     const series = lg && lg.dailySeries ? lg.dailySeries({ days: 90, foods, logs, waters, weights }) : [];
@@ -128,6 +129,8 @@
     const posts = store && store.getPosts ? store.getPosts() : [];
     const sportPosts = store && store.getSportPosts ? store.getSportPosts() : [];
     const ownComments = [...posts, ...sportPosts].reduce((s, p) => s + ((p.comments || []).length), 0);
+    const me = store && store.currentUser ? store.currentUser() : '';
+    const isMine = p => !!(p.own || (me && p.author === me));
     const saved = store && store.getBadges ? store.getBadges() : {};
 
     return {
@@ -159,7 +162,7 @@
       doneRecipes: store && store.getDoneRecipes ? store.getDoneRecipes().length : 0,
       bookmarks: store && store.getBookmarks ? store.getBookmarks().length : 0,
       shoppingItems: store && store.getShoppingList ? store.getShoppingList().length : 0,
-      ownPosts: posts.filter(p => p.own).length + sportPosts.filter(p => p.own).length,
+      ownPosts: posts.filter(isMine).length + sportPosts.filter(isMine).length,
       ownComments,
       following: store && store.getFollowing ? store.getFollowing().length : 0,
       challengeJoined: Object.keys(joined).length,

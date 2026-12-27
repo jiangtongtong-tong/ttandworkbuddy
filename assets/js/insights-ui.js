@@ -98,7 +98,8 @@
 
   function collect() {
     const store = S();
-    const logs = store && store.getTodayLogs ? store.getTodayLogs() : [];
+    // 运动频率与训练分布按历史打卡统计，而非仅今日
+    const logs = store && store.getLog ? store.getLog() : [];
     const foods = store && store.getFoodLog ? store.getFoodLog() : [];
     const waters = store && store.getWaterLog ? store.getWaterLog() : [];
     const weights = store && store.getWeights ? store.getWeights() : [];

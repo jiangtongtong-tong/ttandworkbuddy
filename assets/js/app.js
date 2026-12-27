@@ -1027,8 +1027,14 @@
         if (!res.ok) { this.showToast(res.msg, 'warn'); return; }
         form.reset();
         this.closeAuth();
+        // 手动输入 demo / demo123456 登录时同样自动装配演示数据
+        const demo = global.BalanceDemoAccount;
+        const isDemoLogin = mode === 'login' && name === 'demo' && !!demo;
+        if (isDemoLogin && !demo.isInstalled()) demo.install({ force: false });
         this.refreshAuthUI();
-        this.showToast(mode === 'register' ? '注册成功，已登录' : '登录成功', 'success');
+        if (isDemoLogin) demo.refreshAll();
+        this.showToast(mode === 'register' ? '注册成功，已登录'
+          : (isDemoLogin ? '已进入演示账户，近 14 天数据已就绪' : '登录成功'), 'success');
       });
 
       const wb = $('#wbLoginBtn');

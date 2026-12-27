@@ -743,6 +743,7 @@ textarea { resize: vertical; }
 .auth-demo-title { font-size: 12px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
 .auth-demo-line { font-size: 12px; color: var(--ink-2); line-height: 1.7; }
 .auth-demo-line b { color: #1c8a52; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+.auth-demo-desc { font-size: 11.5px; color: var(--ink-3); line-height: 1.6; margin-top: 4px; }
 .auth-demo-fill {
   display: block; width: 100%; margin-top: 9px; padding: 8px 12px; cursor: pointer;
   background: var(--card); color: #1c8a52; font-size: 12px; font-weight: 700;
@@ -1013,6 +1014,10 @@ textarea { resize: vertical; }
 .settings-goal-row input { max-width: 170px; margin-top: 0; }
 .settings-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .settings-actions .btn-outline { padding: 11px 18px; font-size: 14px; }
+.demo-card { border-color: rgba(48,178,110,.42); background: linear-gradient(135deg, rgba(48,178,110,.06), var(--card)); }
+.demo-card .settings-desc { font-size: 13px; line-height: 1.75; color: var(--ink-2); margin: 8px 0; }
+.demo-card .settings-desc b { font-family: ui-monospace, Menlo, Consolas, monospace; color: #1c8a52; }
+.demo-card .form-note { min-height: 20px; }
 /* 自定义食物库 */
 .custom-food-form { display: flex; flex-direction: column; gap: 10px; }
 .custom-food-form label { font-size: 12px; color: var(--ink-2); display: flex; flex-direction: column; gap: 5px; }

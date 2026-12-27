@@ -1,6 +1,6 @@
 # balance · 减脂健康管理平台
 
-> 对应仓库 `ttandworkbuddy`；`package.json` 名称 `balance-fat-loss-platform`，当前版本 **v1.8.0**。
+> 对应仓库 `ttandworkbuddy`；`package.json` 名称 `balance-fat-loss-platform`，当前版本 **v1.10.0**。
 
 一个**零构建、零运行时依赖**的纯静态减脂健康管理平台：双击 `index.html` 即可在浏览器完整运行，包含计划、饮食、运动、社区、集市与数据洞察等 14 个页面分区。另附一个可选的零依赖 Node 后端（`server/`），以及一套可复用的自编 AI 代理技能（`skills/`）。
 
@@ -39,7 +39,8 @@
 │       ├── challenge-logic.js / challenge-ui.js       # 打卡挑战纯逻辑与独立页面
 │       ├── community-cloud.js / community-forum-logic.js / community-forum-ui.js
 │       ├── map-tracker.js / wellness.js / coach-ui.js # 地图轨迹 / 健康工具 / AI 教练
-│       └── market-logistics.js / market-cloud.js / market-ui.js # 集市交易与物流
+│       ├── market-logistics.js / market-cloud.js / market-ui.js # 集市交易与物流
+│       └── demo-account.js           # 演示账户近 14 天数据生成器与一键载入
 ├── scripts/
 │   ├── check-secrets.js          # 工作区与 git 历史密钥泄露检测
 │   ├── count-effective-lines.js  # 评审口径有效代码行数统计
@@ -48,9 +49,9 @@
 │   └── data-source/              # 人工整理的 foods.js（361 条）/ exercises.js（215 条）源表
 ├── server/                       # 可选零依赖 Node 后端（通知隔离、服务端数据层、HTTP API）
 │   └── src/, tests/              # 后端实现与 60 项单元测试，见 server/AGENTS.md
-├── tests/                        # 前端 243 项单元测试、沙箱替身与 V8 行覆盖率脚本
+├── tests/                        # 前端 255 项单元测试、沙箱替身与 V8 行覆盖率脚本
 ├── docs/                         # 需求分析、开发计划、部署步骤、架构选型、密钥轮换指南
-├── review/                       # 分文件评审规范（01–08）与总纲 README.md
+├── review/                       # 分文件评审规范（01–09）与总纲 README.md
 ├── skills/                       # 项目自编 AI 代理技能（SKILL.md 规范）
 ├── security/                     # 安全扫描工具真实输出报告
 ├── .codebuddy/rules/             # CodeBuddy 规则（7 个 .mdc）
@@ -93,8 +94,8 @@ npm run test:server     # 运行后端 60 项单元测试
 ### 3.4 验证与安全检查
 
 ```bash
-npm test                # 前端 243 项单元测试
-npm run test:coverage   # V8 行覆盖率报告（当前 73.8%，阈值 50%）
+npm test                # 前端 255 项单元测试
+npm run test:coverage   # V8 行覆盖率报告（当前 76.1%，阈值 50%）
 npm run check:secrets   # 工作区 + git 历史密钥泄露检测
 npm run security:scan   # 生成 SAST/SCA/密钥/提示词注入四项扫描报告
 npm run count:lines     # 按评审口径统计有效代码行数
@@ -104,13 +105,14 @@ CI 配置以 `.github/ci-workflow.yml` 模板提供；使用具备 `workflow` sc
 
 ## 4. 使用示例
 
-1. 点击右上角「登录」，注册本地账号（数据按用户隔离，支持导出/导入）。
-2. 进入「专属计划」填写身体数据，得到热量与宏量营养配额。
-3. 在「食物图鉴」检索食物、按克数换算并「记入今日饮食」；或在「周备餐」生成 3/5/7 天计划并一键写入购物清单。
-4. 进入「运动打卡」记录训练；在「训练计划」按器械与伤病禁忌生成 2–16 周周期化计划。
-5. 在「饮食社区 / 运动社区」浏览图文笔记、参与话题、发布自己的记录；在「打卡挑战」开启 28 天挑战。
-6. 在「运动集市」勾选商品、领券、下单、模拟支付并查看分包裹物流与售后入口。
-7. 在「数据洞察」查看趋势图、健康评分、异常识别与成就徽章，导出 CSV 或周报。
+1. **快速体验全站数据**：点击右上角「登录」→「一键进入演示账户（含近 14 天数据）」，或到「设置 → 演示体验」直接载入。演示账户 `demo` / `demo123456` 预置最近 14 天（含近 7 天）的饮食日记、运动打卡、饮水、体重围度、挑战记录、8 篇自发社区笔记与 3 笔集市订单物流；再次点击可重置，与其他账号完全隔离。
+2. 也可点击右上角「登录」，注册本地账号（数据按用户隔离，支持导出/导入）。
+3. 进入「专属计划」填写身体数据，得到热量与宏量营养配额。
+4. 在「食物图鉴」检索食物、按克数换算并「记入今日饮食」；或在「周备餐」生成 3/5/7 天计划并一键写入购物清单。
+5. 进入「运动打卡」记录训练；在「训练计划」按器械与伤病禁忌生成 2–16 周周期化计划。
+6. 在「饮食社区 / 运动社区」浏览图文笔记、参与话题、发布自己的记录；在「打卡挑战」开启 28 天挑战。
+7. 在「运动集市」勾选商品、领券、下单、模拟支付并查看分包裹物流与售后入口。
+8. 在「数据洞察」查看趋势图、健康评分、异常识别与成就徽章，导出 CSV 或周报。
 
 ## 5. 技术栈与工程说明
 
