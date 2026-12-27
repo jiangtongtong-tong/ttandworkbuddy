@@ -50,11 +50,15 @@
     return el;
   }
 
+  function lock() { const app = A(); if (app && app.lockScroll) app.lockScroll('challenge'); else document.body.classList.add('ch-lock'); }
+  function unlock() { const app = A(); if (app && app.unlockScroll) app.unlockScroll('challenge'); else document.body.classList.remove('ch-lock'); }
+
   function closeOverlay() {
     const el = $('#chOverlay');
     if (el) { el.hidden = true; el.innerHTML = ''; }
     state.detail = null;
     state.createdOpen = false;
+    unlock();
   }
 
   function headHTML(ov) {
@@ -212,7 +216,7 @@
     const el = ensureOverlay();
     el.innerHTML = detailHTML(c, st, todayData());
     el.hidden = false;
-    document.body.classList.add('ch-lock');
+    lock();
   }
 
   function renderDetail() {
@@ -242,7 +246,7 @@
     const el = ensureOverlay();
     el.innerHTML = createHTML();
     el.hidden = false;
-    document.body.classList.add('ch-lock');
+    lock();
     const input = $('#chNewTitle');
     if (input && input.focus) input.focus();
   }

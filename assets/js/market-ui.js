@@ -68,13 +68,22 @@
 
   /* ---------- 通用 ---------- */
   function overlay() { return $('#mkOverlay'); }
+  let overlaySeq = 0;
+  function setScrollLock(on) {
+    const app = global.BalanceApp;
+    if (app && (on ? app.lockScroll : app.unlockScroll)) {
+      if (on) app.lockScroll('market');
+      else app.unlockScroll('market');
+    } else document.body.style.overflow = on ? 'hidden' : '';
+  }
   function openOverlay(html) {
     if (state.payTimer) { clearInterval(state.payTimer); state.payTimer = null; }
     const o = overlay();
     if (!o) return;
+    overlaySeq++;
     o.innerHTML = html;
     o.hidden = false;
-    document.body.style.overflow = 'hidden';
+    setScrollLock(true);
     requestAnimationFrame(() => o.classList.add('show'));
   }
   function closeOverlay() {
@@ -85,8 +94,14 @@
     }
     const o = overlay();
     if (!o) return;
+    const seq = overlaySeq;
     o.classList.remove('show');
-    setTimeout(() => { o.hidden = true; o.innerHTML = ''; document.body.style.overflow = ''; }, 180);
+    setTimeout(() => {
+      if (o.hidden) return;
+      o.hidden = true;
+      o.innerHTML = '';
+      if (seq === overlaySeq) setScrollLock(false);
+    }, 180);
   }
   function toast(msg) {
     const App = global.BalanceApp;

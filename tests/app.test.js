@@ -347,4 +347,35 @@ describe('主题与成就', () => {
     assert.equal((grid.innerHTML.match(/recipe-done/g) || []).length, 4);
     assert.equal(S.getDoneRecipes().length, 0);
   });
+
+  test('滚动锁按 owner 累加，切页兜底释放，避免页面无法下滑', () => {
+    const ctx = createContext();
+    const App = ctx.BalanceApp;
+    App.lockScroll('challenge');
+    App.lockScroll('market');
+    assert.equal(ctx.document.body.style.overflow, 'hidden');
+    assert.ok(ctx.document.body.classList.contains('ch-lock'));
+    App.unlockScroll('challenge');
+    assert.equal(ctx.document.body.style.overflow, 'hidden');
+    App.unlockScroll('market');
+    assert.equal(ctx.document.body.style.overflow, '');
+    assert.ok(!ctx.document.body.classList.contains('ch-lock'));
+    App.lockScroll('community-forum');
+    App.goPage('home', false);
+    assert.equal(ctx.document.body.style.overflow, '');
+    assert.ok(!ctx.document.body.classList.contains('ch-lock'));
+  });
+
+  test('mobileNavHTML 覆盖全部页面入口并转义属性', () => {
+    const html = createContext().BalanceApp.mobileNavHTML(
+      [{ id: 'home', label: '首页' }, { id: 'market', label: '运动集市' }],
+      [{ id: 'food-atlas', label: '食物图鉴', icon: '📖' }, { id: 'settings', label: '设置', icon: '⚙️' }]
+    );
+    for (const id of ['home', 'market', 'food-atlas', 'settings']) {
+      assert.ok(html.includes('href="#' + id + '" data-nav="' + id + '"'), '缺少导航入口: ' + id);
+    }
+    const escaped = createContext().BalanceApp.mobileNavHTML([{ id: 'a"onclick="x', label: '<b>危险</b>' }], []);
+    assert.ok(!escaped.includes('onclick="x'));
+    assert.ok(!escaped.includes('<b>'));
+  });
 });

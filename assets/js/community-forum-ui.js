@@ -453,18 +453,33 @@
     '</div>';
   }
 
+  let overlaySeq = 0;
+  function setScrollLock(on) {
+    const app = A();
+    if (app && (on ? app.lockScroll : app.unlockScroll)) {
+      if (on) app.lockScroll('community-forum');
+      else app.unlockScroll('community-forum');
+    } else document.body.style.overflow = on ? 'hidden' : '';
+  }
   function showOverlay(el, html) {
     if (!el) return;
+    overlaySeq++;
     el.innerHTML = html;
     el.hidden = false;
-    document.body.style.overflow = 'hidden';
+    setScrollLock(true);
     requestAnimationFrame(() => el.classList.add('show'));
   }
 
   function hideOverlay(el) {
     if (!el) return;
+    const seq = overlaySeq;
     el.classList.remove('show');
-    setTimeout(() => { el.hidden = true; el.innerHTML = ''; document.body.style.overflow = ''; }, 160);
+    setTimeout(() => {
+      if (el.hidden) return;
+      el.hidden = true;
+      el.innerHTML = '';
+      if (seq === overlaySeq) setScrollLock(false);
+    }, 160);
   }
 
   function closeDetail() {

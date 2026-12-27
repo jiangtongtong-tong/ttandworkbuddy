@@ -906,10 +906,64 @@
     },
 
     /* ---------- 轻路由 ---------- */
+    /** 生成窄屏导航抽屉，覆盖顶栏全部页面与四个进阶工具分区 */
+    buildMobileNav() {
+      const box = $('#mobileNav');
+      if (!box) return;
+      const main = $$('.nav-links a[data-nav]').map(a => ({
+        id: a.getAttribute('data-nav'), label: a.textContent.trim(), icon: ''
+      }));
+      const advPages = (global.BalanceAdvancedUI && global.BalanceAdvancedUI.PAGES) || [
+        { id: 'food-atlas', label: '食物图鉴', icon: '📖' },
+        { id: 'workout-lab', label: '训练计划', icon: '🏋️' },
+        { id: 'insights', label: '数据洞察', icon: '📊' },
+        { id: 'meal-prep', label: '周备餐', icon: '🍱' },
+        { id: 'challenges', label: '打卡挑战', icon: '🏅' }
+      ];
+      const extra = advPages.filter(p => !main.some(m => m.id === p.id))
+        .map(p => ({ id: p.id, label: p.label, icon: p.icon || '' }));
+      extra.push({ id: 'settings', label: '设置', icon: '⚙️' });
+      box.innerHTML = this.mobileNavHTML(main, extra);
+    },
+
+    /** 纯函数：生成窄屏抽屉两组入口 HTML */
+    mobileNavHTML(main, extra) {
+      const group = (title, items) =>
+        '<div class="mobile-nav-group"><div class="mobile-nav-title">' + title + '</div>' +
+        '<nav class="mobile-nav-grid" aria-label="' + title + '">' +
+        items.map(it => '<a href="#' + esc(it.id) + '" data-nav="' + esc(it.id) + '">' +
+          (it.icon ? '<span class="mobile-nav-ico" aria-hidden="true">' + it.icon + '</span>' : '') +
+          esc(it.label) + '</a>').join('') + '</nav></div>';
+      return group('主导航', main) + group('进阶工具与设置', extra);
+    },
+
+    toggleMobileNav(force) {
+      const btn = $('#menuToggle'), box = $('#mobileNav');
+      if (!btn || !box) return;
+      const open = typeof force === 'boolean' ? force : box.hidden;
+      box.hidden = !open;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      btn.setAttribute('aria-label', open ? '关闭导航菜单' : '打开导航菜单');
+    },
+
+    bindMobileNav() {
+      this.buildMobileNav();
+      const btn = $('#menuToggle'), box = $('#mobileNav');
+      if (!btn || !box) return;
+      btn.addEventListener('click', e => { e.stopPropagation(); this.toggleMobileNav(); });
+      box.addEventListener('click', e => { if (e.target.closest('[data-nav]')) this.toggleMobileNav(false); });
+      document.addEventListener('click', e => {
+        if (!box.hidden && !box.contains(e.target) && e.target !== btn && !btn.contains(e.target)) this.toggleMobileNav(false);
+      });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') this.toggleMobileNav(false); });
+      window.addEventListener('resize', () => { if (window.innerWidth > 960) this.toggleMobileNav(false); });
+    },
+
     bindNav() {
       const onScroll = () => $('#nav').classList.toggle('scrolled', window.scrollY > 10);
       window.addEventListener('scroll', onScroll, { passive: true });
       onScroll();
+      this.bindMobileNav();
 
       $$('[data-nav]').forEach(el => {
         el.addEventListener('click', e => { e.preventDefault(); this.goPage(el.getAttribute('data-nav'), true); });
@@ -958,11 +1012,53 @@
       return actual;
     },
 
+    /* ---------- 浮层滚动锁（按 owner 计数，切页兜底释放） ---------- */
+    lockScroll(owner) {
+      if (!this._scrollLocks) this._scrollLocks = new Set();
+      this._scrollLocks.add(owner || 'default');
+      this.applyScrollLock();
+    },
+    unlockScroll(owner) {
+      if (!this._scrollLocks) return;
+      this._scrollLocks.delete(owner || 'default');
+      this.applyScrollLock();
+    },
+    resetScrollLocks() {
+      this._scrollLocks = new Set();
+      this.applyScrollLock();
+    },
+    applyScrollLock() {
+      if (!document.body) return;
+      const locked = !!(this._scrollLocks && this._scrollLocks.size);
+      if (locked) document.body.classList.add('ch-lock');
+      else document.body.classList.remove('ch-lock');
+      document.body.style.overflow = locked ? 'hidden' : '';
+    },
+    /** 切页时关闭遗留浮层并释放滚动锁，避免页面卡住无法下滑 */
+    closeStaleOverlays() {
+      ['mkOverlay', 'cfDetailOverlay', 'cfComposerOverlay', 'faOverlay', 'wlOverlay', 'chOverlay'].forEach(id => {
+        const el = $('#' + id);
+        if (!el || el.hidden) return;
+        el.classList.remove('show');
+        el.hidden = true;
+        el.innerHTML = '';
+      });
+      this.resetScrollLocks();
+    },
+
     goPage(id, push) {
       id = id || 'home';
       if (!document.getElementById(id)) id = 'home';
+      this.closeStaleOverlays();
       $$('.page').forEach(p => p.classList.toggle('active', p.id === id));
       $$('[data-nav]').forEach(el => el.classList.toggle('active', el.getAttribute('data-nav') === id));
+      this.toggleMobileNav(false);
+      const navLinks = $('#nav .nav-links');
+      const activeLink = navLinks && navLinks.querySelector('a.active');
+      if (navLinks && activeLink && navLinks.scrollWidth > navLinks.clientWidth) {
+        const aRect = activeLink.getBoundingClientRect(), nRect = navLinks.getBoundingClientRect();
+        navLinks.scrollLeft += (aRect.left - nRect.left) - (nRect.width - aRect.width) / 2;
+      }
       $$('#' + id + ' .reveal').forEach(el => el.classList.add('visible'));
       if (push && (location.hash || '').slice(1) !== id) history.pushState(null, '', '#' + id);
       window.scrollTo(0, 0);

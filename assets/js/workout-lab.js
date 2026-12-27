@@ -377,14 +377,18 @@
     if (!el) return;
     el.innerHTML = html;
     el.hidden = false;
-    document.body.classList.add('ch-lock');
+    const app = A();
+    if (app && app.lockScroll) app.lockScroll('workout-lab');
+    else document.body.classList.add('ch-lock');
   }
   function closeOverlay() {
     const el = $('#wlOverlay');
     if (!el) return;
     el.hidden = true;
     el.innerHTML = '';
-    document.body.classList.remove('ch-lock');
+    const app = A();
+    if (app && app.unlockScroll) app.unlockScroll('workout-lab');
+    else document.body.classList.remove('ch-lock');
     state.detailId = '';
   }
   function openDetail(id) {

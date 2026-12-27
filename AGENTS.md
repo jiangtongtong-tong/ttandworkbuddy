@@ -18,7 +18,7 @@
 
 技术栈：原生 HTML / CSS / JavaScript（IIFE + 全局命名空间），Node 内置测试工具，WorkBuddy 云服务（LLM / Vision / DB），高德地图 JS API 2.0。
 
-当前版本：v1.10.0。功能基线以 `docs/01-需求分析.md` 为准，实际细节以代码为准；项目全貌见根目录 `README.md`，自编 AI 技能见 `skills/`，安全扫描报告见 `security/`，持续集成见 `.github/ci-workflow.yml`。内置演示账户 `demo` / `demo123456`（`demo-account.js`）可一键载入近 14 天全站连贯数据。
+当前版本：v1.10.1。功能基线以 `docs/01-需求分析.md` 为准，实际细节以代码为准；项目全貌见根目录 `README.md`，自编 AI 技能见 `skills/`，安全扫描报告见 `security/`，持续集成见 `.github/ci-workflow.yml`。内置演示账户 `demo` / `demo123456`（`demo-account.js`）可一键载入近 14 天全站连贯数据。
 
 ## 2. 目录职责
 
@@ -86,7 +86,7 @@ workbuddy-cloud-sdk.js → cloud-config.js → data.js → engine.js
 2. **实现**：最小改动；不重构无关代码。
 3. **验证**：
 ```bash
-npm test                 # 前端用例（当前 255，含 demo-account / advanced-modules / extras / market / community-forum / challenge）
+npm test                 # 前端用例（当前 257，含 demo-account / advanced-modules / extras / market / community-forum / challenge / mobile-nav / scroll-lock）
 npm run test:coverage    # 前端覆盖率（当前 76.1%，≥ 50%）
 npm run test:server      # 后端用例（当前 60）
 npm run check:secrets    # 密钥泄露检测（工作区 + git 历史，发布前必跑）

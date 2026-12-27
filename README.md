@@ -1,6 +1,6 @@
 # balance · 减脂健康管理平台
 
-> 对应仓库 `ttandworkbuddy`；`package.json` 名称 `balance-fat-loss-platform`，当前版本 **v1.10.0**。
+> 对应仓库 `ttandworkbuddy`；`package.json` 名称 `balance-fat-loss-platform`，当前版本 **v1.10.1**。
 
 一个**零构建、零运行时依赖**的纯静态减脂健康管理平台：双击 `index.html` 即可在浏览器完整运行，包含计划、饮食、运动、社区、集市与数据洞察等 14 个页面分区。另附一个可选的零依赖 Node 后端（`server/`），以及一套可复用的自编 AI 代理技能（`skills/`）。
 
@@ -49,7 +49,7 @@
 │   └── data-source/              # 人工整理的 foods.js（361 条）/ exercises.js（215 条）源表
 ├── server/                       # 可选零依赖 Node 后端（通知隔离、服务端数据层、HTTP API）
 │   └── src/, tests/              # 后端实现与 60 项单元测试，见 server/AGENTS.md
-├── tests/                        # 前端 255 项单元测试、沙箱替身与 V8 行覆盖率脚本
+├── tests/                        # 前端 257 项单元测试、沙箱替身与 V8 行覆盖率脚本
 ├── docs/                         # 需求分析、开发计划、部署步骤、架构选型、密钥轮换指南
 ├── review/                       # 分文件评审规范（01–09）与总纲 README.md
 ├── skills/                       # 项目自编 AI 代理技能（SKILL.md 规范）
@@ -94,7 +94,7 @@ npm run test:server     # 运行后端 60 项单元测试
 ### 3.4 验证与安全检查
 
 ```bash
-npm test                # 前端 255 项单元测试
+npm test                # 前端 257 项单元测试
 npm run test:coverage   # V8 行覆盖率报告（当前 76.1%，阈值 50%）
 npm run check:secrets   # 工作区 + git 历史密钥泄露检测
 npm run security:scan   # 生成 SAST/SCA/密钥/提示词注入四项扫描报告

@@ -1,8 +1,8 @@
 {
   "tool": "balance security-scan",
   "version": "1.0.0",
-  "timestamp": "2026-12-27T07:47:13.426Z",
-  "head": "6b6847acb7a798d68daea99bbf797158f94a956c",
+  "timestamp": "2026-12-27T08:42:40.710Z",
+  "head": "110af74795ce0c19d492b2d8b115843230b19aa3",
   "scope": {
     "trackedFiles": 167,
     "scannedCodeFiles": 103,
