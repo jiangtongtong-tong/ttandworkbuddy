@@ -1300,6 +1300,9 @@ textarea { resize: vertical; }
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; max-width: var(--maxw); margin: 0 auto;
 }
 .market-loading { grid-column: 1 / -1; text-align: center; color: var(--ink-3); padding: 60px 0; font-size: 15px; }
+.mk-offline-notice { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-alt); color: var(--ink-2); font-size: 12px; line-height: 1.5; }
+.mk-offline-notice button { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 11.5px; color: var(--ink); cursor: pointer; }
+.mk-offline-notice button:hover { border-color: var(--ink-3); }
 
 .mk-card {
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-sm);

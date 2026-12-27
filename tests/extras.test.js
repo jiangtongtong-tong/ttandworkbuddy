@@ -165,6 +165,17 @@ describe('运动集市 · 云数据层本地模式', () => {
     const M = extrasContext().BalanceMarketCloud;
     await assert.rejects(() => M.listProducts(), /云组件未就绪/);
   });
+
+  test('内置演示商品目录覆盖全部分类且返回副本', () => {
+    const M = extrasContext().BalanceMarketCloud;
+    const list = M.localProducts();
+    assert.ok(list.length >= 12);
+    const cats = new Set(list.map(p => p.category));
+    assert.equal(Array.from(cats).sort().join(','), M.categories.filter(c => c.key !== 'all').map(c => c.key).sort().join(','));
+    assert.ok(list.every(p => p.stock > 0 && p.price > 0 && p.discount >= 0 && p.tags.length));
+    list[0].name = '已修改';
+    assert.notEqual(M.localProducts()[0].name, '已修改');
+  });
 });
 
 describe('运动集市 · 云数据层云端模式（stub 数据库）', () => {
@@ -288,6 +299,9 @@ describe('运动集市 · UI 纯函数', () => {
     await t.loadProducts(true);
     assert.ok(grid.innerHTML.includes('商品加载失败'));
     assert.ok(grid.innerHTML.includes('网络异常'));
+    assert.ok(grid.innerHTML.includes('已切换内置演示商品'));
+    assert.equal(t.state.products.length, ctx.BalanceMarketCloud.localProducts().length);
+    assert.ok(grid.innerHTML.includes('mk-add'));
   });
 
   test('renderGrid 空列表展示空状态', () => {

@@ -12,6 +12,26 @@
   const $$ = sel => Array.from(document.querySelectorAll(sel));
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const nl2br = s => esc(s).replace(/\r?\n/g, '<br />');
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (e) { /* 无焦点或非安全上下文时回退到 execCommand */ }
+    try {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.focus();
+      area.select();
+      const ok = document.execCommand('copy');
+      area.remove();
+      return ok;
+    } catch (e) { return false; }
+  }
   const S = () => global.BalanceStore;
   const A = () => global.BalanceApp;
   const C = () => global.BalanceCommunityCloud;
@@ -653,6 +673,8 @@
     };
     if ($(ids.strip)) $(ids.strip).addEventListener('click', onTopicClick);
     if ($(ids.side)) $(ids.side).addEventListener('click', e => {
+      const compose = e.target.closest('[data-compose]');
+      if (compose) { e.preventDefault(); openComposer(compose.getAttribute('data-compose') || board); return; }
       const open = e.target.closest('[data-open]');
       if (open) { openDetail(board, open.getAttribute('data-open')); return; }
       const view = e.target.closest('[data-view]');
@@ -706,9 +728,8 @@
             const form = $('#cfCommentForm');
             if (form) form.querySelector('input').focus();
           } else if (act === 'copy') {
-            const url = location.href.split('#')[0] + '#community';
-            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url);
-            A().showToast('笔记链接已复制', 'success');
+            const url = location.href.split('#')[0] + '#' + (d.board === 'sport' ? 'sport-community' : 'community');
+            copyText(url).then(ok => A().showToast(ok ? '笔记链接已复制' : '复制失败，请手动复制地址栏链接', ok ? 'success' : 'warn'));
           } else {
             onReaction(d.board, actBtn, box);
           }

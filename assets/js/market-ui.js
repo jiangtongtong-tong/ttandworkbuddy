@@ -12,10 +12,32 @@
   const L = global.BalanceMarketLogistics || {};
   if (!M) { console.warn('[market-ui] 云数据层未加载'); return; }
 
+  const isFileOrigin = typeof location !== 'undefined' && location && location.protocol === 'file:';
+  const CLOUD_LOAD_TIMEOUT = 6000;
   const $ = sel => document.querySelector(sel);
   const $$ = sel => Array.from(document.querySelectorAll(sel));
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const money = n => '¥' + Number(n || 0).toFixed(2);
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (e) { /* 无焦点或非安全上下文时回退到 execCommand */ }
+    try {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.focus();
+      area.select();
+      const ok = document.execCommand('copy');
+      area.remove();
+      return ok;
+    } catch (e) { return false; }
+  }
 
   const state = {
     products: [],
@@ -27,6 +49,7 @@
     sideTab: 'cart',
     loaded: false,
     loading: false,
+    offlineCatalog: false,
     ordersLoaded: false,
     formFilled: false,
     delivery: 'sf',
@@ -176,21 +199,41 @@
     const grid = $('#marketGrid');
     if (grid && !state.loaded) grid.innerHTML = '<div class="market-loading">商品加载中…</div>';
     try {
-      state.products = await M.listProducts();
+      // file:// 下云数据库受 CORS 限制且 SDK 会持续重试，直接用内置演示目录，避免卡在「加载中」
+      if (isFileOrigin && M.localProducts) throw new Error('本地文件模式：云端商品目录不可用');
+      state.products = await Promise.race([
+        M.listProducts(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('请求超时')), CLOUD_LOAD_TIMEOUT))
+      ]);
       state.loaded = true;
       renderCats();
       renderGrid();
       renderCart(); // 商品目录就绪后补全购物车行项目与运费，避免并行加载时先渲染为空
     } catch (e) {
       const detail = String(e && e.message || '');
-      const hint = /market_products|schema cache|42P01/i.test(detail)
-        ? '商品目录尚未就绪，请稍后重试'
-        : /network|fetch|timeout|Failed to/i.test(detail)
-          ? '网络连接不稳定，请检查网络后重试'
-          : '请稍后重试，或刷新页面重新加载';
-      if (grid) grid.innerHTML = '<div class="empty-state wide" title="' + esc(detail) + '"><div class="empty-icon">⚠️</div><h3>商品加载失败</h3><p>' + esc(hint) + '</p><button type="button" class="btn-outline" id="marketRetry">重新加载</button></div>';
+      const hint = /本地文件模式/.test(detail)
+        ? '离线演示模式'
+        : /market_products|schema cache|42P01/i.test(detail)
+          ? '商品目录尚未就绪'
+          : /network|fetch|timeout|Failed to/i.test(detail)
+            ? '网络连接不稳定'
+            : '云端目录暂时不可用';
+      const local = M.localProducts ? M.localProducts() : [];
+      state.offlineCatalog = true;
+      if (local.length) {
+        state.products = local;
+        state.loaded = true;
+        renderCats();
+        renderGrid();
+        renderCart();
+        if (grid) grid.insertAdjacentHTML('afterbegin', '<div class="mk-offline-notice" title="' + esc(detail) + '">' +
+          '⚠️ 商品加载失败（' + esc(hint) + '），已切换内置演示商品 · 加购与下单可正常体验' +
+          '<button type="button" id="marketRetry">重试云端目录</button></div>');
+      } else if (grid) {
+        grid.innerHTML = '<div class="empty-state wide" title="' + esc(detail) + '"><div class="empty-icon">⚠️</div><h3>商品加载失败</h3><p>' + esc(hint) + '，请稍后重试</p><button type="button" class="btn-outline" id="marketRetry">重新加载</button></div>';
+      }
       const retry = $('#marketRetry');
-      if (retry) retry.addEventListener('click', () => { state.loaded = false; loadProducts(true); });
+      if (retry) retry.addEventListener('click', () => { state.offlineCatalog = false; state.loaded = false; loadProducts(true); });
     } finally { state.loading = false; }
   }
 
@@ -1146,8 +1189,7 @@
     if (copy) copy.addEventListener('click', () => {
       const p = parcels[activeParcel];
       const no = (p && p.tracking_no) || t.tracking_no || '';
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(no);
-      toast('运单号已复制：' + no);
+      copyText(no).then(ok => toast(ok ? '运单号已复制：' + no : '复制失败，请手动选择运单号'));
     });
     o.querySelectorAll('.mk-parcel-tab').forEach(btn => btn.addEventListener('click', () => {
       activeParcel = Number(btn.getAttribute('data-parcel'));

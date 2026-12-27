@@ -81,8 +81,27 @@
     return x;
   }
 
+  /** 离线 / 云端不可达时的内置演示商品（字段结构与 listProducts 一致） */
+  const LOCAL_PRODUCTS = [
+    { id: 101, name: '轻风缓震跑鞋', category: 'shoes', price: 269, originalPrice: 399, stock: 36, sales: 182, rating: 4.8, reviewCount: 64, description: '透气网面 + 高回弹中底，日常慢跑与通勤两相宜', image: '', tags: ['轻量', '缓震', '透气'], badge: '热卖', featured: true },
+    { id: 102, name: '碳板竞速跑鞋', category: 'shoes', price: 459, originalPrice: 599, stock: 18, sales: 96, rating: 4.9, reviewCount: 41, description: '全掌碳板推进，适合节奏跑与半马训练', image: '', tags: ['竞速', '碳板'], badge: '新品', featured: true },
+    { id: 103, name: '速干透气训练 T 恤', category: 'apparel', price: 89, originalPrice: 129, stock: 72, sales: 240, rating: 4.7, reviewCount: 88, description: '吸湿排汗，立体剪裁不贴身', image: '', tags: ['速干', '透气'], badge: '', featured: false },
+    { id: 104, name: '高腰弹力瑜伽裤', category: 'apparel', price: 139, originalPrice: 189, stock: 48, sales: 156, rating: 4.8, reviewCount: 52, description: '裸感面料，深蹲不变形，侧兜可放手机', image: '', tags: ['弹力', '提臀'], badge: '好评', featured: false },
+    { id: 105, name: '可调节哑铃 2×5kg', category: 'equipment', price: 199, originalPrice: 259, stock: 22, sales: 74, rating: 4.6, reviewCount: 29, description: '一秒换重，居家力量训练不占空间', image: '', tags: ['力量', '家用'], badge: '大件', featured: false },
+    { id: 106, name: '加厚防滑瑜伽垫', category: 'equipment', price: 119, originalPrice: 159, stock: 40, sales: 131, rating: 4.7, reviewCount: 47, description: '8mm 缓震回弹，双面防滑纹路', image: '', tags: ['防滑', '缓震'], badge: '大件', featured: false },
+    { id: 107, name: '心率血氧运动手表', category: 'device', price: 399, originalPrice: 499, stock: 25, sales: 112, rating: 4.8, reviewCount: 53, description: '全天心率监测，支持跑步/骑行/游泳等 20+ 模式', image: '', tags: ['心率', '长续航'], badge: '推荐', featured: true },
+    { id: 108, name: '骨传导运动耳机', category: 'device', price: 229, originalPrice: 299, stock: 31, sales: 89, rating: 4.6, reviewCount: 35, description: '开放双耳更安心，IPX6 防水防汗', image: '', tags: ['防水', '开放耳'], badge: '', featured: false },
+    { id: 109, name: '乳清蛋白粉 1kg', category: 'nutrition', price: 189, originalPrice: 239, stock: 60, sales: 205, rating: 4.8, reviewCount: 77, description: '每份 24g 蛋白质，训练后快速补充', image: '', tags: ['蛋白', '增肌'], badge: '热卖', featured: false },
+    { id: 110, name: '低糖能量胶 6 支装', category: 'nutrition', price: 59, originalPrice: 79, stock: 90, sales: 318, rating: 4.7, reviewCount: 102, description: '长距离补给，含电解质与 B 族维生素', image: '', tags: ['补给', '跑步'], badge: '', featured: false },
+    { id: 111, name: '轻量运动腰包', category: 'gear', price: 49, originalPrice: 69, stock: 84, sales: 267, rating: 4.6, reviewCount: 91, description: '贴身不晃，可放手机与钥匙，反光条夜跑更安全', image: '', tags: ['反光', '贴身'], badge: '', featured: false },
+    { id: 112, name: '不锈钢保温水壶 750ml', category: 'gear', price: 79, originalPrice: 109, stock: 55, sales: 148, rating: 4.8, reviewCount: 62, description: '24 小时保温保冷，单手开盖随行补水', image: '', tags: ['保温', '随行'], badge: '', featured: false }
+  ].map(p => Object.assign({}, p, {
+    discount: p.originalPrice > 0 ? Math.round((1 - p.price / p.originalPrice) * 100) : 0
+  }));
+
   const Market = {
     TABLES: T,
+    LOCAL_PRODUCTS,
 
     /** 分类（前端固定展示顺序） */
     categories: [
@@ -118,6 +137,11 @@
         discount: p.original_price && num(p.original_price) > 0
           ? Math.round((1 - num(p.price) / num(p.original_price)) * 100) : 0
       }));
+    },
+
+    /** 内置演示商品（云端目录不可用时的本地兜底，返回副本防误改） */
+    localProducts() {
+      return LOCAL_PRODUCTS.map(p => Object.assign({}, p, { tags: p.tags.slice() }));
     },
 
     /** 读取当前用户购物车（含商品快照） */
