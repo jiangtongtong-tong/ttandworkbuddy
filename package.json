@@ -12,7 +12,8 @@
     "check:secrets": "node scripts/check-secrets.js",
     "security:scan": "node scripts/security-scan.js",
     "count:lines": "node scripts/count-effective-lines.js",
-    "server:modular": "node server/src/main.js"
+    "server:modular": "node server/src/main.js",
+    "backup:data": "node scripts/backup-live-data.js"
   },
   "engines": {
     "node": ">=18"

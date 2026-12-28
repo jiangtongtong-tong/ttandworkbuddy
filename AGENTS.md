@@ -39,10 +39,11 @@
 | `skills/` | 项目自编 AI 代理技能（3 个 SKILL.md + 索引） | [子目录规约](skills/AGENTS.md) |
 | `security/` | 四合一安全扫描工具真实输出报告 | [子目录规约](security/AGENTS.md) |
 | `.codebuddy/` | CodeBuddy AI 规则 | [子目录规约](.codebuddy/AGENTS.md) |
-| `.github/` | GitHub Actions CI 配置 | [子目录规约](.github/AGENTS.md) |
+| `.github/` | GitHub Actions CI 配置、Issue / PR 模板 | [子目录规约](.github/AGENTS.md) |
 | `README.md` | 项目全貌、目录分工、部署与使用说明 | 根目录五要素文档 |
+| `CONTRIBUTING.md` | Issue / 分支 / PR 协作流程、提交前门禁与不可协商项 | 根目录协作规约 |
 
-所有业务子目录均提供独立 `AGENTS.md`；`server/src/`、`server/tests/` 另有更细的分层规约。
+所有业务子目录均提供独立 `AGENTS.md`，共 **22 份**（根目录 + 21 个子目录）；`server/src/` 下 `http/`、`middleware/`、`routes/`、`security/`、`services/`、`store/` 六个末级目录各有独立规约，`server/tests/` 另有测试规约。
 
 ## 3. 开发约定
 

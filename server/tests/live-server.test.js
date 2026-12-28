@@ -51,3 +51,46 @@ test('表单编码简单请求可完成登录（避开预检限制）', async ()
   assert.ok(data.token && data.token.length >= 32);
   assert.equal(data.user.name, 'demo');
 });
+
+test('自助改密校验旧口令并以 scrypt 重新加密，旧口令立即失效', async () => {
+  await start();
+  const name = 'pwdtest_' + Date.now().toString(36);
+  const reg = await fetch(base + '/api/register', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, pass: 'old-password-1' })
+  });
+  const regData = await reg.json();
+  assert.equal(regData.ok, true);
+
+  const bad = await fetch(base + '/api/account/password', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-balance-token': regData.token },
+    body: JSON.stringify({ oldPass: 'wrong-pass', newPass: 'new-password-2' })
+  });
+  assert.equal((await bad.json()).ok, false);
+
+  const weak = await fetch(base + '/api/account/password', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-balance-token': regData.token },
+    body: JSON.stringify({ oldPass: 'old-password-1', newPass: '123' })
+  });
+  assert.equal((await weak.json()).ok, false);
+
+  const ok = await fetch(base + '/api/account/password', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-balance-token': regData.token },
+    body: JSON.stringify({ oldPass: 'old-password-1', newPass: 'new-password-2' })
+  });
+  assert.equal((await ok.json()).ok, true);
+
+  const oldLogin = await fetch(base + '/api/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, pass: 'old-password-1' })
+  });
+  assert.equal((await oldLogin.json()).ok, false);
+
+  const newLogin = await fetch(base + '/api/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, pass: 'new-password-2' })
+  });
+  const newData = await newLogin.json();
+  assert.equal(newData.ok, true);
+  assert.equal(newData.user.name, name);
+});
