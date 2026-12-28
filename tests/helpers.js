@@ -23,6 +23,7 @@ const SOURCE_ORDER = [
   'cloud-config.js',
   'data.js',
   'engine.js',
+  'backend-client.js',
   'store.js',
   'community-cloud.js',
   'map-tracker.js',
@@ -43,7 +44,8 @@ const EXTRA_SOURCE_ORDER = [
   'market-logistics.js',
   'market-cloud.js',
   'market-ui.js',
-  'coach-ui.js'
+  'coach-ui.js',
+  'report-client.js'
 ];
 
 /**
@@ -62,8 +64,8 @@ const ADVANCED_SOURCE_ORDER = [
   'advanced-ui.js'
 ];
 
-/** 演示账户装配模块：依赖主控与各业务模块，置于加载序列末尾 */
-const DEMO_SOURCE_ORDER = ['demo-account.js'];
+/** 已下线演示账户装配模块（v2 起由独立登录页与共享后端接管） */
+const DEMO_SOURCE_ORDER = [];
 
 /** 极简 localStorage 替身，行为与浏览器一致（字符串存取、key/length/removeItem） */
 function createLocalStorage() {
@@ -252,7 +254,7 @@ function createContext(options = {}) {
       code = code.replace(
         '  global.BalanceCommunityForumUI = {',
         [
-          '  global.__forumTest = { state, cardHTML, detailHTML, commentsHTML, sidebarHTML, topicStripHTML, renderBoard, setTag, setView, setCategory, initBoard, bindGlobal, openComposer, openDetail, closeDetail, closeComposer, onReaction, submitComment, submitComposer, syncLogs };',
+          '  global.__forumTest = { state, BOARD, IDS, cardHTML, detailHTML, commentsHTML, sidebarHTML, topicStripHTML, composerHTML, galleryOf, catLabel, metaLineHTML, renderBoard, setTag, setView, setCategory, initBoard, bindGlobal, openComposer, openDetail, closeDetail, closeComposer, onReaction, submitComment, submitComposer, syncLogs };',
           '  global.BalanceCommunityForumUI = {'
         ].join('\n')
       );

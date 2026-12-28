@@ -127,8 +127,7 @@
     const challengeCheckins = Object.keys(joined).reduce((s, k) => s + ((joined[k] && joined[k].checkins || []).length), 0);
     const score = lg && lg.healthScore ? lg.healthScore({ series: series.slice(-14), foods, logs, targetKcal: goal, waterGoal }) : { total: 0 };
     const posts = store && store.getPosts ? store.getPosts() : [];
-    const sportPosts = store && store.getSportPosts ? store.getSportPosts() : [];
-    const ownComments = [...posts, ...sportPosts].reduce((s, p) => s + ((p.comments || []).length), 0);
+    const ownComments = posts.reduce((s, p) => s + ((p.comments || []).length), 0);
     const me = store && store.currentUser ? store.currentUser() : '';
     const isMine = p => !!(p.own || (me && p.author === me));
     const saved = store && store.getBadges ? store.getBadges() : {};
@@ -162,7 +161,7 @@
       doneRecipes: store && store.getDoneRecipes ? store.getDoneRecipes().length : 0,
       bookmarks: store && store.getBookmarks ? store.getBookmarks().length : 0,
       shoppingItems: store && store.getShoppingList ? store.getShoppingList().length : 0,
-      ownPosts: posts.filter(isMine).length + sportPosts.filter(isMine).length,
+      ownPosts: posts.filter(isMine).length,
       ownComments,
       following: store && store.getFollowing ? store.getFollowing().length : 0,
       challengeJoined: Object.keys(joined).length,

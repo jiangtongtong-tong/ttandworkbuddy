@@ -177,7 +177,7 @@ describe('运动集市 · 精细化交易 UI', () => {
     t.openTracking(order);
     const track = c.document.querySelector('#mkOverlay').innerHTML;
     assert.ok(track.includes('物流详情') && track.includes('SF9988') && track.includes('包裹 2'));
-    assert.ok(track.includes('派送异常') && track.includes('客服热线') && track.includes('演示支付'));
+    assert.ok(track.includes('派送异常') && track.includes('客服热线') && track.includes('站内结算'));
     assert.ok(track.includes('北京朝阳网点'));
 
     t.openOrderDetail(order.order_no);

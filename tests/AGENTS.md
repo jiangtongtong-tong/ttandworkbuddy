@@ -14,16 +14,15 @@
 | `integration.test.js` | 主流程串联：计划 → 菜谱 → 日记 → 体重 → 打卡 → 社区 |
 | `map-detail.test.js` | 坐标转换、Haversine 距离、质心、定位状态机 |
 | `wellness.test.js` | 饮水、食材估重、周报等纯计算 |
-| `extras.test.js` | 本地演示商品目录、图片路径与配套数据校验 |
+| `extras.test.js` | 本地商品目录、云数据库退役降级、集市 UI 纯函数、AI 教练错误码与支付物流闭环 |
 | `market-logistics.test.js` | 价格明细、优惠券、支付超时/分期、运费险、状态机、分包裹、物流与售后 |
-| `market-commerce.test.js` | 集市云/本地购物车勾选、领券、下单、物流与售后流程 |
-| `community-forum.test.js` | 话题统计、排序搜索、热度、楼中楼、分页与社区交互 |
+| `market-commerce.test.js` | 集市购物车勾选、领券、下单、物流与售后流程 |
+| `community-forum.test.js` | 统一社区饮食/运动分类、话题统计、排序搜索、热度、楼中楼、分页与图片可选发布器 |
 | `challenge.test.js` | 挑战定义、本地日期、连续天数、进度日历、达标判定、用户隔离持久化 |
 | `advanced-modules.test.js` | 静态食物/动作数据完整性、食物图鉴、训练计划、数据洞察与 SVG、成就等级、周备餐、子导航 |
-| `demo-account.test.js` | 演示数据近 14 天连贯性、确定性生成、幂等装配、用户隔离、一键进入与成就/洞察联动 |
 | `coverage-report.js` | 运行测试并生成 V8 行覆盖率报告（阈值 50%） |
 
-按需加载的模块（集市 / 教练 / 社区论坛 / 挑战）在 `createContext({ loadExtras: true, exposeInternals: true })` 下测试，避免影响既有用例；进阶工具与大型静态数据在 `createContext({ loadAdvanced: true })` 下测试；演示账户在 `createContext({ loadExtras: true, loadAdvanced: true, loadDemo: true })` 下测试。`tests/helpers.js` 的 `SOURCE_ORDER` / `EXTRA_SOURCE_ORDER` / `ADVANCED_SOURCE_ORDER` / `DEMO_SOURCE_ORDER` 必须与 `index.html` 脚本顺序保持一致。
+按需加载的模块（集市 / 教练 / 统一社区论坛 / 挑战 / 举报客户端）在 `createContext({ loadExtras: true, exposeInternals: true })` 下测试，避免影响既有用例；进阶工具与大型静态数据在 `createContext({ loadAdvanced: true })` 下测试。`tests/helpers.js` 的 `SOURCE_ORDER` / `EXTRA_SOURCE_ORDER` / `ADVANCED_SOURCE_ORDER` 必须与 `index.html` 脚本顺序保持一致；断言以 v2.0.0 架构为准（统一社区、独立登录、云数据库退役、无社区收藏、站内结算）。
 
 ## 2. 沙箱规则
 

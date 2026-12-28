@@ -10,15 +10,15 @@ const TODAY = '2026-12-02';
 describe('存储层', () => {
   test('注册/登录校验密码长度、重名与错误密码', () => {
     const S = createContext().BalanceStore;
-    assert.equal(S.register('a', '123456').ok, false, '6 位密码应被拒绝');
-    assert.equal(S.register('a', 'password1').ok, true);
+    assert.equal(S.register('a', '12345').ok, false, '5 位密码应被拒绝');
+    assert.equal(S.register('a', '123456').ok, true, '6 位密码允许注册');
     assert.equal(S.register('a', 'password1').ok, false, '重名应被拒绝');
     assert.equal(S.currentUser(), 'a');
     S.logout();
     assert.equal(S.currentUser(), null);
     assert.equal(S.login('a', 'wrongpass').ok, false);
     assert.equal(S.login('nobody', 'password1').ok, false);
-    assert.equal(S.login('a', 'password1').ok, true);
+    assert.equal(S.login('a', '123456').ok, true);
     assert.equal(S.checkPassword('1234567').ok, true);
   });
 
@@ -65,18 +65,21 @@ describe('存储层', () => {
     assert.equal(S.getKcalGoal(), 1500);
   });
 
-  test('云账号参与个人数据隔离，不同云账号互不串号', () => {
+  test('独立登录账号参与个人数据隔离，不同账号互不串号', () => {
     const ctx = createContext();
     const S = ctx.BalanceStore;
     assert.equal(S.dataUserId(), 'guest');
     S.savePlan({ target: { kcal: 1111 } });
-    ctx.BalanceCommunityCloud.user = () => ({ id: 'u1' });
-    assert.equal(S.dataUserId(), 'cloud:u1');
-    assert.equal(S.getPlan(), null, '云账号不应看到 guest 数据');
+    S.register('u1', 'password1');
+    assert.equal(S.dataUserId(), 'u1');
+    assert.equal(S.getPlan(), null, '登录账号不应看到 guest 数据');
     S.savePlan({ target: { kcal: 2222 } });
-    ctx.BalanceCommunityCloud.user = () => ({ id: 'u2' });
-    assert.equal(S.getPlan(), null, '不同云账号之间数据隔离');
-    ctx.BalanceCommunityCloud.user = () => ({ id: 'u1' });
+    S.logout();
+    S.register('u2', 'password1');
+    assert.equal(S.dataUserId(), 'u2');
+    assert.equal(S.getPlan(), null, '不同登录账号之间数据隔离');
+    S.logout();
+    S.login('u1', 'password1');
     assert.equal(S.getPlan().target.kcal, 2222);
   });
 
@@ -137,30 +140,27 @@ describe('存储层', () => {
     assert.equal(S.getLog().length, 120);
   });
 
-  test('社区：共享种子数据、点赞可切换、评论与发帖', () => {
+  test('统一社区：饮食与运动种子共存、点赞可切换、评论与发帖', () => {
     const ctx = createContext();
     const S = ctx.BalanceStore;
     S.register('u', 'password1');
     const posts = S.getPosts();
-    assert.ok(posts.length > 0, '应有种子帖子');
+    assert.ok(posts.length > 0, '应有统一社区种子帖子');
+    assert.ok(posts.some(p => p.category === '饮食'));
+    assert.ok(posts.some(p => p.category === '运动'));
     const id = posts[0].id;
     const before = posts[0].likes;
     S.toggleLike(id);
     assert.equal(S.getPosts().find(p => p.id === id).likes, before + 1);
     S.toggleLike(id);
     assert.equal(S.getPosts().find(p => p.id === id).likes, before);
-    S.addPost({ id: 'new', title: '测试帖' });
+    S.addPost({ id: 'new', title: '测试帖', category: '饮食' });
     assert.equal(S.getPosts()[0].id, 'new');
-
-    const sportPosts = S.getSportPosts();
-    assert.ok(sportPosts.length > 0);
-    const sid = sportPosts[0].id;
-    S.addSportComment(sid, { user: 'u', text: '加油' });
-    assert.ok(S.getSportPosts().find(p => p.id === sid).comments.some(c => c.text === '加油'));
-    S.toggleSportLike(sid);
-    assert.equal(S.getSportPosts().find(p => p.id === sid).liked, true);
-    S.addSportPost({ id: 'snew', title: '运动帖' });
-    assert.equal(S.getSportPosts()[0].id, 'snew');
+    S.addPostComment(id, { user: 'u', text: '加油' });
+    assert.ok(S.getPosts().find(p => p.id === id).comments.some(c => c.text === '加油'));
+    S.addPost({ id: 'snew', title: '运动帖', category: '运动' });
+    assert.equal(S.getPosts()[0].id, 'snew');
+    assert.equal(S.getPosts()[0].category, '运动');
   });
 
   test('resetAll 清理个人数据但保留共享社区内容', () => {

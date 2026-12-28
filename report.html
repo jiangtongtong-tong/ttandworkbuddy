@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="balance 举报中心 — 提交社区内容举报并跟踪处理进度" />
+  <title>举报中心 · balance 健康平台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%231d1d1f'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle' fill='white' font-family='Arial'%3Eb%3C/text%3E%3C/svg%3E" />
+  <script src="assets/js/session-guard.js"></script>
+  <link rel="stylesheet" href="assets/css/style.css" />
+  <script>
+    (function () {
+      try {
+        var t = JSON.parse(localStorage.getItem('balance_theme') || 'null');
+        var mode = t === 'dark' || t === 'light' ? t : 'system';
+        var dark = mode === 'dark' || (mode === 'system' && window.matchMedia &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme-mode', mode);
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    .rp-shell { max-width: 1180px; margin: 0 auto; padding: 28px 20px 80px; }
+    .rp-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 26px; }
+    .rp-brand { font-size: 22px; font-weight: 700; letter-spacing: -.03em; color: var(--ink); text-decoration: none; }
+    .rp-brand span { color: #30b26e; }
+    .rp-top-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .rp-top-actions a, .rp-top-actions button { font-size: 13px; padding: 9px 14px; border-radius: 10px; text-decoration: none; }
+    .rp-head { margin-bottom: 24px; }
+    .rp-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .12em; color: #30b26e; text-transform: uppercase; margin-bottom: 8px; }
+    .rp-head h1 { font-size: clamp(26px, 4vw, 36px); letter-spacing: -.03em; margin-bottom: 8px; }
+    .rp-head p { font-size: 14px; color: var(--ink-3); line-height: 1.8; }
+    .rp-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, .85fr); gap: 22px; align-items: start; }
+    .rp-card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 26px; box-shadow: var(--shadow-sm); }
+    .rp-card + .rp-card { margin-top: 18px; }
+    .rp-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    .rp-card-head h2 { font-size: 17px; letter-spacing: -.01em; }
+    .rp-step { font-size: 11px; font-weight: 700; color: #30b26e; background: rgba(48,178,110,.12); padding: 4px 9px; border-radius: 999px; }
+    .rp-target { border: 1px solid var(--line-2); border-radius: 14px; padding: 16px; background: var(--bg-alt); }
+    .rp-target-meta { display: flex; gap: 8px; flex-wrap: wrap; font-size: 11px; color: var(--ink-3); margin-bottom: 8px; }
+    .rp-target-meta em { font-style: normal; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px; }
+    .rp-target h3 { font-size: 16px; margin-bottom: 6px; }
+    .rp-target p { font-size: 13px; color: var(--ink-2); line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+    .rp-empty-target { font-size: 13px; color: var(--ink-3); line-height: 1.8; }
+    .rp-empty-target a { color: #2aa889; }
+    .rp-field { display: block; margin-top: 20px; }
+    .rp-field > b { display: block; font-size: 13px; margin-bottom: 10px; }
+    .rp-field > b i { color: #c53030; font-style: normal; }
+    .rp-reasons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    .rp-reason { position: relative; display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--line-2); border-radius: 12px; cursor: pointer; transition: border-color .15s, background .15s; }
+    .rp-reason:hover { border-color: #30b26e; }
+    .rp-reason input { margin-top: 3px; accent-color: #30b26e; }
+    .rp-reason b { display: block; font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+    .rp-reason small { display: block; font-size: 11px; color: var(--ink-3); line-height: 1.5; }
+    .rp-reason:has(input:checked) { border-color: #30b26e; background: rgba(48,178,110,.07); }
+    .rp-tags { display: flex; flex-wrap: wrap; gap: 7px; }
+    .rp-tag { position: relative; }
+    .rp-tag input { position: absolute; opacity: 0; pointer-events: none; }
+    .rp-tag span { display: inline-block; font-size: 12px; padding: 6px 11px; border: 1px solid var(--line-2); border-radius: 999px; color: var(--ink-2); cursor: pointer; }
+    .rp-tag input:checked + span { border-color: #30b26e; background: rgba(48,178,110,.13); color: #1c8755; font-weight: 600; }
+    [data-theme="dark"] .rp-tag input:checked + span { color: #7be0ad; }
+    .rp-input, .rp-textarea { width: 100%; padding: 12px 13px; border: 1px solid var(--line-2); border-radius: 11px; background: var(--card); color: var(--ink); font-size: 14px; outline: none; font-family: inherit; }
+    .rp-input:focus, .rp-textarea:focus { border-color: #30b26e; box-shadow: 0 0 0 3px rgba(48,178,110,.12); }
+    .rp-textarea { resize: vertical; min-height: 110px; line-height: 1.7; }
+    .rp-counter { text-align: right; font-size: 11px; color: var(--ink-3); margin-top: 5px; }
+    .rp-counter.warn { color: #c53030; }
+    .rp-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .rp-promise { display: flex; gap: 10px; align-items: flex-start; margin-top: 22px; padding: 13px 14px; border-radius: 12px; background: var(--bg-alt); font-size: 12px; color: var(--ink-2); line-height: 1.7; cursor: pointer; }
+    .rp-promise input { margin-top: 3px; accent-color: #30b26e; }
+    .rp-error { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: rgba(220,60,60,.08); color: #c53030; font-size: 13px; }
+    .rp-submit { margin-top: 18px; width: 100%; padding: 14px; border: 0; border-radius: 12px; background: var(--ink); color: var(--card); font-size: 15px; font-weight: 600; cursor: pointer; }
+    .rp-submit:hover { opacity: .9; }
+    .rp-submit:disabled { opacity: .55; cursor: not-allowed; }
+    .rp-rule { font-size: 13px; color: var(--ink-2); line-height: 1.9; }
+    .rp-rule ol { padding-left: 18px; margin: 8px 0 0; }
+    .rp-rule li { margin-bottom: 6px; }
+    .rp-flow { display: grid; gap: 10px; margin-top: 16px; }
+    .rp-flow div { display: flex; gap: 10px; align-items: center; font-size: 12px; color: var(--ink-2); }
+    .rp-flow i { width: 22px; height: 22px; border-radius: 50%; background: rgba(48,178,110,.14); color: #1c8755; display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 700; flex: 0 0 auto; }
+    .rp-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .rp-state-chip { font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: rgba(48,178,110,.12); color: #1c8755; }
+    .rp-state-chip.pending { background: rgba(217,149,36,.14); color: #a56d0a; }
+    .rp-state-chip.rejected { background: rgba(220,60,60,.1); color: #c53030; }
+    .rp-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 8px; }
+    .rp-steps span { font-size: 10px; text-align: center; padding: 5px 2px; border-radius: 6px; background: var(--bg-alt); color: var(--ink-3); }
+    .rp-steps span.done { background: rgba(48,178,110,.14); color: #1c8755; font-weight: 600; }
+    .rp-rec { border: 1px solid var(--line); border-radius: 12px; padding: 13px; margin-top: 10px; }
+    .rp-rec b { font-size: 13px; }
+    .rp-rec small { display: block; font-size: 11px; color: var(--ink-3); margin-top: 4px; }
+    .rp-rec p { font-size: 12px; color: var(--ink-2); line-height: 1.7; margin-top: 6px; }
+    .rp-success { text-align: center; padding: 20px 6px 8px; }
+    .rp-success-ico { font-size: 44px; margin-bottom: 10px; }
+    .rp-success h2 { font-size: 21px; margin-bottom: 8px; }
+    .rp-success p { font-size: 13px; color: var(--ink-3); line-height: 1.8; }
+    .rp-code { display: inline-block; font-family: ui-monospace, Consolas, monospace; font-size: 12px; padding: 4px 10px; border-radius: 6px; background: var(--bg-alt); margin: 10px 0 14px; }
+    .rp-success-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .rp-success-actions a { font-size: 13px; padding: 10px 16px; border-radius: 10px; text-decoration: none; }
+    [hidden] { display: none !important; }
+    @media (max-width: 900px) { .rp-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 560px) { .rp-reasons, .rp-two { grid-template-columns: 1fr; } .rp-card { padding: 18px; } }
+  </style>
+</head>
+<body>
+  <div class="rp-shell">
+    <div class="rp-top">
+      <a class="rp-brand" href="index.html" id="rpBackBrand">balance<span>.</span></a>
+      <div class="rp-top-actions">
+        <a class="btn-ghost" href="index.html" id="rpBackHome">← 返回健康管理</a>
+        <button type="button" class="btn-outline" id="rpJumpMine">我的举报记录</button>
+      </div>
+    </div>
+
+    <div class="rp-head">
+      <div class="rp-eyebrow">Community Report Center</div>
+      <h1>社区举报中心</h1>
+      <p>对违规言论、广告引流或虚假健康信息提交举报。每一条举报都会进入管理员后台审查，并可在下方实时跟踪处理进度。</p>
+    </div>
+
+    <div class="rp-grid">
+      <div>
+        <!-- 举报表单 -->
+        <section class="rp-card" id="rpFormCard">
+          <div class="rp-card-head"><h2>填写举报信息</h2><span class="rp-step">STEP 1 / 1</span></div>
+
+          <div class="rp-field" style="margin-top:0">
+            <b>被举报内容</b>
+            <div class="rp-target" id="rpTarget"></div>
+          </div>
+
+          <form id="rpForm" novalidate>
+            <div class="rp-field">
+              <b>举报原因 <i>*</i>（单选）</b>
+              <div class="rp-reasons" id="rpReasons"></div>
+            </div>
+
+            <div class="rp-field">
+              <b>违规情形 <span style="font-weight:400;color:var(--ink-3)">（可多选，帮助管理员快速定位）</span></b>
+              <div class="rp-tags" id="rpTags"></div>
+            </div>
+
+            <div class="rp-field">
+              <b>具体情况说明 <i>*</i>（至少 10 字）</b>
+              <textarea class="rp-textarea" id="rpDetail" maxlength="500" placeholder="请客观描述违规内容，例如具体词句、外链、诱导行为或造成的误导，便于管理员核实处理"></textarea>
+              <div class="rp-counter" id="rpCounter">0 / 500</div>
+            </div>
+
+            <div class="rp-two">
+              <div class="rp-field">
+                <b>证据 / 补充链接 <span style="font-weight:400;color:var(--ink-3)">（选填）</span></b>
+                <input class="rp-input" type="text" id="rpEvidence" maxlength="300" placeholder="截图说明、原文链接等" />
+              </div>
+              <div class="rp-field">
+                <b>联系方式 <span style="font-weight:400;color:var(--ink-3)">（选填）</span></b>
+                <input class="rp-input" type="text" id="rpContact" maxlength="80" placeholder="便于管理员需要时联系" />
+              </div>
+            </div>
+
+            <label class="rp-promise">
+              <input type="checkbox" id="rpPromise" />
+              <span>我确认以上举报内容基于事实，愿意配合管理员核实；明白捏造事实、恶意重复举报可能导致账号被下架或删除。</span>
+            </label>
+
+            <p class="rp-error" id="rpError" hidden></p>
+            <button type="submit" class="rp-submit" id="rpSubmit">提交举报并送入管理员后台 →</button>
+          </form>
+        </section>
+
+        <!-- 提交成功回执 -->
+        <section class="rp-card rp-success" id="rpSuccess" hidden>
+          <div class="rp-success-ico">✅</div>
+          <h2>举报已受理</h2>
+          <p>你的举报已同步至管理员后台「言论举报处理」，管理员核实后将更新处理状态与说明。</p>
+          <div class="rp-code" id="rpTicket"></div>
+          <div class="rp-success-actions">
+            <button type="button" class="btn-dark" id="rpViewMine">查看我的举报进度</button>
+            <a class="btn-ghost" href="index.html">返回健康管理</a>
+          </div>
+        </section>
+      </div>
+
+      <aside>
+        <section class="rp-card">
+          <div class="rp-card-head"><h2>处理流程与须知</h2></div>
+          <div class="rp-flow">
+            <div><i>1</i><span>提交举报：填写原因、具体说明与可选证据</span></div>
+            <div><i>2</i><span>管理员受理：实时出现在管理后台待处理队列</span></div>
+            <div><i>3</i><span>核实处置：删除/下架发言、下架账号或忽略，并附处理说明</span></div>
+          </div>
+          <div class="rp-rule" style="margin-top:18px">
+            <b>举报规范</b>
+            <ol>
+              <li>请针对具体违规内容说明事实，不要使用辱骂或人身攻击。</li>
+              <li>同一内容请勿重复提交，管理员正在处理时可查看下方进度。</li>
+              <li>涉及医疗虚假宣传、外链引流、隐私泄露的举报请尽量附上证据。</li>
+              <li>恶意举报或捏造事实，管理员有权下架或删除举报人账号。</li>
+            </ol>
+          </div>
+        </section>
+
+        <section class="rp-card" id="rpMineCard">
+          <div class="rp-card-head"><h2>我的举报记录</h2><span class="rp-step" id="rpMineCount">0 条</span></div>
+          <div id="rpMineList"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/backend-client.js"></script>
+  <script src="assets/js/store.js"></script>
+  <script src="assets/js/report-client.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var REASONS = [
+        { label: '垃圾广告 / 引流', desc: '推广外链、二维码、营销引流、刷屏' },
+        { label: '不友善 / 人身攻击', desc: '辱骂、嘲讽、歧视或恶意挑衅' },
+        { label: '虚假健康信息', desc: '夸大疗效、伪科学、错误减脂建议' },
+        { label: '隐私或侵权', desc: '泄露他人信息、盗用图片或原创内容' },
+        { label: '违禁或违法内容', desc: '违禁品、违法交易或危险行为引导' },
+        { label: '其他违规', desc: '不属于以上类别的其他社区违规' }
+      ];
+      var TAGS = ['含外链 / 二维码', '辱骂攻击', '夸大疗效', '冒充专家', '色情低俗', '重复刷屏', '盗用图片', '误导数据'];
+      var STATUS = { pending: '待处理', deleted: '已删除发言', hidden: '已下架发言', ignored: '已忽略', author_disabled: '已下架作者账号', resolved: '已核实处置' };
+      var REJECTED = { ignored: 1 };
+
+      function $(s) { return document.querySelector(s); }
+      function esc(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+      function showError(msg) { var e = $('#rpError'); e.textContent = msg || ''; e.hidden = !msg; }
+      function searchParams() { return new URLSearchParams(location.search); }
+      function withSearch(url) { return url + location.search; }
+      function backUrl(anchor) { return 'index.html' + location.search + (anchor ? '#' + anchor : ''); }
+
+      var S = window.BalanceStore;
+      var B = window.BalanceBackend;
+      var M = window.BalanceReportClient;
+      var q = searchParams();
+      var info = {
+        board: q.get('board') === 'sport' ? 'sport' : 'food',
+        postId: q.get('postId') || '',
+        rawId: q.get('rawId') || q.get('postId') || '',
+        offline: q.get('offline') === '1',
+        title: q.get('title') || '社区发言',
+        author: q.get('author') || '',
+        content: q.get('content') || ''
+      };
+      var hasTarget = !!info.postId;
+
+      // 顶部链接保留分享码
+      ['rpBackBrand', 'rpBackHome'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.href = backUrl('');
+      });
+
+      if (S && S.currentUser() && S.isAdmin && S.isAdmin()) {
+        location.replace('admin.html' + location.search);
+        return;
+      }
+      if (!S || !S.currentUser()) {
+        $('#rpFormCard').hidden = true;
+        $('#rpTarget').innerHTML = '<div class="rp-empty-target">请先登录后再提交举报。<a href="' + withSearch('login.html') + '">前往登录 →</a></div>';
+        $('#rpMineList').innerHTML = '<div class="rp-empty-target">登录后即可查看举报处理进度。</div>';
+        return;
+      }
+
+      // 被举报内容预览
+      if (hasTarget) {
+        $('#rpTarget').innerHTML =
+          '<div class="rp-target-meta"><em>balance 社区</em>' +
+          (info.author ? '<em>作者 ' + esc(info.author) + '</em>' : '') + '<em>ID ' + esc(info.postId) + '</em></div>' +
+          '<h3>' + esc(info.title) + '</h3>' +
+          (info.content ? '<p>' + esc(info.content.slice(0, 400)) + '</p>' : '<p style="color:var(--ink-3)">（未获取到正文摘录，管理员将按 ID 定位原发言）</p>');
+      } else {
+        $('#rpTarget').innerHTML = '<div class="rp-empty-target">当前未指定具体发言。你可以先<a href="' + backUrl('community') + '">前往社区</a>，点击帖子右上角「⚑」发起举报；也可以直接填写下方说明补充举报。</div>';
+      }
+
+      // 原因卡片与情形标签
+      $('#rpReasons').innerHTML = REASONS.map(function (r, i) {
+        return '<label class="rp-reason"><input type="radio" name="reason" value="' + esc(r.label) + '"' + (i === 0 ? ' checked' : '') + ' />' +
+          '<span><b>' + esc(r.label) + '</b><small>' + esc(r.desc) + '</small></span></label>';
+      }).join('');
+      $('#rpTags').innerHTML = TAGS.map(function (t) {
+        return '<label class="rp-tag"><input type="checkbox" name="tag" value="' + esc(t) + '" /><span>' + esc(t) + '</span></label>';
+      }).join('');
+
+      var detailEl = $('#rpDetail');
+      function updateCounter() {
+        var n = detailEl.value.trim().length;
+        var el = $('#rpCounter');
+        el.textContent = n + ' / 500' + (n && n < 10 ? '（至少 10 字）' : '');
+        el.className = 'rp-counter' + (n && n < 10 ? ' warn' : '');
+      }
+      detailEl.addEventListener('input', function () { updateCounter(); showError(''); });
+
+      $('#rpForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        showError('');
+        var reasonEl = document.querySelector('input[name="reason"]:checked');
+        var reason = reasonEl ? reasonEl.value : '';
+        var detail = detailEl.value.trim();
+        var tags = Array.prototype.slice.call(document.querySelectorAll('input[name="tag"]:checked')).map(function (x) { return x.value; });
+        if (!reason) { showError('请选择举报原因'); return; }
+        if (detail.length < 10) { showError('请填写至少 10 个字的具体说明，便于管理员核实'); detailEl.focus(); return; }
+        if (!$('#rpPromise').checked) { showError('请阅读并勾选举报承诺'); return; }
+        if (!B || !B.available()) { showError('举报需连接服务端，请通过在线站点提交'); return; }
+        var btn = $('#rpSubmit');
+        btn.disabled = true; btn.textContent = '提交中…';
+        try {
+          var res = await M.addReport({
+            board: info.board, postId: info.postId, rawId: info.rawId, offline: info.offline,
+            title: info.title, content: info.content, author: info.author,
+            reason: reason, tags: tags, detail: detail,
+            evidence: $('#rpEvidence').value.trim(), contact: $('#rpContact').value.trim(),
+            confirm: true
+          });
+          if (!res.ok) { showError(res.msg || '举报提交失败，请稍后重试'); return; }
+          $('#rpTicket').textContent = '举报编号：' + ((res.report && res.report.id) || '已生成') + ' · 已同步至管理员后台';
+          $('#rpFormCard').hidden = true;
+          $('#rpSuccess').hidden = false;
+          await loadMine();
+          $('#rpMineCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (err) {
+          showError('提交失败，请检查网络后重试');
+        } finally {
+          btn.disabled = false; btn.textContent = '提交举报并送入管理员后台 →';
+        }
+      });
+
+      async function loadMine() {
+        var list = [];
+        if (B && B.available()) {
+          var r = await B.myReports();
+          if (r && r.ok) list = r.reports || [];
+        }
+        var mine = list.filter(function (x) { return x.reporter === S.currentUser(); });
+        $('#rpMineCount').textContent = mine.length + ' 条';
+        if (!mine.length) {
+          $('#rpMineList').innerHTML = '<div class="rp-empty-target">你还没有提交过举报。</div>';
+          return;
+        }
+        $('#rpMineList').innerHTML = mine.map(function (r) {
+          var st = STATUS[r.status] || r.status || '待处理';
+          var cls = r.status === 'pending' ? 'pending' : (REJECTED[r.status] ? 'rejected' : '');
+          var done = r.status === 'pending' ? 1 : 3;
+          return '<div class="rp-rec">' +
+            '<div class="rp-status"><b>' + esc(r.reason) + '</b><span class="rp-state-chip ' + cls + '">' + esc(st) + '</span></div>' +
+            '<small>内容：' + esc(r.title || '社区发言') + ' · ' + esc((r.at || '').replace('T', ' ').slice(0, 16)) + '</small>' +
+            '<div class="rp-steps"><span class="done">已提交</span><span class="' + (done >= 2 ? 'done' : '') + '">管理员审核</span><span class="' + (done >= 3 ? 'done' : '') + '">处理完成</span></div>' +
+            '<p>举报说明：' + esc(r.detail || '') + '</p>' +
+            (r.handleNote ? '<p><b>管理员回复：</b>' + esc(r.handleNote) + (r.handler ? '（' + esc(r.handler) + '）' : '') + '</p>' : '') +
+            '</div>';
+        }).join('');
+      }
+
+      $('#rpJumpMine').addEventListener('click', function () { $('#rpMineCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      $('#rpViewMine').addEventListener('click', function () { $('#rpMineCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      loadMine();
+      if (location.hash === '#my-reports') setTimeout(function () { $('#rpMineCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120);
+    })();
+  </script>
+</body>
+</html>

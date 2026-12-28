@@ -1,7 +1,7 @@
 {
   "tool": "balance security-scan",
   "version": "1.0.1",
-  "timestamp": "2026-12-28T02:34:00.899Z",
+  "timestamp": "2026-12-28T06:26:39.212Z",
   "head": "8872808d4b1da98fb16b6f28ae9d0903ea59467a",
   "scope": {
     "trackedFiles": 168,
@@ -43,13 +43,7 @@
         "sha256": "296ef128929a2327…"
       }
     ],
-    "cdn": [
-      {
-        "file": "index.html",
-        "url": "https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js",
-        "line": 9
-      }
-    ],
+    "cdn": [],
     "deps": {},
     "hasLock": false
   },

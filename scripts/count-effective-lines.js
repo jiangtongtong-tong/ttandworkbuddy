@@ -54,7 +54,7 @@ function countEffective(rel, text) {
 }
 
 function main() {
-  const files = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, maxBuffer: 32 * 1024 * 1024 })
+  const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { cwd: ROOT, maxBuffer: 32 * 1024 * 1024 })
     .toString('utf8').split('\0').filter(Boolean);
 
   const byExt = new Map();
@@ -64,15 +64,16 @@ function main() {
   for (const rel of files) {
     const ext = path.extname(rel).toLowerCase();
     if (!CODE_EXT.has(ext)) continue;
+    let text;
+    try { text = fs.readFileSync(path.join(ROOT, rel), 'utf8'); }
+    catch (_) { continue; } // 已删除但尚未从索引移除的文件
     const reason = isExcluded(rel);
     if (reason) {
-      const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
       const n = text.split(/\r?\n/).length;
       excluded.set(reason, (excluded.get(reason) || 0) + n);
       if (reason === '构建期生成数据模块') generated += n;
       continue;
     }
-    const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     const r = countEffective(rel, text);
     effective += r.effective; blank += r.blank; comment += r.comment;
     fileCount++;

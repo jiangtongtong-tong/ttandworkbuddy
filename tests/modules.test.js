@@ -41,9 +41,11 @@ describe('云服务模块', () => {
   test('无配置时安全降级，不抛异常', () => {
     const C = createContext().BalanceCommunityCloud;
     assert.equal(C.isLoggedIn(), false);
-    assert.equal(C.requireLogin(), false);
     assert.equal(C.user(), null);
     assert.equal(typeof C.onAuthChange, 'function');
+    assert.equal(typeof C.client, 'function');
+    assert.equal(typeof C.signIn, 'function');
+    assert.equal(typeof C.signOut, 'function');
   });
 
   test('onAuthChange 注册回调不会报错', () => {

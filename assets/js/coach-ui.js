@@ -67,10 +67,10 @@
   function aiErrorMessage(err) {
     const code = (err && err.error && err.error.code) || (err && err.code) || '';
     if (err && err.message === 'SDK_UNAVAILABLE') return 'AI 组件未就绪，请稍后重试';
-    if (String(code) === 'capability_disabled') return '该应用尚未开通 AI 能力，请在 WorkBuddy 设置中开启后重试';
+    if (String(code) === 'capability_disabled') return 'AI 能力暂不可用，请稍后重试';
     if (String(code).indexOf('request_') === 0) return 'AI 请求参数有误，请稍后重试';
     if (String(code).indexOf('quota_') === 0) return 'AI 额度已用完，请稍后再试';
-    if (String(code).indexOf('auth_') === 0) return 'AI 暂不可用，请确认已登录 WorkBuddy 账号';
+    if (String(code).indexOf('auth_') === 0) return 'AI 暂不可用，请稍后重试';
     if (String(code).indexOf('gateway_') === 0 || String(code).indexOf('model_') === 0) return 'AI 服务繁忙，请稍后重试';
     if (err instanceof SyntaxError || (err && (err.message === 'EMPTY_RESULT' || err.message === 'no json object'))) return 'AI 返回结果异常，请换个问法试试';
     return '教练暂时不可用：' + ((err && err.message) || '未知错误');

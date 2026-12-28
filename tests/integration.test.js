@@ -108,22 +108,27 @@ describe('主流程集成', () => {
     assert.equal(String(ctx.document.querySelector('#energyBurn').textContent), '300');
   });
 
-  test('社区 feed 渲染含时间、点赞状态与卡片结构', () => {
-    const ctx = loggedInContext();
+  test('统一社区 feed 渲染含时间、点赞状态与卡片结构', () => {
+    const ctx = loggedInContext({ loadExtras: true });
     const App = ctx.BalanceApp;
     const posts = ctx.BalanceStore.getPosts();
-    const html = App.postCardHTML(posts[0], 'food');
+    const html = App.postCardHTML(posts[0], 'community');
     assert.ok(html.includes('post-card'));
+    assert.ok(html.includes('cf-cover-cat'));
     assert.ok(html.includes(posts[0].title || posts[0].text || ''));
     assert.ok(typeof App.timeAgo(new Date(Date.now() - 3600000).toISOString()) === 'string');
     assert.ok(App.timeAgo(new Date(Date.now() - 86400000 * 5).toISOString()).includes('天'));
   });
 
-  test('运动社区 feed 按分类过滤后渲染', () => {
-    const ctx = loggedInContext();
-    const App = ctx.BalanceApp;
-    App.renderSportFeed('all');
-    assert.ok(ctx.document.querySelector('#sportFeed').innerHTML.length > 0);
+  test('统一社区按饮食/运动分类过滤后渲染', () => {
+    const ctx = loggedInContext({ loadExtras: true });
+    const UI = ctx.BalanceCommunityForumUI;
+    assert.equal(typeof UI.setCategory, 'function');
+    UI.setCategory('运动');
+    assert.equal(UI.state.community.category, '运动');
+    const dietPosts = ctx.BalanceStore.getPosts().map(p => ctx.BalanceCommunityForum.parsePost(p, 'community'));
+    assert.ok(dietPosts.some(p => p.category === '饮食'));
+    assert.ok(dietPosts.some(p => p.category === '运动'));
   });
 
   test('页面导航与 toast 提示不抛异常', () => {

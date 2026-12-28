@@ -283,10 +283,9 @@
   }
 
   function goCommunityTopic(board, topic) {
-    const page = board === 'food' ? 'community' : 'sport-community';
-    if (A() && A().goPage) A().goPage(page, true);
+    if (A() && A().goPage) A().goPage('community', true);
     const ui = global.BalanceCommunityForumUI;
-    if (ui && ui.focusTag) ui.focusTag(board === 'food' ? 'food' : 'sport', topic);
+    if (ui && ui.focusTag) ui.focusTag('community', topic);
   }
 
   function submitCreate(e) {

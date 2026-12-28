@@ -13,7 +13,6 @@
     MENU_VERSION: 'balance_menu_version',
     EXERCISE: 'balance_exercise',
     POSTS: 'balance_posts',
-    SPORT_POSTS: 'balance_sport_posts',
     LOG: 'balance_log',
     FOODLOG: 'balance_foodlog',
     WEIGHT: 'balance_weight',
@@ -55,6 +54,29 @@
     catch (e) { return false; }
   }
   function remove(key) { try { localStorage.removeItem(key); } catch (e) {} }
+  /** 管理员下架/删除过的发言 ID（同时兼容 offline- 前缀与原始 ID） */
+  function removedPostIds() {
+    const B = global.BalanceBackend;
+    const fromBackend = B && typeof B.removedIds === 'function' ? B.removedIds() : [];
+    const local = read('balance_hidden_posts', []).concat(read('balance_deleted_posts', []));
+    return fromBackend.concat(local).map(String);
+  }
+  function isRemovedPost(row) {
+    if (!row) return false;
+    const ids = removedPostIds();
+    const raw = String(row.id == null ? '' : row.id).replace(/^offline-/, '');
+    const variants = [row.id, row.rawId, raw].filter(Boolean).map(String);
+    return variants.some(v => ids.indexOf(v) >= 0);
+  }
+  function visiblePosts(rows) {
+    return (Array.isArray(rows) ? rows : []).filter(r => !isRemovedPost(r));
+  }
+  /** 本地社区发言变更后异步回写共享后端，失败不阻塞界面；已处置的发言绝不回传 */
+  function syncPost(board, action, post) {
+    if (isRemovedPost(post)) return;
+    const B = global.BalanceBackend;
+    if (B && B.syncPosts) { try { B.syncPosts(board, action, post).catch(() => {}); } catch (e) {} }
+  }
 
   /** 本地日期/时间：避免用 toISOString() 的 UTC 日期导致中国用户在早上看到“昨天” */
   function localDate(d) {
@@ -75,14 +97,15 @@
     return 'h' + Math.abs(h).toString(36);
   }
 
-  // 内置演示账号：写死在前端，任何人任何设备打开链接都能登录，方便演示
-  const DEMO_ACCOUNT = { name: 'demo', pass: 'demo123456' };
+  // 内置账号仅作本地角色识别；密码统一由服务端 scrypt 哈希校验，前端不保存任何明文密码
+  const DEMO_ACCOUNT = { name: 'demo', role: 'user' };
+  const ADMIN_ACCOUNT = { name: 'gly', role: 'admin' };
 
-  // 密码长度要求：必须大于 6 位（至少 7 位）
-  const MIN_PASSWORD_LEN = 7;
+  // 密码长度要求：至少 6 位
+  const MIN_PASSWORD_LEN = 6;
   function checkPassword(password) {
-    if (typeof password !== 'string' || password.length <= 6) {
-      return { ok: false, msg: '密码必须大于 6 位（至少 7 位）' };
+    if (typeof password !== 'string' || password.length < MIN_PASSWORD_LEN) {
+      return { ok: false, msg: '密码至少 6 位' };
     }
     return { ok: true };
   }
@@ -100,6 +123,7 @@
   const Store = {
     // ---- 用户 ----
     getUsers() { return read(KEY.USERS, {}); },
+    isRemovedPost, removedPostIds,
     minPasswordLength: MIN_PASSWORD_LEN,
     checkPassword: checkPassword,
     checkName: checkName,
@@ -111,10 +135,10 @@
       name = name.trim();
       const users = this.getUsers();
       if (users[name]) return { ok: false, msg: '该用户名已存在' };
-      users[name] = { name, pass: hash(password), createdAt: Date.now() };
+      users[name] = { name, pass: hash(password), createdAt: Date.now(), role: 'user' };
       write(KEY.USERS, users);
-      this.setSession(name);
-      return { ok: true, user: { name } };
+      this.setSession(name, 'user');
+      return { ok: true, user: { name, role: 'user' } };
     },
     login(name, password) {
       const nameCheck = checkName(name);
@@ -122,34 +146,44 @@
       const pwdCheck = checkPassword(password);
       if (!pwdCheck.ok) return pwdCheck;
       name = name.trim();
-      // 内置演示账号：任何设备打开链接都能登录，不依赖本机 users 表
-      if (name === DEMO_ACCOUNT.name && password === DEMO_ACCOUNT.pass) {
-        this.setSession(name);
-        return { ok: true, user: { name } };
+      // 内置账号密码由服务端加密校验；纯离线打开时需连接服务端登录
+      if (name === DEMO_ACCOUNT.name || name === ADMIN_ACCOUNT.name) {
+        return { ok: false, msg: '内置账号需连接服务端登录，请通过在线站点登录' };
       }
       const users = this.getUsers();
-      if (!users[name]) return { ok: false, msg: '用户不存在' };
-      if (users[name].pass !== hash(password)) return { ok: false, msg: '密码错误' };
-      this.setSession(name);
-      return { ok: true, user: { name } };
+      if (!users[name]) return { ok: false, msg: '用户不存在或密码错误' };
+      if (users[name].pass !== hash(password)) return { ok: false, msg: '用户不存在或密码错误' };
+      const role = users[name].role === 'admin' ? 'admin' : 'user';
+      this.setSession(name, role);
+      return { ok: true, user: { name, role } };
     },
-    setSession(name) { write(KEY.SESSION, { name, at: Date.now() }); },
-    logout() { remove(KEY.SESSION); },
+    setSession(name, role) {
+      write(KEY.SESSION, { name, role: role === 'admin' ? 'admin' : 'user', at: Date.now() });
+      try { sessionStorage.setItem('balance_active', '1'); } catch (e) {}
+    },
+    logout() {
+      remove(KEY.SESSION);
+      try { sessionStorage.removeItem('balance_active'); } catch (e) {}
+    },
     currentUser() { const s = read(KEY.SESSION, null); return s ? s.name : null; },
+    currentRole() {
+      const s = read(KEY.SESSION, null);
+      if (!s) return 'guest';
+      if (s.name === ADMIN_ACCOUNT.name || s.role === 'admin') return 'admin';
+      const u = this.getUsers()[s.name];
+      if (u && u.role === 'admin') return 'admin';
+      return 'user';
+    },
+    isAdmin() { return this.currentRole() === 'admin'; },
     requireAuth() {
-      const u = this.currentUser();
-      if (!u) { global.BalanceApp && global.BalanceApp.showToast('请先登录', 'warn'); global.BalanceApp && global.BalanceApp.openAuth(); return false; }
-      return true;
+      if (this.currentUser()) return true;
+      if (global.location) global.location.href = 'login.html' + global.location.search;
+      return false;
     },
 
     // ---- 分用户数据 ----
-    /** 当前数据隔离身份：优先 WorkBuddy 云账号，其次本地账号，最后 guest */
+    /** 当前数据隔离身份：以独立登录页的账号为准，未登录时为 guest */
     dataUserId() {
-      try {
-        const C = global.BalanceCommunityCloud;
-        const u = C && typeof C.user === 'function' ? C.user() : null;
-        if (u && u.id) return 'cloud:' + u.id;
-      } catch (e) { /* 云组件未加载时忽略 */ }
       return this.currentUser() || 'guest';
     },
     _userKey(base) { return base + '::' + this.dataUserId(); },
@@ -165,81 +199,64 @@
     saveExercise(ex) { return write(this._userKey(KEY.EXERCISE), ex); },
     getExercise() { return read(this._userKey(KEY.EXERCISE), null); },
 
-    // ---- 饮食社区（全局共享，本地版）----
+    // ---- 统一社区（饮食 + 运动共用同一份发言，category 区分）----
     getPosts() {
       let posts = read(KEY.POSTS, null);
       if (!posts) {
-        posts = (global.BalanceData.SEED_POSTS || []).map(p => ({ ...p }));
+        posts = (global.BalanceData.SEED_POSTS || []).map(p => ({
+          ...p, comments: (p.comments || []).map(c => ({ ...c })), liked: false
+        }));
         write(KEY.POSTS, posts);
       }
-      return posts;
+      // 历史版本把运动发言存在独立键中：一次性迁移到统一社区，之后不再产生双表
+      const legacy = read('balance_sport_posts', null);
+      if (Array.isArray(legacy) && legacy.length) {
+        legacy.forEach(p => {
+          if (p && !posts.some(x => String(x.id) === String(p.id))) {
+            p.category = '运动';
+            posts.push(p);
+          }
+        });
+        remove('balance_sport_posts');
+      } else if (legacy !== null) {
+        remove('balance_sport_posts');
+      }
+      const clean = visiblePosts(posts);
+      if (clean.length !== posts.length) write(KEY.POSTS, clean);
+      return clean;
     },
     addPost(post) {
       const posts = this.getPosts();
-      posts.unshift(post);
-      write(KEY.POSTS, posts);
+      posts.unshift(Object.assign({ category: '饮食', board: 'community' }, post));
+      write(KEY.POSTS, posts.slice(0, 500));
+      syncPost('community', 'add', post);
       return posts;
     },
     addPostComment(postId, comment) {
       const posts = this.getPosts();
-      const p = posts.find(x => x.id === postId);
+      const p = posts.find(x => String(x.id) === String(postId));
       if (!p) return posts;
       p.comments = p.comments || [];
       p.comments.push(comment);
       write(KEY.POSTS, posts);
+      syncPost('community', 'update', p);
       return posts;
     },
     /** 点赞可切换，避免只能加不能取消 */
     toggleLike(postId) {
       const posts = this.getPosts();
-      const p = posts.find(x => x.id === postId);
+      const p = posts.find(x => String(x.id) === String(postId));
       if (!p) return posts;
       p.liked = !p.liked;
       p.likes = Math.max(0, (Number(p.likes) || 0) + (p.liked ? 1 : -1));
       write(KEY.POSTS, posts);
-      return posts;
-    },
-
-    // ---- 运动分享社区 ----
-    getSportPosts() {
-      let posts = read(KEY.SPORT_POSTS, null);
-      if (!posts) {
-        posts = (global.BalanceData.SEED_SPORT_POSTS || []).map(p => ({
-          ...p, comments: (p.comments || []).map(c => ({ ...c })), liked: false
-        }));
-        write(KEY.SPORT_POSTS, posts);
-      }
-      return posts;
-    },
-    addSportPost(post) {
-      const posts = this.getSportPosts();
-      posts.unshift(post);
-      write(KEY.SPORT_POSTS, posts.slice(0, 100));
-      return posts;
-    },
-    toggleSportLike(postId) {
-      const posts = this.getSportPosts();
-      const p = posts.find(x => x.id === postId);
-      if (!p) return posts;
-      p.liked = !p.liked;
-      p.likes = Math.max(0, (Number(p.likes) || 0) + (p.liked ? 1 : -1));
-      write(KEY.SPORT_POSTS, posts);
-      return posts;
-    },
-    addSportComment(postId, comment) {
-      const posts = this.getSportPosts();
-      const p = posts.find(x => x.id === postId);
-      if (!p) return posts;
-      p.comments = p.comments || [];
-      p.comments.push(comment);
-      write(KEY.SPORT_POSTS, posts);
+      syncPost('community', 'update', p);
       return posts;
     },
 
     /** 本地帖子的通用互动切换：like / save / share，状态写回本机 */
     toggleInteraction(board, postId, cat) {
-      const isSport = board === 'sport';
-      const posts = isSport ? this.getSportPosts() : this.getPosts();
+      const posts = this.getPosts();
       const p = posts.find(x => String(x.id) === String(postId));
       if (!p) return posts;
       if (cat === 'like') {
@@ -252,7 +269,8 @@
         p.shared = !p.shared;
         p.shares = Math.max(0, (Number(p.shares) || 0) + (p.shared ? 1 : -1));
       }
-      write(isSport ? KEY.SPORT_POSTS : KEY.POSTS, posts);
+      write(KEY.POSTS, posts);
+      syncPost('community', 'update', p);
       return posts;
     },
 
@@ -825,7 +843,7 @@
     resetAll(scope) {
       const personalKeys = Object.values(KEY).filter(k =>
         k !== KEY.USERS && k !== KEY.SESSION && k !== KEY.THEME &&
-        k !== KEY.POSTS && k !== KEY.SPORT_POSTS
+        k !== KEY.POSTS
       );
       if (scope === 'all') {
         personalKeys.forEach(k => {

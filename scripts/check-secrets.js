@@ -108,25 +108,45 @@ function scanWorkingTree() {
 }
 
 function scanGitHistory() {
-  const revs = git(['rev-list', '--all']).split(/\r?\n/).filter(Boolean);
-  if (!revs.length) return;
-  // 逐提交扫描跟踪文件，定位到具体提交，便于人工追溯。
-  for (const rev of revs) {
-    const files = git(['ls-tree', '-r', '--name-only', '-z', rev]).split('\0').filter(Boolean);
-    for (const rel of files) {
-      if (SKIP_FILES.has(rel)) continue;
-      let content;
-      try {
-        content = execFileSync('git', ['show', `${rev}:${rel}`], {
-          cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore']
-        });
-      } catch (_) {
-        continue; // 二进制或读取失败，跳过。
-      }
-      if (content.includes('\0')) continue;
-      const hits = matchesIn(content, rel);
-      for (const h of hits) findings.push({ scope: '历史', file: `${rel} @ ${rev.slice(0, 7)}`, ...h });
+  // 单次 rev-list --objects 拿到全部历史 blob 与路径映射，再用单次 cat-file --batch 流式读取。
+  // 相比「逐提交逐文件 git show」，既覆盖全部对象，又避免 Windows 下启动数千个子进程。
+  const objects = git(['rev-list', '--objects', '--all']).split(/\r?\n/).filter(Boolean);
+  const blobPaths = new Map();
+  for (const line of objects) {
+    const sp = line.indexOf(' ');
+    if (sp < 0) continue;
+    const hash = line.slice(0, sp);
+    const rel = line.slice(sp + 1).trim();
+    if (rel && !blobPaths.has(hash)) blobPaths.set(hash, rel);
+  }
+  const hashes = Array.from(blobPaths.keys());
+  if (!hashes.length) return;
+  const batch = execFileSync('git', ['cat-file', '--batch'], {
+    cwd: ROOT,
+    input: Buffer.from(hashes.join('\n') + '\n'),
+    maxBuffer: 128 * 1024 * 1024,
+    stdio: ['pipe', 'pipe', 'ignore']
+  });
+  let pos = 0;
+  while (pos < batch.length) {
+    const nl = batch.indexOf(0x0a, pos);
+    if (nl < 0) break;
+    const header = batch.slice(pos, nl).toString('utf8');
+    pos = nl + 1;
+    const parts = header.split(' ');
+    if (parts.length < 3 || parts[1] !== 'blob') continue;
+    const size = Number(parts[2]);
+    if (!Number.isFinite(size) || size <= 0 || size > 4 * 1024 * 1024) {
+      pos += Math.max(0, size) + 1;
+      continue;
     }
+    const content = batch.slice(pos, pos + size);
+    pos += size + 1; // cat-file --batch 在每个对象后追加一个换行
+    if (content.includes(0)) continue;
+    const rel = blobPaths.get(parts[0]) || '(历史对象)';
+    if (SKIP_FILES.has(rel)) continue;
+    const hits = matchesIn(content.toString('utf8'), rel);
+    for (const h of hits) findings.push({ scope: '历史', file: `${rel} @ ${parts[0].slice(0, 7)}`, ...h });
   }
 }
 

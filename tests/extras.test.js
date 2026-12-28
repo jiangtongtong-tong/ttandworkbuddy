@@ -12,58 +12,6 @@ function extrasContext(options = {}) {
   return createContext(Object.assign({ loadExtras: true, exposeInternals: true }, options));
 }
 
-/**
- * 极简链式假数据库：from().select().order().limit()/eq()/maybeSingle()/insert()/update()/delete()
- * 末端可 await，返回 { data, error }。用于测试 market-cloud 的云端映射逻辑。
- */
-function fakeDb(tables) {
-  function makeBuilder(table) {
-    let op = 'select';
-    let payload = null;
-    let filters = [];
-    let maySingle = false;
-    const builder = {
-      select() { if (op === 'delete') op = 'deleteSelect'; return builder; },
-      insert(row) { op = 'insert'; payload = row; return builder; },
-      update(row) { op = 'update'; payload = row; return builder; },
-      delete() { op = 'delete'; return builder; },
-      order() { return builder; },
-      limit() { return builder; },
-      eq(k, v) { filters.push([k, v]); return builder; },
-      maybeSingle() { maySingle = true; return builder; },
-      then(resolve) { return Promise.resolve(run()).then(resolve); }
-    };
-    function match(row) {
-      return filters.every(([k, v]) => String(row[k]) === String(v));
-    }
-    function run() {
-      const rows = (tables[table] || []).slice();
-      if (op === 'insert') {
-        const row = Object.assign({ id: rows.length + 1 }, payload);
-        tables[table] = rows.concat(row);
-        return { data: [row] };
-      }
-      if (op === 'update') {
-        let changed = 0;
-        tables[table] = rows.map(r => {
-          if (match(r)) { changed++; return Object.assign({}, r, payload); }
-          return r;
-        });
-        return { data: changed ? tables[table].filter(match) : [] };
-      }
-      if (op === 'delete' || op === 'deleteSelect') {
-        const removed = rows.filter(match);
-        tables[table] = rows.filter(r => !match(r));
-        return { data: removed };
-      }
-      const filtered = rows.filter(match);
-      return { data: maySingle ? (filtered[0] || null) : filtered };
-    }
-    return builder;
-  }
-  return { from(table) { return makeBuilder(table); } };
-}
-
 describe('运动集市 · 云数据层本地模式', () => {
   test('categories 结构稳定：7 个分类且含 all', () => {
     const M = extrasContext().BalanceMarketCloud;
@@ -163,9 +111,11 @@ describe('运动集市 · 云数据层本地模式', () => {
     assert.equal(clampedHigh.text.length, 500);
   });
 
-  test('无云客户端时 listProducts 抛出「云组件未就绪」', async () => {
+  test('无云客户端时 listProducts 返回内置商品目录，不要求云端登录', async () => {
     const M = extrasContext().BalanceMarketCloud;
-    await assert.rejects(() => M.listProducts(), /云组件未就绪/);
+    const list = await M.listProducts();
+    assert.equal(list.length, 12);
+    assert.ok(list.every(p => p.id && p.name && p.price > 0));
   });
 
   test('内置演示商品目录覆盖全部分类且返回副本', () => {
@@ -182,45 +132,27 @@ describe('运动集市 · 云数据层本地模式', () => {
   });
 });
 
-describe('运动集市 · 云数据层云端模式（stub 数据库）', () => {
-  function cloudContext(tables) {
-    const ctx = extrasContext();
-    const db = fakeDb(tables);
-    // 覆盖 community-cloud.client，让 market-cloud.db() 拿到假库；并保持 isLoggedIn=false 之外的接口可用
-    ctx.BalanceCommunityCloud.client = () => ({ database: db });
-    return ctx;
-  }
-
-  test('listProducts 映射字段、计算折扣、拆分标签', async () => {
-    const tables = {
-      market_products: [{
-        id: 7, name: '轻量跑鞋', category: 'shoes', price: 199, original_price: 399,
-        stock: 12, sales: 30, rating: 4.5, review_count: 8, description: '透气',
-        image: 'x.jpg', tags: '轻量 透气 缓震', badge: '热卖', featured: true
-      }]
-    };
-    const M = cloudContext(tables).BalanceMarketCloud;
+describe('运动集市 · 云数据库退役后的降级模式', () => {
+  test('内置商品目录字段映射、折扣与标签结构稳定', async () => {
+    const M = extrasContext().BalanceMarketCloud;
     const list = await M.listProducts();
-    assert.equal(list.length, 1);
-    const p = list[0];
-    assert.equal(p.name, '轻量跑鞋');
-    assert.equal(p.price, 199);
+    const p = list.find(x => x.id === 101);
+    assert.ok(p);
+    assert.equal(p.price, 269);
     assert.equal(p.originalPrice, 399);
-    assert.equal(p.discount, 50);
-    assert.equal(p.tags.join(','), '轻量,透气,缓震');
+    assert.equal(p.discount, Math.round((1 - 269 / 399) * 100));
+    assert.equal(p.tags.join(','), '轻量,缓震,透气');
     assert.equal(p.featured, true);
   });
 
-  test('云端 listReviews 与本地评价合并', async () => {
-    const tables = {
-      market_reviews: [{ id: 1, product_id: 7, rating: 4, text: '云端评价', owner_name: '李四', created_at: '2026-12-20T10:00:00Z' }]
-    };
-    const ctx = cloudContext(tables);
-    await ctx.BalanceMarketCloud.addReview(7, 5, '本地评价');
-    const reviews = await ctx.BalanceMarketCloud.listReviews(7);
-    assert.equal(reviews.length, 2);
-    assert.ok(reviews.some(r => r.text === '云端评价'));
-    assert.ok(reviews.some(r => r.text === '本地评价'));
+  test('评价只读写本地存储，不再访问已退役云数据库', async () => {
+    const ctx = extrasContext();
+    const M = ctx.BalanceMarketCloud;
+    assert.equal(typeof M.listProducts, 'function');
+    await M.addReview(7, 5, '本地评价');
+    const reviews = await M.listReviews(7);
+    assert.equal(reviews.length, 1);
+    assert.equal(reviews[0].text, '本地评价');
   });
 });
 
@@ -301,9 +233,7 @@ describe('运动集市 · UI 纯函数', () => {
     assert.ok(grid.innerHTML.includes('跑鞋'));
     ctx.BalanceMarketCloud.listProducts = async () => { throw new Error('网络异常'); };
     await t.loadProducts(true);
-    assert.ok(grid.innerHTML.includes('商品加载失败'));
-    assert.ok(grid.innerHTML.includes('网络异常'));
-    assert.ok(grid.innerHTML.includes('已切换内置演示商品'));
+    assert.ok(grid.innerHTML.includes('商品目录已切换为本地数据'));
     assert.equal(t.state.products.length, ctx.BalanceMarketCloud.localProducts().length);
     assert.ok(grid.innerHTML.includes('mk-add'));
   });
@@ -416,9 +346,9 @@ describe('AI 教练模块', () => {
   test('aiErrorMessage 按错误码映射友好文案', () => {
     const { aiErrorMessage } = extrasContext().__coachTest;
     assert.match(aiErrorMessage({ message: 'SDK_UNAVAILABLE' }), /未就绪/);
-    assert.match(aiErrorMessage({ code: 'capability_disabled' }), /开通 AI 能力/);
+    assert.match(aiErrorMessage({ code: 'capability_disabled' }), /AI 能力暂不可用/);
     assert.match(aiErrorMessage({ code: 'quota_exceeded' }), /额度/);
-    assert.match(aiErrorMessage({ code: 'auth_failed' }), /登录/);
+    assert.match(aiErrorMessage({ code: 'auth_failed' }), /AI 暂不可用/);
     assert.match(aiErrorMessage({ code: 'gateway_timeout' }), /繁忙/);
     assert.match(aiErrorMessage(new SyntaxError('bad json')), /返回结果异常/);
     assert.match(aiErrorMessage({ message: '其它' }), /教练暂时不可用/);
@@ -525,27 +455,11 @@ describe('运动集市 · 支付、配送与物流闭环', () => {
     assert.equal((await M.listAddresses()).length, 1);
   });
 
-  test('云端模式：支付与发货写入 shipping 与 status', async () => {
-    const ctx = extrasContext();
-    const tables = {
-      market_orders: [{
-        id: 9, order_no: 'SMCLOUD1', owner_id: 'u1', owner_name: '张三',
-        items, subtotal: 150, total: 162, status: 'pending',
-        shipping: Object.assign({}, shipping, { delivery: 'sf', fee: 12, subtotal: 150 }),
-        remark: '', created_at: '2026-12-23T00:00:00Z'
-      }]
-    };
-    ctx.BalanceCommunityCloud.client = () => ({ database: fakeDb(tables) });
-    ctx.BalanceCommunityCloud.isLoggedIn = () => true;
-    ctx.BalanceCommunityCloud.user = () => ({ id: 'u1', name: '张三' });
-    const M = ctx.BalanceMarketCloud;
-    const paid = await M.payOrder('SMCLOUD1', 'card');
-    assert.equal(paid.status, 'paid');
-    assert.equal(tables.market_orders[0].status, 'paid');
-    assert.equal(tables.market_orders[0].shipping.payment.method_name, '银行卡');
-    const shipped = await M.advanceOrder('SMCLOUD1', 'shipped');
-    assert.equal(shipped.status, 'shipped');
-    assert.ok(tables.market_orders[0].shipping.tracking.events.some(e => e.title === '仓库已出库'));
+  test('订单不存在时支付与发货给出明确错误，不污染订单列表', async () => {
+    const M = extrasContext().BalanceMarketCloud;
+    await assert.rejects(() => M.payOrder('SM_NOT_EXIST', 'wechat'), /云组件未就绪|订单不存在/);
+    await assert.rejects(() => M.advanceOrder('SM_NOT_EXIST', 'shipped'), /云组件未就绪|订单不存在/);
+    assert.equal((await M.listOrders()).length, 0);
   });
 
   test('UI：配送选项、费用明细与订单状态进度渲染', () => {
@@ -582,17 +496,17 @@ describe('运动集市 · 支付、配送与物流闭环', () => {
     const t = ctx.__marketTest;
     const order = {
       order_no: 'SMUI2', status: 'pending', subtotal: 240, total: 240,
-      shipping: Object.assign({}, shipping, { delivery: 'pickup', fee: 0, payment: { method_name: '微信支付', pay_no: 'PAY1', demo: true },
+      shipping: Object.assign({}, shipping, { delivery: 'pickup', fee: 0, payment: { method_name: '微信支付', pay_no: 'PAY1' },
         tracking: { carrier: 'balance 运动体验店', tracking_no: 'ZT123', eta: '今日可自提',
-          events: [{ title: '支付成功', desc: '演示支付', time: '2026-12-23T00:00:00Z' }] } })
+          events: [{ title: '支付成功', desc: '站内结算', time: '2026-12-23T00:00:00Z' }] } })
     };
     t.openCheckout(order);
     const pay = ctx.document.querySelector('#mkOverlay').innerHTML;
     assert.ok(pay.includes('收银台') && pay.includes('¥240.00') && pay.includes('微信支付'));
-    assert.ok(pay.includes('演示支付') && pay.includes('SMUI2'));
+    assert.ok(pay.includes('站内结算') && pay.includes('SMUI2'));
     t.openTracking(order);
     const track = ctx.document.querySelector('#mkOverlay').innerHTML;
     assert.ok(track.includes('物流详情') && track.includes('ZT123') && track.includes('支付成功'));
-    assert.ok(track.includes('演示支付'));
+    assert.ok(track.includes('站内结算'));
   });
 });

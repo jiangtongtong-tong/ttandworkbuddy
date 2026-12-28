@@ -1,16 +1,18 @@
 {
   "name": "balance-fat-loss-platform",
-  "version": "1.10.1",
+  "version": "2.0.0",
   "private": true,
-  "description": "balance - 减脂健康管理平台（专属计划 / AI 菜谱 / 今日总览 / 饮水 / 收藏购物清单 / 每周报告 / 运动轨迹 / 社区 / 运动集市 / 可选后端）",
+  "description": "balance - 减脂健康管理平台（独立登录 / 统一社区 / 举报治理管理台 / 真实 AI 识别 / 站内结算 / 零依赖 Node 后端）",
+  "main": "server.js",
   "scripts": {
+    "start": "node server.js",
     "test": "node --test tests/*.test.js",
     "test:coverage": "node tests/coverage-report.js",
     "test:server": "node --test server/tests/*.test.js",
     "check:secrets": "node scripts/check-secrets.js",
     "security:scan": "node scripts/security-scan.js",
     "count:lines": "node scripts/count-effective-lines.js",
-    "server": "node server/src/main.js"
+    "server:modular": "node server/src/main.js"
   },
   "engines": {
     "node": ">=18"

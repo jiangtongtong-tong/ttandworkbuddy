@@ -227,12 +227,12 @@
     } catch (e) {
       const detail = String(e && e.message || '');
       const hint = /本地文件模式/.test(detail)
-        ? '离线演示模式'
+        ? '本地商品目录'
         : /market_products|schema cache|42P01/i.test(detail)
           ? '商品目录尚未就绪'
           : /network|fetch|timeout|Failed to/i.test(detail)
             ? '网络连接不稳定'
-            : '云端目录暂时不可用';
+            : '商品目录暂时不可用';
       const local = M.localProducts ? M.localProducts() : [];
       state.offlineCatalog = true;
       if (local.length) {
@@ -242,8 +242,8 @@
         renderGrid();
         renderCart();
         if (grid) grid.insertAdjacentHTML('afterbegin', '<div class="mk-offline-notice" title="' + esc(detail) + '">' +
-          '⚠️ 商品加载失败（' + esc(hint) + '），已切换内置演示商品 · 加购与下单可正常体验' +
-          '<button type="button" id="marketRetry">重试云端目录</button></div>');
+          '商品目录已切换为本地数据，加购与下单可正常体验' +
+          '<button type="button" id="marketRetry">重新加载商品</button></div>');
       } else if (grid) {
         grid.innerHTML = '<div class="empty-state wide" title="' + esc(detail) + '"><div class="empty-icon">⚠️</div><h3>商品加载失败</h3><p>' + esc(hint) + '，请稍后重试</p><button type="button" class="btn-outline" id="marketRetry">重新加载</button></div>';
       }
@@ -567,7 +567,7 @@
                 (c.state === 'available' ? '' : ' disabled') + '>' + labels[c.state] + '</button>' +
             '</div>'
           ).join('') + '</div>' +
-          '<p class="mk-demo-note">优惠券为演示权益，领取记录仅保存在当前浏览器，不涉及真实营销发放。</p>' +
+          '<p class="mk-demo-note">优惠券领取记录保存在当前账号，可用于站内结算。</p>' +
         '</div>' +
       '</div>'
     );
@@ -769,7 +769,6 @@
     const sh = o.shipping || {};
     const btns = [];
     if (meta.action === 'pay') btns.push('<button type="button" class="mk-oa primary" data-act="pay" data-no="' + no + '">继续支付</button>');
-    if (meta.action === 'ship') btns.push('<button type="button" class="mk-oa primary" data-act="ship" data-no="' + no + '">演示发货</button>');
     if (meta.action === 'receive') btns.push('<button type="button" class="mk-oa primary" data-act="receive" data-no="' + no + '">确认收货</button>');
     if (o.status === 'pending' || o.status === 'paid') btns.push('<button type="button" class="mk-oa" data-act="cancel" data-no="' + no + '">取消订单</button>');
     if (sh.tracking) btns.push('<button type="button" class="mk-oa" data-act="track" data-no="' + no + '">查看物流</button>');
@@ -835,7 +834,7 @@
         ).join('') + '</div>' +
         (perks ? '<div class="mk-order-tags">' + perks + '</div>' : '') +
         orderFeeHTML(o) +
-        (sh.payment ? '<div class="mk-order-pay">💳 ' + esc(sh.payment.method_name) + ' · 流水号 ' + esc(sh.payment.pay_no) + ' <span>演示支付</span>' +
+        (sh.payment ? '<div class="mk-order-pay">💳 ' + esc(sh.payment.method_name) + ' · 流水号 ' + esc(sh.payment.pay_no) + ' <span>站内结算</span>' +
           (sh.payment.installment ? ' · ' + esc(sh.payment.installment.label) + ' 每期 ' + money(sh.payment.installment.perMonth) : '') + '</div>' : '') +
         (tracking ? '<div class="mk-order-track"><span>🚚 ' + esc(tracking.carrier) + ' · ' + esc(tracking.tracking_no) +
           (tracking.parcels && tracking.parcels.length > 1 ? '（' + tracking.parcels.length + ' 个包裹）' : '') + '</span>' +
@@ -846,7 +845,7 @@
         (as ? '<div class="mk-order-aftersale"><b>售后单 ' + esc(as.id) + ' · ' + esc(as.type_name) + '</b>' +
           '<span>' + esc(as.reason) + ' · 可退 ' + money(as.amount) + '</span>' +
           (as.timeline && as.timeline.length ? '<small>最新：' + esc(as.timeline[as.timeline.length - 1].title) + '</small>' : '') + '</div>' : '') +
-        (sh.refund ? '<div class="mk-order-refund">↩ 已退款 ' + money(sh.refund.amount) + '（' + esc(sh.refund.method) + ' · 演示）</div>' : '') +
+        (sh.refund ? '<div class="mk-order-refund">↩ 已退款 ' + money(sh.refund.amount) + '（' + esc(sh.refund.method) + '）</div>' : '') +
         '<div class="mk-order-foot"><span>' + esc(when) + '</span><strong>' + esc(d.name) + '</strong></div>' +
         orderActionsHTML(o, meta) +
       '</div>';
@@ -1029,7 +1028,7 @@
           }).join('') + '</div>' +
           '<div class="mk-plans" id="mkPlans" hidden><div class="mk-pay-title">选择分期期数</div>' + planRows + '</div>' +
           '<label class="mk-points-row mk-pay-fail"><input type="checkbox" id="mkPayFail" /><span>模拟支付通道异常（用于体验失败后重试）</span></label>' +
-          '<p class="mk-demo-note">🔒 演示支付：不会跳转真实支付网关，也不会产生真实扣款。</p>' +
+          '<p class="mk-demo-note">🔒 站内结算：不会跳转真实支付网关，也不会产生真实扣款。</p>' +
           '<button type="button" class="btn-primary btn-block mk-pay-confirm" id="mkPayConfirm"' + (expired ? ' disabled' : '') + '>' +
             (expired ? '支付已超时' : '确认支付 · ' + money(amount)) + '</button>' +
         '</div>' +
@@ -1110,7 +1109,7 @@
             '<div><span>金额</span><b>' + money(order.total) + '</b></div>' +
             (failed ? '<div><span>原因</span><b>' + esc(pay && pay.message || '通道异常') + '</b></div>' :
               '<div><span>流水号</span><b>' + esc(pay && pay.pay_no || '') + '</b></div>' +
-              '<div><span>支付</span><b>' + esc(pay && pay.method_name || '在线支付') + ' · 演示支付</b></div>' +
+              '<div><span>支付</span><b>' + esc(pay && pay.method_name || '在线支付') + ' · 站内结算</b></div>' +
               (pay && pay.installment ? '<div><span>分期</span><b>' + esc(pay.installment.label) + ' · 每期 ' + money(pay.installment.perMonth) + '</b></div>' : '') +
               (earned ? '<div><span>积分</span><b>本次获得 +' + earned + ' 积分</b></div>' : '') +
               '<div><span>配送</span><b>' + esc(d.name) + '</b></div>') +
@@ -1176,7 +1175,7 @@
               '<div class="mk-rn ' + esc(n.state) + '"><span class="mk-rn-dot"></span><div><b>' + esc(n.label) + '</b><small>' + esc(n.desc) + '</small></div></div>'
             ).join('') + '</div></div>' : '') +
           (exception ? '<div class="mk-track-alert"><b>⚠ ' + esc(exception.title) + '</b><p>' + esc(exception.desc) + '</p>' +
-            '<button type="button" class="mk-oa primary" id="mkResolveExc">联系客服处理（演示）</button></div>' : '') +
+            '<button type="button" class="mk-oa primary" id="mkResolveExc">联系客服处理</button></div>' : '') +
           (parcels.length > 1 ? '<div class="mk-parcel-tabs" id="mkParcelTabs">' + parcels.map((p, i) =>
             '<button type="button" class="mk-parcel-tab' + (i === 0 ? ' active' : '') + '" data-parcel="' + i + '">包裹 ' + (i + 1) + ' · ' + p.itemCount + ' 件</button>'
           ).join('') + '</div>' : '') +
@@ -1186,13 +1185,11 @@
           '<div class="mk-track-tools">' +
             (L.canUrgeDelivery && L.canUrgeDelivery(order.status)
               ? '<button type="button" class="mk-oa" id="mkUrgeBtn">⏰ 催派' + (t.urge ? '（已催 ' + t.urge.count + ' 次）' : '') + '</button>' : '') +
-            (order.status === 'shipped' && !exception
-              ? '<button type="button" class="mk-oa" id="mkDemoExc">模拟异常件</button>' : '') +
             (courier.hotline ? '<span class="mk-hotline">客服热线 ' + esc(courier.hotline) +
               (courier.name ? ' · 派送员 ' + esc(courier.name) + ' ' + esc(courier.phone || '') : '') + '</span>' : '') +
           '</div>' +
           '<div class="mk-track-addr"><b>收货地址</b><p>' + esc(sh.receiver || '') + ' ' + esc(sh.phone || '') + ' · ' + esc(sh.address || '') + '</p></div>' +
-          (sh.payment ? '<div class="mk-track-addr"><b>支付信息</b><p>' + esc(sh.payment.method_name || '在线支付') + ' · ' + esc(sh.payment.pay_no || '') + '（演示支付）</p></div>' : '') +
+          (sh.payment ? '<div class="mk-track-addr"><b>支付信息</b><p>' + esc(sh.payment.method_name || '在线支付') + ' · ' + esc(sh.payment.pay_no || '') + '（站内结算）</p></div>' : '') +
         '</div>' +
       '</div>'
     );
@@ -1228,14 +1225,6 @@
         openTracking(fresh);
       } catch (e) { toast(e && e.message || '催派失败'); }
     });
-    const demoExc = $('#mkDemoExc');
-    if (demoExc) demoExc.addEventListener('click', async () => {
-      try {
-        const fresh = await M.reportException(order.order_no, 'phone_unreachable');
-        openTracking(fresh);
-        toast('已模拟派送异常，可体验处理流程');
-      } catch (e) { toast(e && e.message || '操作失败'); }
-    });
     const resolve = $('#mkResolveExc');
     if (resolve) resolve.addEventListener('click', async () => {
       try {
@@ -1255,7 +1244,7 @@
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
 
-  /** 物流地图轨迹：已配置合规地图 Key 时绘制高德底图，否则降级为站点连线示意图 */
+  /** 物流地图轨迹：代理模式或自填 Key 时绘制腾讯地图底图，否则降级为站点连线示意图 */
   function renderLogisticsMap(route, parcel) {
     const box = $('#mkMapCanvas');
     const mode = $('#mkMapMode');
@@ -1266,33 +1255,56 @@
     const parcelTag = parcel ? ' · ' + parcel.parcel_no : '';
 
     if (cfg.ready && tracker.loadSDK) {
-      if (global.AMap) mountAMap();
+      if (global.TMap) mountTMap();
       else {
-        setMode('正在连接高德地图…');
-        tracker.loadSDK(cfg.key, cfg.code).then(ok => {
+        setMode('正在连接腾讯地图…');
+        tracker.loadSDK().then(ok => {
           if (!box.isConnected) return;
-          if (ok && global.AMap) mountAMap();
+          if (ok && global.TMap) mountTMap();
           else renderRouteSvg(route, parcelTag, setMode);
         });
       }
     } else renderRouteSvg(route, parcelTag, setMode);
 
-    function mountAMap() {
+    function mountTMap() {
       try {
-        const AMap = global.AMap;
-        const map = new AMap.Map(box, { zoom: 11, center: route.path[Math.floor(route.path.length / 2)], viewMode: '2D' });
+        const TMap = global.TMap;
+        const mid = route.path[Math.floor(route.path.length / 2)];
+        const map = new TMap.Map(box, { zoom: 11, center: new TMap.LatLng(mid[1], mid[0]) });
         state.mapInstance = map;
-        const done = route.path.slice(0, route.activeIndex + 1);
-        if (done.length >= 2) map.add(new AMap.Polyline({ path: done, strokeColor: '#2e9e66', strokeWeight: 5, strokeOpacity: 0.92, lineJoin: 'round' }));
-        const rest = route.path.slice(route.activeIndex);
-        if (rest.length >= 2) map.add(new AMap.Polyline({ path: rest, strokeColor: '#94a39c', strokeWeight: 4, strokeOpacity: 0.8, strokeStyle: 'dashed', lineJoin: 'round' }));
-        route.nodes.forEach((n, i) => {
+        const toLatLng = p => new TMap.LatLng(p[1], p[0]);
+        const done = route.path.slice(0, route.activeIndex + 1).map(toLatLng);
+        const rest = route.path.slice(route.activeIndex).map(toLatLng);
+        const geometries = [];
+        if (done.length >= 2) geometries.push({ id: 'done', styleId: 'done', paths: done });
+        if (rest.length >= 2) geometries.push({ id: 'rest', styleId: 'rest', paths: rest });
+        new TMap.MultiPolyline({
+          map: map,
+          styles: {
+            done: new TMap.PolylineStyle({ color: '#2e9e66', width: 5, borderWidth: 0, lineCap: 'round', showArrow: false }),
+            rest: new TMap.PolylineStyle({ color: '#94a39c', width: 4, borderWidth: 0, lineCap: 'round', dashArray: [10, 8], showArrow: false })
+          },
+          geometries: geometries
+        });
+        const styles = {};
+        const nodeGeos = route.nodes.map((n, i) => {
           const color = n.state === 'done' ? '#2e9e66' : n.state === 'current' ? '#e07a3f' : '#94a39c';
           const glyph = i === 0 ? '仓' : i === route.nodes.length - 1 ? '收' : (n.state === 'current' ? '●' : '·');
-          map.add(new AMap.Marker({ position: n.coord, offset: new AMap.Pixel(-14, -14), icon: mapMarkerUrl(color, glyph), title: n.label }));
+          const sid = 'node-' + i;
+          styles[sid] = new TMap.MarkerStyle({ width: 28, height: 28, anchor: { x: 14, y: 14 }, src: mapMarkerUrl(color, glyph) });
+          return { id: sid, styleId: sid, position: toLatLng(n.coord) };
         });
-        map.setFitView(null, false, [40, 40, 40, 40]);
-        setMode('高德地图 · GCJ-02 站点路线示意' + parcelTag);
+        new TMap.MultiMarker({ map: map, styles: styles, geometries: nodeGeos });
+        const all = route.path.map(toLatLng);
+        const lats = all.map(p => p.lat), lngs = all.map(p => p.lng);
+        map.fitBounds(
+          new TMap.LatLngBounds(
+            new TMap.LatLng(Math.min.apply(null, lats), Math.min.apply(null, lngs)),
+            new TMap.LatLng(Math.max.apply(null, lats), Math.max.apply(null, lngs))
+          ),
+          { padding: 40 }
+        );
+        setMode('腾讯地图 · GCJ-02 站点路线示意' + parcelTag);
       } catch (e) {
         state.mapInstance = null;
         renderRouteSvg(route, parcelTag, setMode);
@@ -1334,7 +1346,7 @@
       (done.length >= 2 ? '<path d="' + toLine(done) + '" fill="none" stroke="#2e9e66" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>' : '') +
       (rest.length >= 2 ? '<path d="' + toLine(rest) + '" fill="none" stroke="#94a39c" stroke-width="3" stroke-dasharray="6 6" stroke-linecap="round" stroke-linejoin="round"/>' : '') +
       dots + '</svg>';
-    setMode('站点路线示意图 · 配置高德 Key 后显示真实底图' + parcelTag);
+    setMode('站点路线示意图 · 配置腾讯地图 Key 后显示真实底图' + parcelTag);
   }
 
   /** 订单详情弹窗：完整状态、价格明细、支付/配送/售后/退款进度 */
@@ -1371,14 +1383,14 @@
             (sh.points && sh.points.used ? '<p>积分抵扣：' + sh.points.used + ' 分 −' + money(sh.points.discount) + '</p>' : '') +
             '</div>' : '') +
           (sh.payment ? '<div class="mk-detail-sec"><h4>支付信息</h4><p>' + esc(sh.payment.method_name) + ' · ' + esc(sh.payment.pay_no) +
-            ' · ' + money(sh.payment.amount) + '（演示支付）</p>' +
+            ' · ' + money(sh.payment.amount) + '（站内结算）</p>' +
             (sh.payment.installment ? '<p>' + esc(sh.payment.installment.label) + ' · 每期 ' + money(sh.payment.installment.perMonth) + '</p>' : '') +
             '<p>下单时间：' + esc(o.created_at ? new Date(o.created_at).toLocaleString('zh-CN') : '') + '</p></div>' : '') +
           (as ? '<div class="mk-detail-sec"><h4>售后进度 · ' + esc(as.type_name) + '</h4><p>' + esc(as.reason) + ' · 申请金额 ' + money(as.amount) + '</p>' +
             '<div class="mk-timeline">' + (as.timeline || []).map(ev =>
               '<div class="mk-tl-item"><span class="mk-tl-dot"></span><div><b>' + esc(ev.title) + '</b>' +
               '<small>' + esc(L.formatDate ? L.formatDate(ev.time) : ev.time) + '</small></div></div>').join('') + '</div></div>' : '') +
-          (rf ? '<div class="mk-detail-sec"><h4>退款记录</h4><p>' + money(rf.amount) + ' · ' + esc(rf.method) + '（演示）' +
+          (rf ? '<div class="mk-detail-sec"><h4>退款记录</h4><p>' + money(rf.amount) + ' · ' + esc(rf.method) + '）' +
             (rf.reason ? ' · ' + esc(rf.reason) : '') + '</p></div>' : '') +
           '<div class="mk-order-actions">' + orderActionsHTML(o, meta).replace(/class="mk-order-actions"/, '') + '</div>' +
         '</div>' +
@@ -1411,8 +1423,8 @@
               '<div><b>' + esc(ev.title) + '</b><p>' + esc(ev.desc || '') + '</p>' +
               '<small>' + esc(L.formatDate ? L.formatDate(ev.time) : ev.time) + '</small></div></div>').join('') + '</div>' +
             (as.status === 'processing' ? '<div class="mk-order-actions">' +
-              '<button type="button" class="mk-oa primary" id="mkAsApprove">同意售后（演示）</button>' +
-              '<button type="button" class="mk-oa" id="mkAsReject">驳回（演示）</button>' +
+              '<button type="button" class="mk-oa primary" id="mkAsApprove">同意售后</button>' +
+              '<button type="button" class="mk-oa" id="mkAsReject">驳回申请</button>' +
               '<button type="button" class="mk-oa" id="mkAsCancel">撤回申请</button></div>' : '') +
           '</div>' +
         '</div>'
@@ -1426,7 +1438,7 @@
             await M.resolveAftersale(o.order_no, action);
             state.ordersLoaded = false; await loadOrders(true);
             closeOverlay();
-            toast(action === 'approve' ? '售后已同意，退款已原路退回（演示）' : action === 'reject' ? '售后申请已驳回' : '售后申请已撤回');
+            toast(action === 'approve' ? '售后已同意，退款已原路退回' : action === 'reject' ? '售后申请已驳回' : '售后申请已撤回');
           } catch (e) { toast(e && e.message || '操作失败'); }
         });
       };
@@ -1445,7 +1457,7 @@
         '<div class="mk-panel-head"><h3>申请售后</h3><button type="button" class="mk-close" data-close>✕</button></div>' +
         '<form class="mk-form mk-aftersale-body" id="mkAftersaleForm">' +
           '<div class="mk-pay-meta"><div><span>订单号</span><b>' + esc(o.order_no) + '</b></div>' +
-            '<div><span>实付</span><b>' + money(o.total) + '（演示支付）</b></div></div>' +
+            '<div><span>实付</span><b>' + money(o.total) + '（站内结算）</b></div></div>' +
           '<div class="mk-pay-title">售后类型</div>' +
           '<div class="mk-as-types">' + types.map((t, i) =>
             '<button type="button" class="mk-as-type' + (i === 0 ? ' active' : '') + '" data-as-type="' + t.key + '">' +
@@ -1641,6 +1653,7 @@
     openOrders: () => switchSideTab('orders'),
     openCart: () => switchSideTab('cart'),
     reload: () => loadProducts(true),
+    reloadOrders: () => loadOrders(true),
     openCheckout, openTracking, openOrderDetail, openAftersale, openAddressManager,
     openCouponCenter, renderLogisticsMap, renderRouteSvg, setCartAll, removeSelectedCart, loadCoupons
   };

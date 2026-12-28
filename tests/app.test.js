@@ -223,11 +223,12 @@ describe('配图与仪表盘', () => {
     assert.ok(t.validateImageFile({ name: 'a.exe', type: 'application/octet-stream', size: 1024 }));
   });
 
-  test('离线兜底可把本地种子动态转换为社区同构数据', () => {
+  test('离线兜底可把统一社区本地动态转换为同构数据', () => {
     const t = internals().__test;
     const rows = t.buildOfflineFeedRows();
-    assert.ok(rows.some(r => r.board === 'food' && r.text));
-    assert.ok(rows.some(r => r.board === 'sport' && r.text));
+    assert.ok(rows.length > 0);
+    assert.ok(rows.some(r => r.board === 'community' && r.category === '饮食' && r.text));
+    assert.ok(rows.some(r => r.board === 'community' && r.category === '运动' && r.text));
     assert.ok(rows.every(r => r.offline === true && String(r.id).indexOf('offline-') === 0));
   });
 

@@ -49,10 +49,8 @@
     return n || '本地用户';
   }
 
-  function db() {
-    const c = global.BalanceCommunityCloud && global.BalanceCommunityCloud.client();
-    return c && c.database ? c.database : null;
-  }
+  // 已退役的云数据库：统一改为本机目录 + BalanceBackend 后端共享，不再发起云 DB 请求
+  function db() { return null; }
   function auth() { return global.BalanceCommunityCloud; }
   function unwrap(res) {
     if (res && res.error) throw res.error;
@@ -116,27 +114,7 @@
 
     /** 查询商品：支持分类/关键词/排序，前端做内存筛选，数据量小无需多次往返 */
     async listProducts() {
-      const d = db();
-      if (!d) throw new Error('云组件未就绪');
-      const res = unwrap(await d.from(T.products).select('*').order('sort', { ascending: true }).limit(500));
-      return (res.data || []).map(p => ({
-        id: p.id,
-        name: p.name,
-        category: p.category,
-        price: num(p.price),
-        originalPrice: p.original_price == null ? null : num(p.original_price),
-        stock: num(p.stock),
-        sales: num(p.sales),
-        rating: num(p.rating),
-        reviewCount: num(p.review_count),
-        description: p.description || '',
-        image: p.image || '',
-        tags: p.tags ? String(p.tags).split(/\s+/).filter(Boolean) : [],
-        badge: p.badge || '',
-        featured: !!p.featured,
-        discount: p.original_price && num(p.original_price) > 0
-          ? Math.round((1 - num(p.price) / num(p.original_price)) * 100) : 0
-      }));
+      return this.localProducts();
     },
 
     /** 内置演示商品（云端目录不可用时的本地兜底，返回副本防误改） */
@@ -250,6 +228,8 @@
         const orders = localRead(LK.orders, []);
         orders.unshift(order);
         localWrite(LK.orders, orders.slice(0, 200));
+        const B = global.BalanceBackend;
+        if (B && B.syncOrder) B.syncOrder('create', order).catch(() => {});
         await this.clearCart(settledIds);
         return normalizeOrder(order);
       }
@@ -427,6 +407,24 @@
         this._adjustPoints(num(p.used) - num(p.earned));
       } else {
         order.shipping.tracking = L.buildTracking ? L.buildTracking(order, target) : null;
+        // 管理员发货：用实际承运公司/运单号覆盖系统生成的示例单号
+        if (target === 'shipped' && order.shipping.tracking) {
+          const t = order.shipping.tracking;
+          if (data && data.carrier) t.carrier = String(data.carrier).trim();
+          if (data && data.trackingNo) {
+            const no = String(data.trackingNo).trim();
+            t.tracking_no = no;
+            if (Array.isArray(t.parcels) && t.parcels.length) {
+              t.parcels[0].tracking_no = no;
+              if (data.carrier) t.parcels[0].carrier = String(data.carrier).trim();
+            }
+            if (Array.isArray(t.route)) t.route.forEach(seg => {
+              if (seg && data.carrier && seg.carrier) seg.carrier = String(data.carrier).trim();
+              if (seg && seg.no) seg.no = no;
+            });
+          }
+          t.manual = !!(data && (data.carrier || data.trackingNo));
+        }
         if (target === 'completed') {
           order.shipping.signed_at = now;
           order.completed_at = now;
@@ -555,6 +553,8 @@
         const i = list.findIndex(o => String(o.order_no) === String(order.order_no));
         if (i >= 0) list[i] = Object.assign({}, list[i], { status: order.status, shipping: order.shipping });
         localWrite(LK.orders, list);
+        const B = global.BalanceBackend;
+        if (B && B.syncOrder && i >= 0) B.syncOrder('update', list[i]).catch(() => {});
         return;
       }
       const d = db();

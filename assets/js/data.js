@@ -258,81 +258,63 @@
     { id: 'e30', name: '墙天使', type: '力量', level: '低', met: 3.0, desc: '靠墙改善圆肩与背部姿态', equip: '无需器械', parts: ['back', 'shoulders'], sets: '3 组 × 12 次', tip: '后脑、上背贴墙，手臂沿墙缓慢上下滑动。' }
   ];
 
-  // ---------- 社区示例动态 ----------
+  // ---------- 社区示例动态（饮食与运动统一为同一社区，以 category 区分） ----------
   const SEED_POSTS = [
-    { id: 'p1', author: '小林', avatar: '林', goal: '减脂', text: '周末的轻食碗：香煎鸡胸 + 藜麦 + 西兰花，颜色好看又顶饱！ #今日轻食 #减脂餐', emoji: '🥗', image_path: 'local:food-salad-bowl.jpg', likes: 128, time: '2 小时前', kcal: 420, stats: { title: '香煎鸡胸藜麦轻食碗，好吃到不想点外卖', tags: ['今日轻食', '减脂餐'], kcal: 420 } },
-    { id: 'p2', author: 'Amy', avatar: 'A', goal: '增肌', text: '增肌期也要好好吃，香煎牛排配时蔬和坚果，蛋白质拉满 🥩 #增肌餐 #高蛋白', emoji: '🍣', image_path: 'local:food-grilled.jpg', likes: 96, time: '5 小时前', kcal: 610, stats: { title: '增肌期的高蛋白晚餐，这样吃更有力气', tags: ['增肌餐', '高蛋白'], kcal: 610 } },
-    { id: 'p3', author: '大熊', avatar: '熊', goal: '减脂', text: '坚持第 30 天！今天的早餐：水波蛋牛油果全麦吐司，简单又好吃。 #坚持日记 #减脂早餐', emoji: '🍳', image_path: 'local:food-breakfast.jpg', likes: 215, time: '昨天', kcal: 320, stats: { title: '坚持第 30 天：水波蛋牛油果吐司', tags: ['坚持日记', '减脂早餐'], kcal: 320 } },
-    { id: 'p4', author: 'Nina', avatar: 'N', goal: '塑形', text: '牛油果鹰嘴豆彩虹碗，优质脂肪 + 膳食纤维，下午都不饿～ #轻食碗 #塑形', emoji: '🥑', image_path: 'local:food-veggie-bowl.jpg', likes: 74, time: '昨天', kcal: 380, stats: { title: '牛油果鹰嘴豆彩虹碗，颜色一整个治愈', tags: ['轻食碗', '塑形'], kcal: 380 } },
-    { id: 'p5', author: '小满', avatar: '满', goal: '减脂', text: '一人食早午餐：溏心蛋、羽衣甘蓝和牛油果，15 分钟搞定，低卡又满足。 #减脂早餐 #一人食', emoji: '🥗', image_path: 'local:food-balanced-meal.jpg', likes: 162, time: '2 天前', kcal: 355, stats: { title: '15 分钟低卡早午餐，溏心蛋配羽衣甘蓝', tags: ['减脂早餐', '一人食'], kcal: 355 } },
-    { id: 'p6', author: '阿柚', avatar: '柚', goal: '塑形', text: '周日备餐日｜把一周的蔬菜洗切分装好，工作日带饭再也不慌了 🥦 #备餐 #健康饮食', emoji: '🥦', image_path: 'local:food-healthy-plate.jpg', likes: 243, time: '3 天前', kcal: 390, stats: { title: '周日备餐：一周蔬菜分装，工作日带饭不翻车', tags: ['备餐', '健康饮食'], kcal: 390 } },
-    { id: 'p7', author: '林间', avatar: '林', goal: '减脂', text: '柠檬虾仁香料饭，用糙米代替白米，香气足又不升糖太快 🍋 #减脂餐 #高蛋白', emoji: '🍤', image_path: 'local:food-yogurt-bowl.jpg', likes: 87, time: '4 天前', kcal: 465, stats: { title: '柠檬虾仁糙米饭，减脂期也能吃得有仪式感', tags: ['减脂餐', '高蛋白'], kcal: 465 } },
-    { id: 'p8', author: '夏夏', avatar: '夏', goal: '增肌', text: '训练后的恢复餐：香煎牛肉 + 大量绿叶菜，补蛋白也补铁 💪 #增肌餐 #训练后', emoji: '🥩', image_path: 'local:food-grilled.jpg', likes: 118, time: '5 天前', kcal: 540, stats: { title: '训练后怎么吃？一份补蛋白又补铁的恢复餐', tags: ['增肌餐', '训练后'], kcal: 540 } }
-  ];
-
-  // ---------- 运动社区 ----------
-  const SPORT_CATEGORIES = {
-    help: { label: '求助', icon: '🙋', desc: '遇到运动问题？问问大家' },
-    tip: { label: '心得', icon: '💡', desc: '分享你的运动小技巧' },
-    share: { label: '打卡分享', icon: '🏃', desc: '晒出今天的运动记录' }
-  };
-
-  const SEED_SPORT_POSTS = [
+    { id: 'p1', author: '小林', avatar: '林', category: '饮食', goal: '减脂', text: '周末的轻食碗：香煎鸡胸 + 藜麦 + 西兰花，颜色好看又顶饱！ #今日轻食 #减脂餐', emoji: '🥗', likes: 128, time: '2 小时前', kcal: 420, stats: { title: '香煎鸡胸藜麦轻食碗，好吃到不想点外卖', tags: ['今日轻食', '减脂餐'], kcal: 420 } },
+    { id: 'p2', author: 'Amy', avatar: 'A', category: '饮食', goal: '增肌', text: '增肌期也要好好吃，香煎牛排配时蔬和坚果，蛋白质拉满 🥩 #增肌餐 #高蛋白', emoji: '🍣', likes: 96, time: '5 小时前', kcal: 610, stats: { title: '增肌期的高蛋白晚餐，这样吃更有力气', tags: ['增肌餐', '高蛋白'], kcal: 610 } },
+    { id: 'p3', author: '大熊', avatar: '熊', category: '饮食', goal: '减脂', text: '坚持第 30 天！今天的早餐：水波蛋牛油果全麦吐司，简单又好吃。 #坚持日记 #减脂早餐', emoji: '🍳', likes: 215, time: '昨天', kcal: 320, stats: { title: '坚持第 30 天：水波蛋牛油果吐司', tags: ['坚持日记', '减脂早餐'], kcal: 320 } },
+    { id: 'p4', author: 'Nina', avatar: 'N', category: '饮食', goal: '塑形', text: '牛油果鹰嘴豆彩虹碗，优质脂肪 + 膳食纤维，下午都不饿～ #轻食碗 #塑形', emoji: '🥑', likes: 74, time: '昨天', kcal: 380, stats: { title: '牛油果鹰嘴豆彩虹碗，颜色一整个治愈', tags: ['轻食碗', '塑形'], kcal: 380 } },
+    { id: 'p5', author: '小满', avatar: '满', category: '饮食', goal: '减脂', text: '一人食早午餐：溏心蛋、羽衣甘蓝和牛油果，15 分钟搞定，低卡又满足。 #减脂早餐 #一人食', emoji: '🥗', likes: 162, time: '2 天前', kcal: 355, stats: { title: '15 分钟低卡早午餐，溏心蛋配羽衣甘蓝', tags: ['减脂早餐', '一人食'], kcal: 355 } },
+    { id: 'p6', author: '阿柚', avatar: '柚', category: '饮食', goal: '塑形', text: '周日备餐日｜把一周的蔬菜洗切分装好，工作日带饭再也不慌了 🥦 #备餐 #健康饮食', emoji: '🥦', likes: 243, time: '3 天前', kcal: 390, stats: { title: '周日备餐：一周蔬菜分装，工作日带饭不翻车', tags: ['备餐', '健康饮食'], kcal: 390 } },
+    { id: 'p7', author: '林间', avatar: '林', category: '饮食', goal: '减脂', text: '柠檬虾仁香料饭，用糙米代替白米，香气足又不升糖太快 🍋 #减脂餐 #高蛋白', emoji: '🍤', likes: 87, time: '4 天前', kcal: 465, stats: { title: '柠檬虾仁糙米饭，减脂期也能吃得有仪式感', tags: ['减脂餐', '高蛋白'], kcal: 465 } },
+    { id: 'p8', author: '夏夏', avatar: '夏', category: '饮食', goal: '增肌', text: '训练后的恢复餐：香煎牛肉 + 大量绿叶菜，补蛋白也补铁 💪 #增肌餐 #训练后', emoji: '🥩', likes: 118, time: '5 天前', kcal: 540, stats: { title: '训练后怎么吃？一份补蛋白又补铁的恢复餐', tags: ['增肌餐', '训练后'], kcal: 540 } },
     {
-      id: 's1', author: '阿哲', avatar: '哲', category: 'help', sport: '跑步',
+      id: 's1', author: '阿哲', avatar: '哲', category: '运动', sport: '跑步',
       text: '刚开始慢跑两周，跑 3 公里左右膝盖外侧就会有点酸，是鞋子问题还是姿势问题？有没有类似经历的伙伴？ #跑步答疑 #新手跑者',
-      image_path: 'local:sport/morning-run.jpg',
       stats: { title: '慢跑两周膝盖外侧酸，是鞋子还是跑姿的问题？', tags: ['跑步答疑', '新手跑者'] },
       likes: 24, time: '1 小时前', liked: false,
       comments: [{ author: 'Nina', text: '我以前也是，后来把步频提高、步幅缩小就缓解很多，可以试试 180 步/分左右。', time: '40 分钟前' }]
     },
     {
-      id: 's2', author: '小雨', avatar: '雨', category: 'tip', sport: '骑行',
+      id: 's2', author: '小雨', avatar: '雨', category: '运动', sport: '骑行',
       text: '通勤骑行的小心得：把导航提前设好再出发，路上不要临时操作手机；坡度大的路段保持踏频比猛踩更省力。 #骑行心得 #通勤运动',
-      image_path: 'local:sport/cycling.jpg',
       stats: { title: '通勤骑行 45 分钟，几个让膝盖更轻松的小技巧', tags: ['骑行心得', '通勤运动'], minutes: 45, distance: 12.6, kcal: 320 },
       likes: 58, time: '3 小时前', liked: false, comments: []
     },
     {
-      id: 's3', author: '大熊', avatar: '熊', category: 'share', sport: '慢走',
+      id: 's3', author: '大熊', avatar: '熊', category: '运动', sport: '慢走',
       text: '午休绕园区快走一圈，出点汗下午精神好多了，坚持第 12 天！ #坚持打卡 #午休运动',
-      image_path: 'local:sport/morning-run.jpg',
       stats: { title: '午休快走 3.1 km，坚持第 12 天啦', tags: ['坚持打卡', '午休运动'], minutes: 32, distance: 3.1, kcal: 146 },
       likes: 91, time: '昨天', liked: false, comments: []
     },
     {
-      id: 's4', author: 'Amy', avatar: 'A', category: 'help', sport: '力量训练',
+      id: 's4', author: 'Amy', avatar: 'A', category: '运动', sport: '力量训练',
       text: '想问下力量训练和有氧放同一天练，先做哪个更合理？目标是以减脂为主。 #力量训练 #减脂答疑',
-      image_path: 'local:sport/strength.jpg',
       stats: { title: '力量 + 有氧同一天练，先做哪个更合理？', tags: ['力量训练', '减脂答疑'] },
       likes: 17, time: '昨天', liked: false,
       comments: [{ author: '阿哲', text: '一般建议先力量后有氧，体力更充沛、动作质量也更好。', time: '昨天' }]
     },
     {
-      id: 's5', author: 'Nina', avatar: 'N', category: 'share', sport: '瑜伽',
+      id: 's5', author: 'Nina', avatar: 'N', category: '运动', sport: '瑜伽',
       text: '晨起 20 分钟拉伸瑜伽，把肩颈和髋都打开，一整天都不容易累～ #晨间瑜伽 #拉伸放松',
-      image_path: 'local:sport/yoga-stretch.jpg',
       stats: { title: '晨起 20 分钟拉伸，肩颈松了一整天', tags: ['晨间瑜伽', '拉伸放松'], minutes: 20, kcal: 88 },
       likes: 136, time: '2 天前', liked: false, comments: []
     },
     {
-      id: 's6', author: '小林', avatar: '林', category: 'tip', sport: '跑步',
+      id: 's6', author: '小林', avatar: '林', category: '运动', sport: '跑步',
       text: '跑了三个月终于换了新跑鞋，上脚第一感觉是缓震更稳，长距离脚底不酸了，选鞋一定要试穿！ #跑鞋测评 #装备分享',
-      image_path: 'local:market/1.jpg',
       stats: { title: '轻风缓震跑鞋实测：跑了一个月后的真实感受', tags: ['跑鞋测评', '装备分享'] },
       likes: 78, time: '3 天前', liked: false, comments: []
     },
     {
-      id: 's7', author: '小满', avatar: '满', category: 'share', sport: '力量训练',
+      id: 's7', author: '小满', avatar: '满', category: '运动', sport: '力量训练',
       text: '垫上核心 15 分钟，全程不用器械，跟着节奏做就行，腰腹发热刚刚好 #居家训练 #核心训练',
-      image_path: 'local:market/5.jpg',
       stats: { title: '15 分钟垫上核心，零器械居家也能练到位', tags: ['居家训练', '核心训练'], minutes: 15, kcal: 112 },
       likes: 105, time: '4 天前', liked: false, comments: []
     },
     {
-      id: 's8', author: '阿柚', avatar: '柚', category: 'tip', sport: '力量训练',
+      id: 's8', author: '阿柚', avatar: '柚', category: '运动', sport: '力量训练',
       text: '练完别急着躺平，用泡沫轴滚一滚小腿和大腿前侧，第二天酸痛感真的会轻很多 #拉伸恢复 #训练后',
-      image_path: 'local:market/10.jpg',
       stats: { title: '泡沫轴放松指南：练后 5 分钟缓解酸痛', tags: ['拉伸恢复', '训练后'], minutes: 5, kcal: 24 },
       likes: 64, time: '5 天前', liked: false, comments: []
     }
@@ -393,7 +375,7 @@
 
   global.BalanceData = {
     FOODS, RECIPE_TEMPLATES, EXERCISES, BODY_PARTS, SEED_POSTS,
-    SPORT_CATEGORIES, SEED_SPORT_POSTS,
+    SEED_SPORT_POSTS: SEED_POSTS.filter(p => p.category === '运动'),
     HEALTH_RULES, ALLERGEN_RULES, ROLES
   };
 })(window);

@@ -1,37 +1,34 @@
 /**
- * balance · 社区论坛纯逻辑层（饮食社区 / 运动社区共用）
- * 无 DOM / 无存储副作用：帖子元数据解析、话题统计、热度排序、搜索筛选、
- * 楼中楼评论解析与分页。旧帖子（无标题 / 无话题标签 / 无 stats）自动兼容。
- *
- * 约定：新字段优先放在 stats 元数据中（云端 community_feed.stats 为 jsonb），
- * 正文仍保持纯文本，避免改动云端表结构或破坏既有数据。
+ * balance · 统一社区纯逻辑层
+ * 无 DOM / 无存储副作用：饮食与运动共用同一社区，帖子以 category（饮食 / 运动）区分；
+ * 负责元数据解析、话题统计、热度排序、搜索筛选、楼中楼评论解析与分页。
+ * 旧帖子的分类、无标题、无话题标签、无 stats 等历史格式自动归一化兼容。
  */
 (function (global) {
   'use strict';
 
+  const CATEGORIES = ['饮食', '运动'];
+  const FOOD_CATEGORIES = ['饮食', '减脂', '增肌', '塑形'];
+  const SPORT_CATEGORIES = ['运动', 'help', 'tip', 'share'];
+
   const TOPICS = {
-    food: [
+    community: [
       { key: '今日轻食', icon: '🥗', desc: '低卡又好吃的一餐' },
+      { key: '打卡分享', icon: '🏃', desc: '配速与里程晒单' },
+      { key: '经验心得', icon: '💡', desc: '少走弯路的技巧' },
+      { key: '运动答疑', icon: '🙋', desc: '姿势、伤病与装备求助' },
+      { key: '坚持日记', icon: '📅', desc: '记录每一天的进步' },
       { key: '增肌餐盘', icon: '💪', desc: '高蛋白搭配灵感' },
       { key: '减脂食谱', icon: '🔥', desc: '可复制的减脂做法' },
-      { key: '坚持日记', icon: '📅', desc: '记录每一天的进步' },
-      { key: '外食攻略', icon: '🍱', desc: '外卖与聚餐怎么吃' },
-      { key: '避坑测评', icon: '🔍', desc: '零食与代餐真实测评' }
-    ],
-    sport: [
-      { key: '运动答疑', icon: '🙋', desc: '姿势、伤病与装备求助' },
-      { key: '经验心得', icon: '💡', desc: '少走弯路的技巧' },
-      { key: '打卡分享', icon: '🏃', desc: '配速与里程晒单' },
       { key: '力量训练', icon: '🏋️', desc: '增肌与塑形计划' },
       { key: '拉伸恢复', icon: '🧘', desc: '放松与恢复' },
-      { key: '坚持挑战', icon: '🔥', desc: '21 天打卡挑战' }
+      { key: '外食攻略', icon: '🍱', desc: '外卖与聚餐怎么吃' }
     ]
   };
 
   const CATEGORY_LABELS = {
-    help: '🙋 求助',
-    tip: '💡 心得',
-    share: '🏃 打卡分享'
+    '饮食': '🥗 饮食',
+    '运动': '🏃 运动'
   };
 
   const CATEGORY_TO_TOPIC = {
@@ -39,6 +36,13 @@
     tip: '经验心得',
     share: '打卡分享'
   };
+
+  function normalizeCategory(cat, p) {
+    const c = String(cat || '').trim();
+    if (SPORT_CATEGORIES.indexOf(c) >= 0 || String((p || {}).board || '') === 'sport' || (p || {}).sport) return '运动';
+    if (FOOD_CATEGORIES.indexOf(c) >= 0) return '饮食';
+    return '饮食';
+  }
 
   const PAGE_SIZE = 12;
   const FEATURED_LIKES = 80;
@@ -94,12 +98,27 @@
     return clip(sentence.replace(/^[\s📷🥗🍽️🏃💪🔥💡🙋]+/, ''), 26) || '分享一条动态';
   }
 
-  /** 把 app.feedRows / 云端行统一成论坛帖子对象 */
+  /** 从相对时间文案还原排序时间，保证「最新发布」顺序自然 */
+  function timeToMs(text) {
+    const s = String(text || '').trim();
+    const now = Date.now();
+    if (!s || s === '刚刚') return s === '刚刚' ? now : 0;
+    let m = s.match(/(\d+)\s*分钟前/);
+    if (m) return now - num(m[1]) * 60000;
+    m = s.match(/(\d+)\s*小时前/);
+    if (m) return now - num(m[1]) * 3600000;
+    if (s === '昨天') return now - 86400000;
+    m = s.match(/(\d+)\s*天前/);
+    if (m) return now - num(m[1]) * 86400000;
+    return 0;
+  }
+
+  /** 把 app.feedRows / 统一社区行转换成帖子对象 */
   function parsePost(raw, board) {
     const p = raw || {};
     const stats = p.stats && typeof p.stats === 'object' ? p.stats : {};
     const text = String(p.text || '');
-    const category = String(p.category || (board === 'food' ? '减脂' : 'share'));
+    const category = normalizeCategory(p.category, p);
     const tags = extractTags(text, stats);
     if (!tags.length) {
       const fallback = CATEGORY_TO_TOPIC[category] || category;
@@ -111,14 +130,14 @@
     const likes = num(p.likes);
     const saves = num(p.saves);
     const shares = num(p.shares);
-    const createdMs = Date.parse(p.created_at || '');
+    const createdMs = Date.parse(p.created_at || '') || timeToMs(p.time);
     const boost = num(stats.hot_boost);
     const hot = Math.max(0, Math.round(likes * 2 + comments.length * 5 + saves * 3 + shares * 6 + boost));
     return {
       id: String(p.id || ''),
       rawId: String(p.rawId != null ? p.rawId : String(p.id || '').replace(/^offline-/, '')),
       offline: !!p.offline,
-      board: board || p.board || 'food',
+      board: 'community',
       author: String(p.author || p.owner_name || 'balance 用户'),
       own: !!p.own,
       title: title,
@@ -169,9 +188,9 @@
   }
 
   /** 计算话题榜：含内置话题与用户自定义话题，按帖子数 + 热度排序 */
-  function topicStats(posts, board) {
+  function topicStats(posts) {
     const map = {};
-    (TOPICS[board] || []).forEach(t => { map[t.key] = { key: t.key, icon: t.icon, desc: t.desc, count: 0, heat: 0, builtin: true }; });
+    TOPICS.community.forEach(t => { map[t.key] = { key: t.key, icon: t.icon, desc: t.desc, count: 0, heat: 0, builtin: true }; });
     (posts || []).forEach(p => {
       const tags = Array.isArray(p.tags) && p.tags.length ? p.tags : (p.category ? [p.category] : []);
       tags.forEach(tag => {
@@ -251,8 +270,9 @@
   }
 
   const Forum = {
-    TOPICS, CATEGORY_LABELS, CATEGORY_TO_TOPIC, PAGE_SIZE, FEATURED_LIKES,
-    num, clip, extractTags, stripMeta, deriveTitle, parsePost,
+    CATEGORIES, TOPICS, CATEGORY_LABELS, CATEGORY_TO_TOPIC, normalizeCategory,
+    PAGE_SIZE, FEATURED_LIKES,
+    num, clip, extractTags, stripMeta, deriveTitle, timeToMs, parsePost,
     hotScore, parseComment, formatReplyText, topicStats, topPosts,
     communityStats, matchQuery, filterPosts, paginate
   };

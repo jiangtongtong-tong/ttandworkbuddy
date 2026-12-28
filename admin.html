@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="balance 管理台：账号管理、言论举报处理、货物进度与操作日志。" />
+  <title>balance · 管理台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%231d1d1f'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle' fill='white' font-family='Arial'%3Eb%3C/text%3E%3C/svg%3E" />
+  <script src="assets/js/session-guard.js"></script>
+  <link rel="stylesheet" href="assets/css/style.css" />
+  <link rel="stylesheet" href="assets/css/admin.css" />
+  <script>
+    (function () {
+      try {
+        var t = JSON.parse(localStorage.getItem('balance_theme') || 'null');
+        var mode = t === 'dark' || t === 'light' ? t : 'system';
+        var dark = mode === 'dark' || (mode === 'system' && window.matchMedia &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme-mode', mode);
+      } catch (e) {}
+    })();
+  </script>
+  <!-- 管理台独立守卫：仅管理员可进入；普通用户回健康管理首页 -->
+  <script>
+    (function () {
+      try {
+        var s = JSON.parse(localStorage.getItem('balance_session') || 'null');
+        if (!s || !s.name) { location.replace('login.html' + location.search); return; }
+        if (s.role !== 'admin') { location.replace('index.html' + location.search); }
+      } catch (e) { location.replace('login.html' + location.search); }
+    })();
+  </script>
+</head>
+<body class="adm-page">
+  <div class="adm-layout" id="admLayout">
+    <aside class="adm-sidebar" id="admSidebar">
+      <div class="adm-brand">
+        <a href="#overview" class="adm-logo" data-module="overview">balance<span class="brand-dot">.</span></a>
+        <span class="adm-brand-tag">管理台</span>
+      </div>
+      <p class="adm-side-caption">平台治理 · 与用户端共用同一数据源</p>
+
+      <nav class="adm-nav" aria-label="管理模块">
+        <button type="button" class="adm-nav-item active" data-module="overview">
+          <span class="adm-ico">◈</span><span>工作台总览</span>
+        </button>
+        <button type="button" class="adm-nav-item" data-module="accounts">
+          <span class="adm-ico">◎</span><span>账号管理</span><em id="admBadgeAccounts" hidden></em>
+        </button>
+        <button type="button" class="adm-nav-item" data-module="reports">
+          <span class="adm-ico">⚑</span><span>言论举报处理</span><em id="admBadgeReports" hidden></em>
+        </button>
+        <button type="button" class="adm-nav-item" data-module="logistics">
+          <span class="adm-ico">▣</span><span>货物进度</span><em id="admBadgeLogistics" hidden></em>
+        </button>
+        <button type="button" class="adm-nav-item" data-module="audit">
+          <span class="adm-ico">≡</span><span>操作日志</span>
+        </button>
+      </nav>
+
+      <div class="adm-side-foot">
+        <div class="adm-side-note"><b>安全基线</b><br />密码 scrypt + 随机盐单向加密，管理员不可查看明文；所有治理操作写入审计日志。</div>
+        <div class="adm-side-note"><b>实时联动</b><br />用户举报、社区发言与集市订单写入共享后端后，本台自动同步；下架账号会即时失效其会话。</div>
+      </div>
+    </aside>
+
+    <div class="adm-body">
+      <header class="adm-topbar">
+        <div class="adm-top-left">
+          <button type="button" class="adm-menu-btn" id="admMenuBtn" aria-label="展开菜单">☰</button>
+          <div>
+            <div class="adm-crumb">balance 管理台 / <span id="admCrumb">工作台总览</span></div>
+            <h1 id="admTitle">工作台总览</h1>
+          </div>
+        </div>
+        <div class="adm-top-right">
+          <span class="adm-sync-status"><i class="adm-live-dot"></i><span id="admSyncText">连接中…</span></span>
+          <button type="button" class="adm-btn ghost" id="admSyncBtn">↻ 立即同步</button>
+          <span class="adm-who" id="admWho">管理员</span>
+          <button type="button" class="adm-btn ghost" id="admLogoutBtn">退出</button>
+        </div>
+      </header>
+
+      <main class="adm-content" id="admContent">
+        <div class="adm-loading">正在加载管理数据…</div>
+      </main>
+    </div>
+  </div>
+
+  <div class="adm-overlay" id="admSideMask" hidden></div>
+  <div class="adm-toast-wrap" id="admToastWrap" aria-live="polite"></div>
+  <div class="adm-modal-wrap" id="admModal" hidden></div>
+
+  <script src="assets/js/backend-client.js"></script>
+  <script src="assets/js/store.js"></script>
+  <script src="assets/js/admin-console.js"></script>
+</body>
+</html>

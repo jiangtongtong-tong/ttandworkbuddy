@@ -145,24 +145,24 @@ test('页面：饮水卡与周报渲染包含真实数值', () => {
   assert.match(doc.querySelector('#reportInsights').innerHTML, /1 天/);
 });
 
-test('页面：收藏与购物清单可渲染并转义名称', () => {
+test('页面：购物清单可渲染并转义食材名称，不再展示收藏模块', () => {
   const { ctx, S, App } = setup();
-  S.toggleFavorite({ meal: '午餐', name: '<script>x</script>', kcal: 500, items: [{ food: '鸡蛋', grams: 50 }] });
   S.addShoppingItems([{ items: [{ food: '牛奶', grams: 250 }] }]);
   App.renderWellness();
   const doc = ctx.document;
-  assert.match(doc.querySelector('#favoriteCount').textContent, /1 道菜/);
-  assert.doesNotMatch(doc.querySelector('#favoriteList').innerHTML, /<script>/);
-  assert.match(doc.querySelector('#favoriteList').innerHTML, /加入清单/);
   assert.match(doc.querySelector('#shoppingList').innerHTML, /牛奶/);
+  assert.doesNotMatch(doc.querySelector('#shoppingList').innerHTML, /<script>/);
+  assert.equal(doc.querySelector('#favoriteList').innerHTML, '');
+  assert.equal(doc.querySelector('#favoriteCount').textContent, '');
 });
 
-test('菜谱卡：收藏按钮状态与当前菜单绑定', () => {
+test('菜谱卡：提供食材入清单与做过了操作，不再展示收藏按钮', () => {
   const { ctx, S, App } = setup();
   const menu = [{ meal: '早餐', name: '燕麦杯', kcal: 350, tags: [], items: [{ food: '燕麦', grams: 50 }], steps: ['拌匀'] }];
   App.renderRecipes(menu);
-  assert.match(ctx.document.querySelector('#recipeGrid').innerHTML, /☆ 收藏/);
-  S.toggleFavorite(menu[0]);
-  App.renderRecipes(menu);
-  assert.match(ctx.document.querySelector('#recipeGrid').innerHTML, /★ 已收藏/);
+  const html = ctx.document.querySelector('#recipeGrid').innerHTML;
+  assert.match(html, /食材入清单/);
+  assert.match(html, /做过了/);
+  assert.doesNotMatch(html, /☆ 收藏/);
+  assert.doesNotMatch(html, /★ 已收藏/);
 });

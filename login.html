@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="balance — 登录后继续你的健康与体重管理计划" />
+  <title>登录 · balance</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%231d1d1f'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle' fill='white' font-family='Arial'%3Eb%3C/text%3E%3C/svg%3E" />
+  <script src="assets/js/session-guard.js"></script>
+  <link rel="stylesheet" href="assets/css/style.css" />
+  <script>
+    (function () {
+      try {
+        var t = JSON.parse(localStorage.getItem('balance_theme') || 'null');
+        var mode = t === 'dark' || t === 'light' ? t : 'system';
+        var dark = mode === 'dark' || (mode === 'system' && window.matchMedia &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme-mode', mode);
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    .lg-page {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      background: var(--bg);
+    }
+
+    /* 左侧品牌区：仅 Logo 与一句标语 */
+    .lg-visual {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+      padding: 48px;
+      color: #fff;
+      background:
+        radial-gradient(620px 620px at 50% 42%, rgba(48,178,110,.22), transparent 64%),
+        linear-gradient(155deg, #17191c 0%, #20252a 52%, #14171a 100%);
+      overflow: hidden;
+    }
+    .lg-visual::after {
+      content: '';
+      position: absolute;
+      width: 460px; height: 460px;
+      left: 50%; top: 50%;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,.06);
+      box-shadow: 0 0 0 72px rgba(255,255,255,.02), 0 0 0 144px rgba(255,255,255,.012);
+      pointer-events: none;
+    }
+    .lg-logo {
+      display: inline-flex; align-items: center; gap: 13px;
+      font-size: 30px; font-weight: 700; letter-spacing: -.045em;
+      position: relative; z-index: 1;
+    }
+    .lg-logo-mark {
+      width: 44px; height: 44px; border-radius: 13px;
+      display: grid; place-items: center;
+      background: linear-gradient(145deg, #43d58c, #229b5f);
+      color: #fff; font-size: 24px; font-weight: 800;
+      box-shadow: 0 10px 26px rgba(48,178,110,.32);
+    }
+    .lg-logo-dot { color: #43d58c; }
+    .lg-slogan {
+      margin: 0;
+      font-size: 17px; font-weight: 400; letter-spacing: .02em;
+      color: rgba(255,255,255,.72);
+      position: relative; z-index: 1; text-align: center;
+    }
+
+    /* 右侧表单 */
+    .lg-panel {
+      display: flex; align-items: center; justify-content: center;
+      padding: 44px 48px;
+      background: var(--bg-alt);
+    }
+    [data-theme="dark"] .lg-panel { background: #1a1b1e; }
+    .lg-card { width: min(400px, 100%); }
+    .lg-mobile-brand { display: none; }
+    .lg-tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      padding: 5px; border-radius: 13px;
+      background: rgba(120,120,128,.09); border: 1px solid var(--line);
+      margin-bottom: 28px;
+    }
+    .lg-tab {
+      padding: 10px 12px; border-radius: 9px;
+      font-size: 14px; font-weight: 600; color: var(--ink-3);
+      transition: background .2s, color .2s, box-shadow .2s;
+    }
+    .lg-tab.active { background: var(--card); color: var(--ink); box-shadow: 0 2px 10px rgba(0,0,0,.07); }
+    .lg-head { margin-bottom: 26px; }
+    .lg-head h1 { font-size: 28px; font-weight: 700; letter-spacing: -.03em; margin-bottom: 6px; color: var(--ink); }
+    .lg-head p { font-size: 13.5px; line-height: 1.7; color: var(--ink-3); margin: 0; }
+    .lg-field { display: block; margin-bottom: 16px; }
+    .lg-field-label {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12.5px; font-weight: 600; color: var(--ink-2);
+      margin-bottom: 8px;
+    }
+    .lg-input-wrap { position: relative; }
+    .lg-input {
+      width: 100%; height: 50px;
+      padding: 0 44px 0 15px;
+      border: 1px solid var(--line-2); border-radius: 12px;
+      background: var(--card); color: var(--ink); font-size: 15px;
+      outline: none; transition: border-color .2s, box-shadow .2s;
+    }
+    .lg-input::placeholder { color: var(--ink-3); opacity: .72; }
+    .lg-input:focus { border-color: #30b26e; box-shadow: 0 0 0 4px rgba(48,178,110,.13); }
+    .lg-eye {
+      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      width: 34px; height: 34px; border-radius: 9px;
+      display: grid; place-items: center; font-size: 15px;
+      color: var(--ink-3); transition: color .2s, background .2s;
+    }
+    .lg-eye:hover { color: var(--ink); background: rgba(120,120,128,.1); }
+    .lg-error {
+      display: flex; align-items: flex-start; gap: 8px;
+      margin: 2px 0 14px; padding: 11px 13px;
+      border-radius: 10px; font-size: 13px; line-height: 1.5;
+      background: rgba(229,69,69,.09); color: #cc3b3b;
+      border: 1px solid rgba(229,69,69,.18);
+      animation: lgIn .22s ease;
+    }
+    [data-theme="dark"] .lg-error { color: #ff8f8f; }
+    .lg-error b { flex: 0 0 auto; }
+    .lg-submit {
+      width: 100%; height: 52px; margin-top: 8px;
+      border-radius: 12px; border: 0;
+      background: var(--ink); color: var(--card);
+      font-size: 15.5px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+      box-shadow: 0 10px 24px rgba(0,0,0,.13);
+      transition: transform .18s, box-shadow .18s, opacity .18s;
+    }
+    .lg-submit:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 14px 30px rgba(0,0,0,.17); }
+    .lg-submit:disabled { opacity: .62; cursor: not-allowed; }
+    .lg-submit .lg-arrow { transition: transform .2s; }
+    .lg-submit:hover:not(:disabled) .lg-arrow { transform: translateX(3px); }
+    .lg-foot {
+      margin-top: 24px; padding-top: 20px;
+      border-top: 1px solid var(--line);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      font-size: 13px; color: var(--ink-3);
+    }
+    .lg-switch { color: #229b5f; font-size: 13px; font-weight: 600; padding: 4px 2px; }
+    .lg-switch:hover { opacity: .75; }
+    [data-theme="dark"] .lg-switch { color: #69dfa5; }
+    .lg-conn {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      margin: 0 0 14px; padding: 10px 12px; border-radius: 10px;
+      font-size: 12px; background: rgba(220,68,68,.08); color: #b42929;
+    }
+    .lg-conn-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+    .lg-conn button {
+      margin-left: auto; border: 0; background: transparent; color: inherit;
+      font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline;
+    }
+    @keyframes lgIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+    @media (max-width: 900px) {
+      .lg-page { grid-template-columns: 1fr; }
+      .lg-visual { display: none; }
+      .lg-panel { padding: 32px 24px 48px; align-items: flex-start; }
+      .lg-card { padding-top: 20px; }
+      .lg-mobile-brand {
+        display: inline-flex; align-items: center; gap: 9px;
+        font-size: 21px; font-weight: 700; letter-spacing: -.04em;
+        margin-bottom: 28px; color: var(--ink);
+      }
+    }
+    @media (max-width: 420px) {
+      .lg-head h1 { font-size: 25px; }
+      .lg-panel { padding: 24px 18px 40px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="lg-page">
+    <section class="lg-visual" aria-hidden="true">
+      <div class="lg-logo">
+        <span class="lg-logo-mark">b</span>
+        <span>balance<span class="lg-logo-dot">.</span></span>
+      </div>
+      <p class="lg-slogan">吃明白，动起来，坚持得更轻松</p>
+    </section>
+
+    <section class="lg-panel">
+      <form class="lg-card" id="loginForm" novalidate>
+        <div class="lg-mobile-brand"><span class="lg-logo-mark">b</span> balance<span class="lg-logo-dot" style="color:#30b26e">.</span></div>
+
+        <div class="lg-tabs" role="tablist">
+          <button type="button" class="lg-tab active" data-auth-tab="login" id="tabLogin">登录</button>
+          <button type="button" class="lg-tab" data-auth-tab="register" id="tabRegister">注册</button>
+        </div>
+
+        <div class="lg-head">
+          <h1 id="loginTitle">欢迎回来</h1>
+          <p id="loginSub">登录 balance，继续你的健康管理计划。</p>
+        </div>
+
+        <label class="lg-field">
+          <span class="lg-field-label">用户名</span>
+          <span class="lg-input-wrap">
+            <input class="lg-input" type="text" id="loginName" placeholder="请输入用户名（1–24 位）" maxlength="24" autocomplete="username" required />
+          </span>
+        </label>
+
+        <label class="lg-field">
+          <span class="lg-field-label">密码 <span id="loginPwdHint" style="font-weight:400;color:var(--ink-3)"></span></span>
+          <span class="lg-input-wrap">
+            <input class="lg-input" type="password" id="loginPass" placeholder="请输入密码" minlength="6" autocomplete="current-password" required />
+            <button type="button" class="lg-eye" id="loginEye" aria-label="显示密码" title="显示 / 隐藏密码">👁</button>
+          </span>
+        </label>
+
+        <p class="lg-conn" id="loginConn" hidden><span class="lg-conn-dot"></span><span id="loginConnText"></span><button type="button" id="loginConnRetry">重新检测</button></p>
+        <p class="lg-error" id="loginError" hidden><b>!</b><span id="loginErrorText"></span></p>
+
+        <button type="submit" class="lg-submit" id="loginSubmit">
+          <span id="loginSubmitText">登录</span><span class="lg-arrow">→</span>
+        </button>
+
+        <div class="lg-foot">
+          <span id="loginHintText">还没有账号？</span>
+          <button type="button" class="lg-switch" id="loginToggle">注册新账号</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/backend-client.js"></script>
+  <script src="assets/js/store.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var S = window.BalanceStore;
+      var B = window.BalanceBackend;
+      var form = document.getElementById('loginForm');
+      var nameEl = document.getElementById('loginName');
+      var passEl = document.getElementById('loginPass');
+      var errEl = document.getElementById('loginError');
+      var errText = document.getElementById('loginErrorText');
+      var titleEl = document.getElementById('loginTitle');
+      var subEl = document.getElementById('loginSub');
+      var submitEl = document.getElementById('loginSubmit');
+      var submitText = document.getElementById('loginSubmitText');
+      var toggleEl = document.getElementById('loginToggle');
+      var hintEl = document.getElementById('loginHintText');
+      var pwdHint = document.getElementById('loginPwdHint');
+      var eyeEl = document.getElementById('loginEye');
+      var tabLogin = document.getElementById('tabLogin');
+      var tabRegister = document.getElementById('tabRegister');
+      var mode = 'login';
+      var busy = false;
+
+      function destFor(role) {
+        var qs = (B && B.querySuffix && B.querySuffix()) ? ('?' + B.querySuffix()) : location.search;
+        return (role === 'admin' ? 'admin.html' : 'index.html') + qs;
+      }
+      // 登录页始终要求重新登录，不自动恢复上次账号
+      if (S && S.currentUser()) { S.logout(); }
+      if (B && B.setToken) { B.setToken(''); }
+      nameEl.focus();
+
+      var connEl = document.getElementById('loginConn');
+      var connText = document.getElementById('loginConnText');
+      var connRetry = document.getElementById('loginConnRetry');
+      async function checkConn() {
+        if (!(B && B.available())) return;
+        var r = await B.health();
+        var ok = !!(r && r.ok);
+        // 连接正常时不展示任何技术状态；仅异常时给出可操作的提示
+        connEl.hidden = ok;
+        if (!ok) connText.textContent = '服务连接异常，可直接尝试登录或重新检测';
+      }
+      connRetry.addEventListener('click', checkConn);
+      checkConn();
+
+      function showError(msg) {
+        errText.textContent = msg || '';
+        errEl.hidden = !msg;
+      }
+      function setMode(next) {
+        if (busy) return;
+        mode = next;
+        showError('');
+        var isReg = mode === 'register';
+        titleEl.textContent = isReg ? '创建账号' : '欢迎回来';
+        subEl.textContent = isReg ? '注册后自动登录，开始你的健康管理。' : '登录 balance，继续你的健康管理计划。';
+        submitText.textContent = isReg ? '注册' : '登录';
+        hintEl.textContent = isReg ? '已有账号？' : '还没有账号？';
+        toggleEl.textContent = isReg ? '返回登录' : '注册新账号';
+        pwdHint.textContent = isReg ? '至少 6 位' : '';
+        passEl.setAttribute('autocomplete', isReg ? 'new-password' : 'current-password');
+        tabLogin.classList.toggle('active', !isReg);
+        tabRegister.classList.toggle('active', isReg);
+        nameEl.focus();
+      }
+      toggleEl.addEventListener('click', function () { setMode(mode === 'login' ? 'register' : 'login'); });
+      tabLogin.addEventListener('click', function () { setMode('login'); });
+      tabRegister.addEventListener('click', function () { setMode('register'); });
+      eyeEl.addEventListener('click', function () {
+        var show = passEl.type === 'password';
+        passEl.type = show ? 'text' : 'password';
+        eyeEl.textContent = show ? '🙈' : '👁';
+        eyeEl.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+      });
+      nameEl.addEventListener('input', function () { if (!errEl.hidden) showError(''); });
+      passEl.addEventListener('input', function () { if (!errEl.hidden) showError(''); });
+
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        showError('');
+        if (!S) { showError('账号组件未就绪，请刷新页面重试'); return; }
+        var name = nameEl.value.trim();
+        var pass = passEl.value;
+        var check = S.checkPassword(pass);
+        if (!check.ok) { showError(check.msg); passEl.focus(); return; }
+        var nameCheck = S.checkName(name);
+        if (!nameCheck.ok) { showError(nameCheck.msg); nameEl.focus(); return; }
+        busy = true;
+        submitEl.disabled = true;
+        submitText.textContent = mode === 'register' ? '注册中…' : '登录中…';
+        try {
+          var res;
+          if (B && B.available()) {
+            res = mode === 'register' ? await B.register(name, pass) : await B.login(name, pass);
+            if (res.ok && res.user) {
+              S.setSession(res.user.name, res.user.role);
+              // 以服务端共享数据覆盖本机缓存，避免管理员已删除/下架的发言因本机旧缓存复活
+              if (res.user.role !== 'admin') {
+                try {
+                  var st = await B.state();
+                  if (st && st.ok && !(st.posts && st.posts.length)) await B.syncLocal();
+                  var fresh = await B.state();
+                  if (fresh && fresh.ok) B.applyState(fresh);
+                } catch (e2) {}
+              }
+            }
+          } else {
+            res = mode === 'register' ? S.register(name, pass) : S.login(name, pass);
+          }
+          if (!res.ok) {
+            var code = String(res.code || '');
+            var msg = res.msg || '登录失败，请检查账号密码';
+            if (code === 'http_403' || code === 'http_404' || code === 'http_405') {
+              msg = '当前入口授权不匹配，请从完整分享链接重新打开页面后再登录';
+            }
+            showError(msg);
+            if (code === 'network' || code.indexOf('http_') === 0) checkConn();
+            return;
+          }
+          location.href = destFor(S.currentRole());
+        } catch (err) {
+          showError('登录请求失败，请检查网络后重试');
+        } finally {
+          busy = false;
+          submitEl.disabled = false;
+          submitText.textContent = mode === 'register' ? '注册' : '登录';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
