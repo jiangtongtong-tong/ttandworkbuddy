@@ -1,0 +1,59 @@
+# balance CI（已启用，零第三方依赖，不执行 npm install）
+# push 到 main / 发起 PR 时自动运行；原 .github/ci-workflow.yml 保留为模板参考。
+name: balance CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# 零第三方依赖：不执行 npm install，仅使用 GitHub Actions 自带 Node.js。
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: 语法 / 测试 / 覆盖率 / 安全
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: ['18', '20']
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: 全量 JS 语法检查
+        run: |
+          for f in $(git ls-files '*.js'); do node --check "$f"; done
+
+      - name: 前端单元测试
+        run: npm test
+
+      - name: V8 行覆盖率（阈值 50%）并生成报告文件
+        run: |
+          set -o pipefail
+          npm run test:coverage | tee coverage-report.txt
+
+      - name: 上传覆盖率报告 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage-report.txt
+
+      - name: 可选后端单元测试
+        run: npm run test:server
+
+      - name: 密钥泄露检测（工作区 + git 历史）
+        run: npm run check:secrets
+
+      - name: 四合一静态安全扫描（SAST / SCA / 密钥 / 提示词注入）
+        run: npm run security:scan
+
+      - name: 有效代码行数统计（评审口径）
+        run: npm run count:lines
