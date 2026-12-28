@@ -1,11 +1,11 @@
 {
   "tool": "balance security-scan",
   "version": "1.0.1",
-  "timestamp": "2026-12-28T09:25:46.369Z",
-  "head": "567f650228cc3817b5c2f3704b8de6a37611236c",
+  "timestamp": "2026-12-28T09:27:26.634Z",
+  "head": "c347ac2ee344163e655b6bdaad38384ccddef083",
   "scope": {
-    "trackedFiles": 176,
-    "scannedCodeFiles": 115,
+    "trackedFiles": 188,
+    "scannedCodeFiles": 116,
     "sastFiles": 108,
     "excluded": [
       "第三方打包 SDK",
@@ -39,8 +39,8 @@
         "version": "bundled",
         "source": "vendored",
         "type": "本地打包 SDK",
-        "bytes": 71897,
-        "sha256": "296ef128929a2327…"
+        "bytes": 71891,
+        "sha256": "fd82877f6c3ac983…"
       }
     ],
     "cdn": [],

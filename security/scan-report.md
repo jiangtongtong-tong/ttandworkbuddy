@@ -1,9 +1,9 @@
 # balance 安全扫描结果报告
 
 > 工具：`balance security-scan v1.0.1`（`scripts/security-scan.js`，零第三方依赖，纯静态读取）
-> 扫描时间：2026-12-28T09:25:46.369Z
-> Git HEAD：`567f650228cc3817b5c2f3704b8de6a37611236c`
-> 扫描范围：已跟踪文件 176 个，其中代码/配置/模板 115 个纳入成分与密钥核查，108 个纳入 SAST/提示词注入分析
+> 扫描时间：2026-12-28T09:27:26.634Z
+> Git HEAD：`c347ac2ee344163e655b6bdaad38384ccddef083`
+> 扫描范围：已跟踪文件 188 个，其中代码/配置/模板 116 个纳入成分与密钥核查，108 个纳入 SAST/提示词注入分析
 > 排除项：第三方打包 SDK、构建期生成的 `*-data.js`、扫描器规则脚本自身、`dist/` / `build/` / `node_modules/`
 
 ## 0. 汇总
@@ -28,7 +28,7 @@
 
 | 组件 | 版本 | 来源 | 类型 | 附加信息 |
 | --- | --- | --- | --- | --- |
-| assets/js/workbuddy-cloud-sdk.js | bundled | vendored | 本地打包 SDK | 296ef128929a2327… |
+| assets/js/workbuddy-cloud-sdk.js | bundled | vendored | 本地打包 SDK | fd82877f6c3ac983… |
 
 > 未发现告警。
 
