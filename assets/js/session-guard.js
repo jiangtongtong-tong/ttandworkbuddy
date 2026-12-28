@@ -1,22 +1,18 @@
 /**
- * 入口会话守卫：点击网址打开时不自动恢复上次登录的账号，必须先登录。
- * 仅在「本次登录成功后的同站跳转」或「当前页面刷新」时保留已登录态。
+ * 入口会话一致性守卫：不自动登录任何账号，也不因外部入口误清已登录会话。
+ * 仅清理「有本地会话但缺少后端令牌」的陈旧状态；令牌有效性由服务端 /api/me 校验。
  */
 (function () {
   'use strict';
   try {
-    var active = false;
-    try { active = sessionStorage.getItem('balance_active') === '1'; } catch (e) {}
-    var fromSite = !!document.referrer && document.referrer.indexOf(location.origin) === 0;
-    var reloaded = false;
-    try {
-      var nav = performance.getEntriesByType && performance.getEntriesByType('navigation');
-      reloaded = !!(nav && nav[0] && nav[0].type === 'reload');
-    } catch (e) {}
-    if (!active || (!fromSite && !reloaded)) {
+    var session = localStorage.getItem('balance_session');
+    var token = localStorage.getItem('balance_backend_token');
+    if (session && !token) {
+      // 旧版本地缓存或异常残留：没有服务端令牌，不能视为已登录
       localStorage.removeItem('balance_session');
-      localStorage.removeItem('balance_backend_token');
       try { sessionStorage.removeItem('balance_active'); } catch (e) {}
+    } else if (session && token) {
+      try { sessionStorage.setItem('balance_active', '1'); } catch (e) {}
     }
   } catch (e) {}
 })();

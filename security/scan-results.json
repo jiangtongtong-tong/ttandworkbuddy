@@ -1,12 +1,12 @@
 {
   "tool": "balance security-scan",
   "version": "1.0.1",
-  "timestamp": "2026-12-28T07:41:45.956Z",
-  "head": "91950dd5c659f3ade70e0a752440e1d96bd3d5d8",
+  "timestamp": "2026-12-28T07:51:46.304Z",
+  "head": "e46be99197d1c61367ebdffd2ca060d399436380",
   "scope": {
-    "trackedFiles": 171,
-    "scannedCodeFiles": 110,
-    "sastFiles": 103,
+    "trackedFiles": 172,
+    "scannedCodeFiles": 111,
+    "sastFiles": 104,
     "excluded": [
       "第三方打包 SDK",
       "构建期生成 *-data.js",

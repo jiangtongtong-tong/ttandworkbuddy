@@ -85,7 +85,7 @@
     if (!available()) return { ok: false, code: 'no_backend', msg: '后端服务不可用' };
     const opts = Object.assign({ method: 'GET', body: null }, options || {});
     const candidates = buildCandidates(path, opts, token());
-    let last = null, networkCount = 0;
+    let last = null, sawUnauthorized = false, onlyAuthOrNetwork = true;
     for (let i = 0; i < candidates.length; i++) {
       const c = candidates[i];
       let res;
@@ -97,7 +97,6 @@
           credentials: c.credentials
         });
       } catch (e) {
-        networkCount++;
         last = { ok: false, code: 'network', msg: '无法连接后端服务，请检查网络后重试', mode: c.label, url: c.url };
         continue;
       }
@@ -106,6 +105,7 @@
         data = await res.json();
       } catch (e) {
         // 网关 403/404/405/5xx 常返回 HTML；任何异常状态都继续尝试下一种连接方式
+        onlyAuthOrNetwork = false;
         last = {
           ok: false,
           code: 'http_' + res.status,
@@ -117,16 +117,24 @@
         };
         continue;
       }
-      if (res.status === 401 && data && data.code === 'unauthorized') { setToken(''); return data; }
+      // 401 不再立即中断：先尝试其余候选，避免单个入口的代理误判把有效令牌清掉
+      if (res.status === 401 && data && data.code === 'unauthorized') {
+        sawUnauthorized = true;
+        last = Object.assign({ ok: false, code: 'unauthorized', mode: c.label, url: c.url }, data);
+        continue;
+      }
       // 业务响应（含 JSON 格式的错误码）直接交给调用方处理，不再降级重试
       if (res.status >= 200 && res.status < 300) {
         return data && typeof data === 'object' ? data : { ok: false, msg: '服务返回异常' };
       }
+      onlyAuthOrNetwork = false;
       last = Object.assign({ ok: false, code: 'http_' + res.status, mode: c.label, url: c.url },
         typeof data === 'object' ? data : { msg: '后端暂时不可用（' + res.status + '）' });
       if (res.status === 405 || res.status === 404 || res.status === 403 || res.status >= 500) continue;
       return last;
     }
+    // 仅当所有候选都确认未授权（且无网关/服务异常）时，才清理本地令牌
+    if (sawUnauthorized && onlyAuthOrNetwork) setToken('');
     if (!last) last = { ok: false, code: 'network', msg: '无法连接后端服务，请稍后重试' };
     if (last.code === 'network' || String(last.code || '').indexOf('http_') === 0) {
       try {

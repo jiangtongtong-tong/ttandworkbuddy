@@ -159,7 +159,7 @@ function createContext(options = {}) {
   const sandbox = {
     console: { log() {}, warn() {}, error() {} },
     Symbol, Math, JSON, Date, Number, String, Array, Object, RegExp, Error, SyntaxError,
-    Boolean, Set, Map, Promise, Intl, isNaN, parseInt, parseFloat, encodeURIComponent, decodeURIComponent,
+    Boolean, Set, Map, Promise, Intl, URLSearchParams, isNaN, parseInt, parseFloat, encodeURIComponent, decodeURIComponent,
     setTimeout, clearTimeout, setInterval, clearInterval,
     localStorage, document,
     navigator: {
@@ -170,7 +170,7 @@ function createContext(options = {}) {
         getCurrentPosition(fn) { fn({ coords: { latitude: 39.9, longitude: 116.4 } }); }
       }
     },
-    location: { href: 'http://localhost/', origin: 'http://localhost' },
+    location: { href: 'http://localhost/', origin: 'http://localhost', protocol: 'http:', search: '' },
     fetch: options.fetch || (() => Promise.reject(new Error('fetch not stubbed'))),
     alert() {}, confirm() { return true; }, prompt() { return null; },
     scrollTo() {}, matchMedia() { return { matches: false, addListener() {} }; },
