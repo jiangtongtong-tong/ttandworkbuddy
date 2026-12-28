@@ -153,16 +153,6 @@
     .lg-switch { color: #229b5f; font-size: 13px; font-weight: 600; padding: 4px 2px; }
     .lg-switch:hover { opacity: .75; }
     [data-theme="dark"] .lg-switch { color: #69dfa5; }
-    .lg-conn {
-      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-      margin: 0 0 14px; padding: 10px 12px; border-radius: 10px;
-      font-size: 12px; background: rgba(220,68,68,.08); color: #b42929;
-    }
-    .lg-conn-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
-    .lg-conn button {
-      margin-left: auto; border: 0; background: transparent; color: inherit;
-      font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline;
-    }
     @keyframes lgIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 
     @media (max-width: 900px) {
@@ -221,7 +211,6 @@
           </span>
         </label>
 
-        <p class="lg-conn" id="loginConn" hidden><span class="lg-conn-dot"></span><span id="loginConnText"></span><button type="button" id="loginConnRetry">重新检测</button></p>
         <p class="lg-error" id="loginError" hidden><b>!</b><span id="loginErrorText"></span></p>
 
         <button type="submit" class="lg-submit" id="loginSubmit">
@@ -271,20 +260,6 @@
       if (B && B.setToken) { B.setToken(''); }
       nameEl.focus();
 
-      var connEl = document.getElementById('loginConn');
-      var connText = document.getElementById('loginConnText');
-      var connRetry = document.getElementById('loginConnRetry');
-      async function checkConn() {
-        if (!(B && B.available())) return;
-        var r = await B.health();
-        var ok = !!(r && r.ok);
-        // 连接正常时不展示任何技术状态；仅异常时给出可操作的提示
-        connEl.hidden = ok;
-        if (!ok) connText.textContent = '服务连接异常，可直接尝试登录或重新检测';
-      }
-      connRetry.addEventListener('click', checkConn);
-      checkConn();
-
       function showError(msg) {
         errText.textContent = msg || '';
         errEl.hidden = !msg;
@@ -320,7 +295,7 @@
       form.addEventListener('submit', async function (e) {
         e.preventDefault();
         showError('');
-        if (!S) { showError('账号组件未就绪，请刷新页面重试'); return; }
+        if (!S) { showError('页面加载未完成，请刷新后重试'); return; }
         var name = nameEl.value.trim();
         var pass = passEl.value;
         var check = S.checkPassword(pass);
@@ -352,16 +327,15 @@
           if (!res.ok) {
             var code = String(res.code || '');
             var msg = res.msg || '登录失败，请检查账号密码';
-            if (code === 'http_403' || code === 'http_404' || code === 'http_405') {
-              msg = '当前入口授权不匹配，请从完整分享链接重新打开页面后再登录';
+            if (code === 'network' || code === 'no_backend' || code.indexOf('http_') === 0) {
+              msg = '登录暂不可用，请稍后重试';
             }
             showError(msg);
-            if (code === 'network' || code.indexOf('http_') === 0) checkConn();
             return;
           }
           location.href = destFor(S.currentRole());
         } catch (err) {
-          showError('登录请求失败，请检查网络后重试');
+          showError('网络异常，请稍后重试');
         } finally {
           busy = false;
           submitEl.disabled = false;
