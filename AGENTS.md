@@ -18,7 +18,7 @@
 
 技术栈：原生 HTML / CSS / JavaScript（IIFE + 全局命名空间），Node 内置测试工具，WorkBuddy 云服务（LLM / Vision / DB），高德地图 JS API 2.0。
 
-当前版本：v1.10.1。功能基线以 `docs/01-需求分析.md` 为准，实际细节以代码为准；项目全貌见根目录 `README.md`，自编 AI 技能见 `skills/`，安全扫描报告见 `security/`，持续集成见 `.github/ci-workflow.yml`。内置演示账户 `demo` / `demo123456`（`demo-account.js`）可一键载入近 14 天全站连贯数据。
+当前版本：v1.10.1。功能基线以 `docs/01-需求分析.md` 为准，实际细节以代码为准；项目全貌见根目录 `README.md`，自编 AI 技能见 `skills/`，安全扫描报告见 `security/`，持续集成见 `.github/workflows/ci.yml`（已启用工作流；`.github/ci-workflow.yml` 为参考模板）。内置演示账户 `demo` / `demo123456`（`demo-account.js`）可一键载入近 14 天全站连贯数据。
 
 ## 2. 目录职责
 

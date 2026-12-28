@@ -10,7 +10,7 @@ alwaysApply: true
 
 纯静态、零构建、零运行时依赖的减脂健康管理平台。14 个页面分区：首页今日总览、专属计划、AI 菜谱、健康工具、饮食社区、运动打卡（地图轨迹）、打卡挑战中心、运动社区、运动集市、设置，以及四个进阶工具分区（食物营养图鉴、训练动作库与周期化计划、数据洞察与成就等级、周备餐与购物规划）；另有 AI 教练对话增强，以及可选的零依赖 Node 后端（`server/`）。
 
-技术栈：原生 HTML / CSS / JavaScript（IIFE + `window.BalanceXxx`）、Node 内置测试、WorkBuddy 云服务、高德地图 JS API 2.0。当前版本 v1.10.1；根目录 README 提供项目全貌，`skills/` 存放项目自编技能，`security/` 存放四合一安全扫描结果，`.github/ci-workflow.yml` 为持续集成。
+技术栈：原生 HTML / CSS / JavaScript（IIFE + `window.BalanceXxx`）、Node 内置测试、WorkBuddy 云服务、高德地图 JS API 2.0。当前版本 v1.10.1；根目录 README 提供项目全貌，`skills/` 存放项目自编技能，`security/` 存放四合一安全扫描结果，`.github/workflows/ci.yml` 为已启用的持续集成工作流。
 
 ## 必须遵守
 
