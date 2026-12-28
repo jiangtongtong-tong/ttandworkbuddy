@@ -2531,7 +2531,7 @@
         <div class="kcal-loading">
           <div class="kcal-spinner"></div>
           <p>AI 正在识别食物…</p>
-          <small>多模态大模型正在直接分析照片中的食物与份量（无需登录，成功识别后消耗 20 积分）</small>
+          <small>多模态大模型正在直接分析照片中的食物与份量</small>
         </div>`;
       try {
         const result = await recognizeWithAI(small);
@@ -2615,7 +2615,7 @@
           <div class="food-chips">
             ${foods.map((p, i) => `<div class="food-chip"><b>${esc(p.name)}</b><input type="number" class="food-g" data-i="${i}" value="${p.grams}" min="0" /><small>g</small></div>`).join('')}
           </div>
-          <p class="kcal-note">${charge ? '本次识别消耗 ' + charge.cost + ' 积分，当前可用 ' + charge.after + ' 积分。' : ''}由多模态大模型直接分析照片得出，估算仅供参考，实际热量因烹饪方式、食材差异会有浮动。调整克数可获得更贴近的结果。</p>
+          <p class="kcal-note">由多模态大模型直接分析照片得出，估算仅供参考，实际热量因烹饪方式、食材差异会有浮动。调整克数可获得更贴近的结果。</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="btn-dark log-diary-btn" id="logFoodBtn">＋ 记入今日饮食日记</button>
             <button type="button" class="btn-ghost" id="kcalRetryBtn">↻ 重新识别</button>
