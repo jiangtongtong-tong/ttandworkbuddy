@@ -189,7 +189,8 @@ describe('运动集市 · 精细化交易 UI', () => {
     assert.ok(as.includes('申请售后') && as.includes('退货退款') && as.includes('尺码不合适'));
 
     const pending = Object.assign({}, order, {
-      status: 'pending', shipping: Object.assign({}, order.shipping, { pay_expires_at: '2026-12-27T10:30:00Z' })
+      // 使用相对当前时间的未来过期点，避免测试随日期推移被判为超时而失效
+      status: 'pending', shipping: Object.assign({}, order.shipping, { pay_expires_at: new Date(Date.now() + 20 * 60 * 1000).toISOString() })
     });
     t.openCheckout(pending);
     const pay = c.document.querySelector('#mkOverlay').innerHTML;
