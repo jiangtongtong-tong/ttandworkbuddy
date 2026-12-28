@@ -1,8 +1,8 @@
 # balance 安全扫描结果报告
 
 > 工具：`balance security-scan v1.0.1`（`scripts/security-scan.js`，零第三方依赖，纯静态读取）
-> 扫描时间：2026-12-28T02:08:49.486Z
-> Git HEAD：`72da5d928eb296bd959efba70f2d99d0c6c657e0`
+> 扫描时间：2026-12-28T02:34:00.899Z
+> Git HEAD：`8872808d4b1da98fb16b6f28ae9d0903ea59467a`
 > 扫描范围：已跟踪文件 168 个，其中代码/配置/模板 103 个纳入成分与密钥核查，96 个纳入 SAST/提示词注入分析
 > 排除项：第三方打包 SDK、构建期生成的 `*-data.js`、扫描器规则脚本自身、`dist/` / `build/` / `node_modules/`
 
