@@ -52,18 +52,20 @@
 │   ├── check-secrets.js          # 工作区与 git 历史密钥泄露检测（单次 cat-file --batch）
 │   ├── count-effective-lines.js  # 评审口径有效代码行数统计
 │   ├── security-scan.js          # 零依赖四合一静态安全扫描器（SAST/SCA/密钥/提示词注入）
+│   ├── backup-live-data.js       # 线上 data/db.json 全量业务视图与静态资源 SHA-256 定时备份
 │   ├── build-advanced-data.js    # 离线知识库构建与数据自洽校验
 │   └── data-source/              # 人工整理的 foods.js（361 条）/ exercises.js（215 条）源表
-├── server/                       # 可选模块化 Node 后端（通知隔离、服务端数据层、HTTP API）
-│   └── src/, tests/              # 后端实现与 62 项单元测试，见 server/AGENTS.md
+├── server/                       # 可选模块化 Node 后端（线上实际入口为根 server.js）
+│   └── src/, tests/              # 分层实现与单元测试；src 下 6 个末级目录各有独立 AGENTS.md
 ├── tests/                        # 前端 257 项单元测试、沙箱替身与 V8 行覆盖率脚本
 ├── docs/                         # 需求分析、开发计划、部署步骤、架构选型、密钥轮换指南
 ├── review/                       # 分文件评审规范（01–09）与总纲 README.md
 ├── skills/                       # 项目自编 AI 代理技能（SKILL.md 规范）
 ├── security/                     # 安全扫描工具真实输出报告
 ├── .codebuddy/rules/             # CodeBuddy 规则（7 个 .mdc）
-├── .github/workflows/ci.yml       # 已启用的 GitHub Actions CI 工作流
-└── AGENTS.md                     # 根目录 AI 代理规约与脚本加载顺序
+├── .github/                      # CI 工作流 + ISSUE_TEMPLATE/ 与 pull_request_template.md
+├── CONTRIBUTING.md               # Issue / 分支 / PR 协作流程与提交前门禁
+└── AGENTS.md                     # 根目录 AI 代理规约与脚本加载顺序（共 22 份规约）
 ```
 
 ## 3. 运行环境与部署
@@ -128,13 +130,14 @@ CI 工作流 `.github/workflows/ci.yml` 已启用（push / PR 到 main 时在 No
 **注意事项**
 
 - 任何真实密钥均不得提交到仓库；历史密钥处置见 `docs/05-密钥轮换指南.md`。
-- `data/db.json` 与 `assets/js/local-config.js` 均由 `.gitignore` 排除，仅本地存在。
+- `data/db.json`、`backups/` 与 `assets/js/local-config.js` 均由 `.gitignore` 排除，仅本地存在。
+- 生产部署后应立即通过 `BOOTSTRAP_PASSWORD` 或 `POST /api/account/password` 替换 `demo` / `gly` 默认口令；`BALANCE_ADMIN_PASS_FILE=<凭据文件> npm run backup:data` 输出含 SHA-256 清单的全量数据快照，已配置每日自动备份。
 - 离线知识库模块 `*-data.js` 与第三方 SDK `workbuddy-cloud-sdk.js` 属于生成物/第三方产物，评审有效代码行数统计时排除。
 - 提交前请运行 `npm test`、`npm run test:coverage`、`npm run check:secrets` 与 `npm run security:scan`；AI 代理规约见 `AGENTS.md`，CodeBuddy 规则见 `.codebuddy/rules/`。
 
 ## 6. 文档与许可
 
 - [需求分析](docs/01-需求分析.md) · [开发计划](docs/02-开发计划.md) · [运行环境及部署步骤](docs/03-运行环境及部署步骤.md) · [项目架构及技术选型](docs/04-项目架构及技术选型.md) · [密钥轮换指南](docs/05-密钥轮换指南.md)
-- [评审规范总纲](review/README.md) · [综合评分记录](review/08-综合评分与评审记录.md) · [安全扫描报告](security/scan-report.md) · [自编技能索引](skills/README.md)
+- [评审规范总纲](review/README.md) · [综合评分记录](review/08-综合评分与评审记录.md) · [安全扫描报告](security/scan-report.md) · [自编技能索引](skills/README.md) · [贡献指南](CONTRIBUTING.md)
 
 本项目用于《软件工程课程设计》演示与学习，无第三方运行时依赖，可自由查阅与复用；图片与示例内容为项目自有素材。

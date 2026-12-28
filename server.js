@@ -408,6 +408,23 @@ async function handleAPI(req, res, url) {
     saveDB();
     return sendJSON(res, 200, { ok: true, token: t, user: { name, role: 'user' } });
   }
+  if (p === '/api/account/password' && method === 'POST') {
+    // 自助改密：生产部署后应立刻替换 demo / gly 的初始口令，旧会话同步失效
+    const s = requireAuth(req, res);
+    if (!s) return;
+    const acc = db.accounts[s.name];
+    const oldPass = str(body.oldPass || body.old_password, 128);
+    const newPass = str(body.newPass || body.password, 128);
+    if (!acc || !verifyPassword(oldPass, acc.pass)) return sendJSON(res, 200, { ok: false, msg: '当前密码不正确' });
+    if (newPass.length < 8) return sendJSON(res, 200, { ok: false, msg: '新密码至少 8 位' });
+    if (newPass === oldPass) return sendJSON(res, 200, { ok: false, msg: '新密码不能与当前密码相同' });
+    acc.pass = hashPassword(newPass);
+    acc.passwordUpdatedAt = nowISO();
+    Object.keys(db.sessions).forEach(t => { if (db.sessions[t].name === s.name && t !== s.token) delete db.sessions[t]; });
+    audit(s.name, '修改密码', s.name, '自助修改密码并使该账号其他会话失效');
+    saveDB();
+    return sendJSON(res, 200, { ok: true });
+  }
   if (p === '/api/logout' && method === 'POST') {
     const t = getToken(req);
     if (t) delete db.sessions[t];
@@ -868,4 +885,9 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) sendJSON(res, 500, { ok: false, msg: err && err.message || '服务错误' });
   }
 });
-server.listen(PORT, '0.0.0.0', () => console.log('[balance] 服务已启动，端口 ' + PORT));
+server.listen(PORT, '0.0.0.0', () => {
+  console.log('[balance] 服务已启动，端口 ' + PORT);
+  if (!process.env.BOOTSTRAP_PASSWORD) {
+    console.warn('[balance] 安全提示：未设置 BOOTSTRAP_PASSWORD，初始内置账号使用默认口令；生产环境请设置强随机口令并立即通过 /api/account/password 自助修改 demo / gly 密码。');
+  }
+});
