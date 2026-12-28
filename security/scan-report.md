@@ -1,8 +1,8 @@
 # balance 安全扫描结果报告
 
-> 工具：`balance security-scan v1.0.0`（`scripts/security-scan.js`，零第三方依赖，纯静态读取）
-> 扫描时间：2026-12-27T08:42:40.710Z
-> Git HEAD：`110af74795ce0c19d492b2d8b115843230b19aa3`
+> 工具：`balance security-scan v1.0.1`（`scripts/security-scan.js`，零第三方依赖，纯静态读取）
+> 扫描时间：2026-12-28T01:54:01.978Z
+> Git HEAD：`cb31e6d0e0293fa9bdca52570b876f0e82691b73`
 > 扫描范围：已跟踪文件 167 个，其中代码/配置/模板 103 个纳入成分与密钥核查，96 个纳入 SAST/提示词注入分析
 > 排除项：第三方打包 SDK、构建期生成的 `*-data.js`、扫描器规则脚本自身、`dist/` / `build/` / `node_modules/`
 
@@ -28,7 +28,7 @@
 
 | 组件 | 版本 | 来源 | 类型 | 附加信息 |
 | --- | --- | --- | --- | --- |
-| assets/js/workbuddy-cloud-sdk.js | bundled | vendored | 本地打包 SDK | fd82877f6c3ac983… |
+| assets/js/workbuddy-cloud-sdk.js | bundled | vendored | 本地打包 SDK | 296ef128929a2327… |
 
 > 未发现告警。
 
@@ -52,14 +52,14 @@
 
 引擎：AI 上下文与用户输入边界审计；识别到 2 个涉及提示词/大模型的文件，执行 6 项边界检查。
 
-| 文件 | 检查项 | 结果 |
+| 位置 | 检查项 | 结果 |
 | --- | --- | --- |
 | assets/js/app.js | system 提示词抗指令覆盖声明 | 通过 |
 | assets/js/app.js | 用户输入长度上限 | 通过 |
 | assets/js/coach-ui.js | system 提示词抗指令覆盖声明 | 通过 |
 | assets/js/coach-ui.js | 用户输入长度上限 | 通过 |
-| assets/js/coach-ui.js | 模型输出 textContent 渲染 | 通过 |
-| assets/js/coach-ui.js | 模型输出 textContent 渲染 | 通过 |
+| assets/js/coach-ui.js:206 | 模型输出 textContent 渲染 | 通过 |
+| assets/js/coach-ui.js:209 | 模型输出 textContent 渲染 | 通过 |
 
 > 未发现告警。
 
