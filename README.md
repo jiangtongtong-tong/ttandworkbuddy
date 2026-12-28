@@ -43,7 +43,7 @@
 │       ├── challenge-logic.js / challenge-ui.js       # 打卡挑战
 │       ├── map-tracker.js / wellness.js / coach-ui.js # 地图轨迹 / 健康工具 / AI 教练
 │       ├── market-logistics.js / market-cloud.js / market-ui.js # 集市交易与物流
-│       ├── report-client.js / food-atlas.js / workout-lab.js
+│       ├── food-atlas.js / workout-lab.js
 │       ├── insights-logic.js / insights-ui.js / achievements.js / meal-prep.js
 │       └── advanced-ui.js        # 进阶工具统一子导航
 ├── scripts/
