@@ -14,7 +14,7 @@
 
 ## 1. 项目定位
 
-面向上线的减脂健康管理平台，v2.0.0 起采用「原生前端 + 零依赖 Node 后端」一体化架构：根 `server.js` 提供账号、会话、统一社区、订单、举报与审计；`index.html` 为用户端（首页、专属计划、AI 菜谱、健康工具、统一社区「饮食 / 运动」、运动打卡与轨迹、打卡挑战、运动集市、设置及四个进阶工具分区）；`login.html` 为独立登录/注册页；`admin.html` 为管理员纯治理台（总览、账号管理、言论举报处理、货物进度、操作日志）；`report.html` 为用户举报页。AI 拍照识别热量调用真实多模态大模型并扣 20 积分，不使用本地启发式冒充 AI。
+面向上线的减脂健康管理平台，v2.0.0 起采用「原生前端 + 零依赖 Node 后端」一体化架构：根 `server.js` 提供账号、会话、统一社区、订单、举报与审计；`index.html` 为共享访问链接入口（未登录时在同页显示登录视图，地址栏与分享码不变；登录后显示用户端：首页、专属计划、AI 菜谱、健康工具、统一社区「饮食 / 运动」、运动打卡与轨迹、打卡挑战、运动集市、设置及四个进阶工具分区）；`login.html` 仅保留为兼容入口；`admin.html` 为管理员纯治理台（总览、账号管理、言论举报处理、货物进度、操作日志）；`report.html` 为用户举报页。AI 拍照识别热量调用真实多模态大模型并扣 20 积分，不使用本地启发式冒充 AI。
 
 技术栈：原生 HTML / CSS / JavaScript（IIFE + 全局命名空间），Node 内置 `http` / `crypto` / `fs` 与 `node:test`，WorkBuddy 免密钥多模态大模型 SDK，腾讯地图 JS API（可选，未配置密钥降级 SVG）。
 
@@ -25,7 +25,7 @@
 | 路径 | 职责 | 详情 |
 | --- | --- | --- |
 | `index.html` | 用户端单页入口与分区 DOM | 见本级规约第 3 节 |
-| `login.html` / `admin.html` / `report.html` | 独立登录页 / 纯管理台 / 举报页 | `session-guard.js` 统一管控会话入口 |
+| `login.html` / `admin.html` / `report.html` | 兼容登录入口 / 纯管理台 / 举报页 | `session-guard.js` 统一管控会话入口，业务页面不再跳转 `login.html` |
 | `server.js` | 生产后端（账号 / 会话 / 统一社区 / 举报 / 订单 / 审计） | 数据落 `data/db.json`（gitignore），DB v3 |
 | `assets/` | 静态资源总目录 | [子目录规约](assets/AGENTS.md) |
 | `assets/js/` | 全部前端 JS 逻辑 | [子目录规约](assets/js/AGENTS.md) |
@@ -58,7 +58,7 @@
 ```
 （head）session-guard.js → local-config.js 可选本地密钥 → 占位符兜底
 workbuddy-cloud-sdk.js → cloud-config.js → data.js → engine.js → backend-client.js
-→ store.js → challenge-logic.js → community-cloud.js → community-forum-logic.js
+→ store.js → inline-auth.js（仅 auth-gate 状态执行页内登录）→ challenge-logic.js → community-cloud.js → community-forum-logic.js
 → map-tracker.js → wellness.js → market-logistics.js → market-cloud.js → report-client.js
 → food-atlas-data.js → workout-library-data.js → food-atlas.js → workout-lab.js
 → insights-logic.js → insights-ui.js → achievements.js → meal-prep.js

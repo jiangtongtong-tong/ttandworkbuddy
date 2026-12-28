@@ -23,7 +23,7 @@
 | `backend-client.test.js` | 请求候选动态构造、401 令牌容错、网关异常降级与令牌保留 |
 | `coverage-report.js` | 运行测试并生成 V8 行覆盖率报告（阈值 50%） |
 
-按需加载的模块（集市 / 教练 / 统一社区论坛 / 挑战 / 举报客户端）在 `createContext({ loadExtras: true, exposeInternals: true })` 下测试，避免影响既有用例；进阶工具与大型静态数据在 `createContext({ loadAdvanced: true })` 下测试。`tests/helpers.js` 的 `SOURCE_ORDER` / `EXTRA_SOURCE_ORDER` / `ADVANCED_SOURCE_ORDER` 必须与 `index.html` 脚本顺序保持一致；断言以 v2.0.0 架构为准（统一社区、独立登录、云数据库退役、无社区收藏、站内结算）。
+按需加载的模块（集市 / 教练 / 统一社区论坛 / 挑战 / 举报客户端）在 `createContext({ loadExtras: true, exposeInternals: true })` 下测试，避免影响既有用例；进阶工具与大型静态数据在 `createContext({ loadAdvanced: true })` 下测试。`tests/helpers.js` 的 `SOURCE_ORDER` / `EXTRA_SOURCE_ORDER` / `ADVANCED_SOURCE_ORDER` 必须与 `index.html` 脚本顺序保持一致；断言以 v2.0.0 架构为准（统一社区、共享入口页内登录、云数据库退役、无社区收藏、站内结算）。
 
 ## 2. 沙箱规则
 

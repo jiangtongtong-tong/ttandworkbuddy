@@ -26,9 +26,9 @@
     (function () {
       try {
         var s = JSON.parse(localStorage.getItem('balance_session') || 'null');
-        if (!s || !s.name) { location.replace('login.html' + location.search); return; }
-        if (s.role !== 'admin') { location.replace('index.html' + location.search); }
-      } catch (e) { location.replace('login.html' + location.search); }
+        if (!s || !s.name) { location.replace('/' + location.search); return; }
+        if (s.role !== 'admin') { location.replace('/' + location.search); }
+      } catch (e) { location.replace('/' + location.search); }
     })();
   </script>
 </head>

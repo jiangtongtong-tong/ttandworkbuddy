@@ -177,12 +177,12 @@
     isAdmin() { return this.currentRole() === 'admin'; },
     requireAuth() {
       if (this.currentUser()) return true;
-      if (global.location) global.location.href = 'login.html' + global.location.search;
+      if (global.location) global.location.replace('/' + global.location.search);
       return false;
     },
 
     // ---- 分用户数据 ----
-    /** 当前数据隔离身份：以独立登录页的账号为准，未登录时为 guest */
+    /** 当前数据隔离身份：以共享入口页内登录的账号为准，未登录时为 guest */
     dataUserId() {
       return this.currentUser() || 'guest';
     },

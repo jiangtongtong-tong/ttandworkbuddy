@@ -135,6 +135,10 @@
   }
   async function api(path, options) {
     if (!available()) return { ok: false, code: 'no_backend', msg: '后端服务不可用' };
+    // 页内登录门控期间不发起业务请求，避免未登录产生无谓 401；认证与健康检查不受影响
+    if (global.BALANCE_AUTH_GATED && !/^\/(login|register|health)$/.test(path)) {
+      return { ok: false, code: 'unauthorized', msg: '请先登录' };
+    }
     const opts = Object.assign({ method: 'GET', body: null }, options || {});
     const candidates = buildCandidates(path, opts, token());
     let last = null, sawUnauthorized = false, onlyAuthOrNetwork = true;

@@ -1,9 +1,9 @@
 # balance 安全扫描结果报告
 
 > 工具：`balance security-scan v1.0.1`（`scripts/security-scan.js`，零第三方依赖，纯静态读取）
-> 扫描时间：2026-12-28T08:21:58.811Z
-> Git HEAD：`1c3215a973c7461b1240d5341f79f7e4e0da1431`
-> 扫描范围：已跟踪文件 173 个，其中代码/配置/模板 112 个纳入成分与密钥核查，105 个纳入 SAST/提示词注入分析
+> 扫描时间：2026-12-28T08:52:14.093Z
+> Git HEAD：`66ee4dafd94b17671c258f6d5dd115449ba7369c`
+> 扫描范围：已跟踪文件 176 个，其中代码/配置/模板 115 个纳入成分与密钥核查，108 个纳入 SAST/提示词注入分析
 > 排除项：第三方打包 SDK、构建期生成的 `*-data.js`、扫描器规则脚本自身、`dist/` / `build/` / `node_modules/`
 
 ## 0. 汇总
@@ -17,7 +17,7 @@
 
 ## 1. SAST（静态应用安全测试）
 
-引擎：内置静态规则集（SAST-001 动态代码执行、SAST-002 document.write 注入面、SAST-003 用户输入直写 innerHTML、SAST-004 非 TLS 外部链接、SAST-005 新窗口缺少 noopener、SAST-006 SQL 语句拼接）；范围：105 个源码文件。
+引擎：内置静态规则集（SAST-001 动态代码执行、SAST-002 document.write 注入面、SAST-003 用户输入直写 innerHTML、SAST-004 非 TLS 外部链接、SAST-005 新窗口缺少 noopener、SAST-006 SQL 语句拼接）；范围：108 个源码文件。
 
 > 未发现告警。
 

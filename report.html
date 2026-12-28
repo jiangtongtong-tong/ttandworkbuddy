@@ -234,7 +234,7 @@
       function showError(msg) { var e = $('#rpError'); e.textContent = msg || ''; e.hidden = !msg; }
       function searchParams() { return new URLSearchParams(location.search); }
       function withSearch(url) { return url + location.search; }
-      function backUrl(anchor) { return 'index.html' + location.search + (anchor ? '#' + anchor : ''); }
+      function backUrl(anchor) { return '/' + location.search + (anchor ? '#' + anchor : ''); }
 
       var S = window.BalanceStore;
       var B = window.BalanceBackend;
@@ -263,7 +263,7 @@
       }
       if (!S || !S.currentUser()) {
         $('#rpFormCard').hidden = true;
-        $('#rpTarget').innerHTML = '<div class="rp-empty-target">请先登录后再提交举报。<a href="' + withSearch('login.html') + '">前往登录 →</a></div>';
+        $('#rpTarget').innerHTML = '<div class="rp-empty-target">请先登录后再提交举报。<a href="' + withSearch('/') + '">前往登录 →</a></div>';
         $('#rpMineList').innerHTML = '<div class="rp-empty-target">登录后即可查看举报处理进度。</div>';
         return;
       }

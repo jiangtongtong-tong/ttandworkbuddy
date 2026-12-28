@@ -1,6 +1,6 @@
 ---
 description: 样式与 UI 规则：设计令牌、命名、玻璃质感、配图尺寸与响应式验收
-globs: assets/css/style.css,assets/css/advanced.css,assets/css/admin.css,index.html,login.html,admin.html
+globs: assets/css/style.css,assets/css/advanced.css,assets/css/admin.css,assets/css/inline-auth.css,index.html,login.html,admin.html
 alwaysApply: false
 ---
 

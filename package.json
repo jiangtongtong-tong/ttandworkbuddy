@@ -2,7 +2,7 @@
   "name": "balance-fat-loss-platform",
   "version": "2.0.0",
   "private": true,
-  "description": "balance - 减脂健康管理平台（独立登录 / 统一社区 / 举报治理管理台 / 真实 AI 识别 / 站内结算 / 零依赖 Node 后端）",
+  "description": "balance - 减脂健康管理平台（共享入口页内登录 / 统一社区 / 举报治理管理台 / 真实 AI 识别 / 站内结算 / 零依赖 Node 后端）",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

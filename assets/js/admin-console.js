@@ -94,16 +94,16 @@
   /* ---------- 鉴权与数据 ---------- */
   async function guard() {
     const S0 = S();
-    if (!S0 || !S0.currentUser()) { location.replace('login.html' + location.search); return false; }
+    if (!S0 || !S0.currentUser()) { location.replace('/' + location.search); return false; }
     const me = await B().me();
     if (!me.ok || me.code === 'unauthorized') {
       B().setToken(''); S0.logout();
-      location.replace('login.html' + location.search);
+      location.replace('/' + location.search);
       return false;
     }
     if (!me.user || me.user.role !== 'admin') {
       S0.setSession(me.user.name, 'user');
-      location.replace('index.html' + location.search);
+      location.replace('/' + location.search);
       return false;
     }
     S0.setSession(me.user.name, 'admin');
@@ -710,7 +710,7 @@
     $('#admLogoutBtn').addEventListener('click', async () => {
       try { await B().logout(); } catch (e) {}
       S().logout();
-      location.href = 'login.html' + location.search;
+      location.replace('/' + location.search);
     });
     const hashMod = (location.hash || '').slice(1);
     if (MODULES[hashMod]) currentModule = hashMod;

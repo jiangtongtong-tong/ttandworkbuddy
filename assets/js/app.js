@@ -807,13 +807,15 @@
 
   const App = {
     async init() {
+      // 页内登录门控期间不初始化用户端，避免晚到的 boot() 误清刚写入的登录会话
+      if (global.BALANCE_AUTH_GATED || document.documentElement.classList.contains('auth-gate')) return;
       // 从共享后端拉取账号可见的帖子 / 订单 / 举报，并校验会话有效性
       const B = global.BalanceBackend;
       if (B && B.available()) {
         const st = await B.boot();
         if (st && st.code === 'unauthorized') {
           S.logout();
-          location.replace('login.html' + location.search);
+          location.replace('/' + location.search);
           return;
         }
         if (st && st.user && st.user.role === 'admin') {
@@ -861,7 +863,7 @@
         const me = await B.me();
         if (me && me.code === 'unauthorized') {
           B.setToken(''); S.logout();
-          location.replace('login.html' + location.search);
+          location.replace('/' + location.search);
           return;
         }
         if (document.hidden || document.querySelector('.cf-overlay:not([hidden])')) return;
@@ -1124,7 +1126,7 @@
       setTimeout(() => t.remove(), 2600);
     },
 
-    /* ---------- 认证：统一走独立登录页与后端会话 ---------- */
+    /* ---------- 认证：统一走共享入口页内登录视图与后端会话 ---------- */
     bindAuth() {
       const btn = $('#authBtn');
       if (btn) btn.addEventListener('click', () => this.openAuth());
@@ -1132,7 +1134,7 @@
     goToLogin() {
       const B = global.BalanceBackend;
       const q = (B && B.querySuffix && B.querySuffix()) ? ('?' + B.querySuffix()) : location.search;
-      location.href = 'login.html' + (q || '');
+      location.replace('/' + (q || ''));
     },
     openAuth() { this.goToLogin(); },
     closeAuth() {},

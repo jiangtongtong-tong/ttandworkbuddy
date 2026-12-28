@@ -6,7 +6,7 @@
 
 ## 1. 核心能力与 v2.0.0 变化
 
-- **独立登录与角色分流**：`login.html` 左侧只保留 Logo 与一句标语；登录成功后普通用户进入 `index.html`，管理员进入纯治理台 `admin.html`。不再有 WorkBuddy 登录提示、一键演示登录或登录页演示账号提示。
+- **共享入口页内登录与角色分流**：未登录时直接在共享访问链接当前页显示登录视图（左侧仅 Logo 与一句标语「吃明白，动起来，坚持得更轻松」），不跳转 `login.html`、地址栏与 `?sharecode=...` 始终不变；普通用户原地重载进入用户端，管理员进入纯治理台 `admin.html`（`login.html` 仅作兼容入口保留）。不再有 WorkBuddy 登录提示、一键演示登录、演示账号提示或服务器连接状态条。
 - **账号与密码安全**：服务端采用 `scrypt$<16 字节随机盐>$<64 字节派生值>` 单向哈希与 `crypto.timingSafeEqual` 比对；启动时自动迁移历史明文密码；管理员界面看不到任何明文密码。内置账号 `demo` / `123456`（普通用户）与 `gly` / `123456`（管理员），生产部署后请立即修改初始密码。
 - **统一社区（饮食 + 运动合并）**：原先的饮食社区与运动社区合并为单一 `community`，以 `category: '饮食' | '运动'` 区分；后端数据库升级到 `version: 3`，启动时自动把历史 `sportPosts` 合并入 `posts`，前端同步迁移本地旧键。图片完全可选，已移除 AI 真人示例图与社区「我的收藏」。
 - **成熟举报与治理闭环**：用户可在社区卡片或 `report.html` 填写原因举报；管理员在 `admin.html` 处理举报，同意删除后后端写入墓碑（`hiddenPostIds` / `deletedPostIds`），用户端帖子随之消失且不会因旧客户端同步而复活。
@@ -19,8 +19,8 @@
 
 ```text
 .
-├── index.html                    # 用户端单页应用入口，固定脚本加载顺序
-├── login.html                    # 独立登录 / 注册页（左侧仅 Logo + 标语）
+├── index.html                    # 共享访问链接入口：页内登录视图 + 用户端单页应用，固定脚本加载顺序
+├── login.html                    # 兼容入口登录 / 注册页（左侧仅 Logo + 标语，主流程不再跳转）
 ├── admin.html                    # 管理员纯治理台（无健康内容）
 ├── report.html                   # 用户举报页（填写原因并生成回执）
 ├── server.js                     # 零依赖 Node 后端：账号 / 会话 / 统一社区 / 订单 / 举报 / 审计
@@ -28,10 +28,12 @@
 │   ├── css/
 │   │   ├── style.css             # 设计令牌、全站基础样式与响应式
 │   │   ├── advanced.css          # 进阶工具样式与深色主题
+│   │   ├── inline-auth.css       # 共享入口页内登录视图样式与 auth-gate 门控
 │   │   └── admin.css             # 纯管理台独立样式
 │   ├── images/                   # 轻食、运动场景与集市商品实拍图（无 AI 真人图）
 │   └── js/                       # 浏览器 IIFE 模块（window.BalanceXxx）
-│       ├── session-guard.js      # 外部入口清会话 / 登录建会话 / 站内跳转保会话
+│       ├── session-guard.js      # 令牌三处恢复 / 陈旧会话清理 / 分享码保持
+│       ├── inline-auth.js        # 共享入口页内登录与注册，成功后原地重载
 │       ├── backend-client.js     # BalanceBackend：令牌、请求候选、状态同步
 │       ├── report-client.js      # 举报提交客户端
 │       ├── admin-console.js      # 管理员五模块治理台
@@ -54,7 +56,7 @@
 │   └── data-source/              # 人工整理的 foods.js（361 条）/ exercises.js（215 条）源表
 ├── server/                       # 可选模块化 Node 后端（通知隔离、服务端数据层、HTTP API）
 │   └── src/, tests/              # 后端实现与 62 项单元测试，见 server/AGENTS.md
-├── tests/                        # 前端 253 项单元测试、沙箱替身与 V8 行覆盖率脚本
+├── tests/                        # 前端 257 项单元测试、沙箱替身与 V8 行覆盖率脚本
 ├── docs/                         # 需求分析、开发计划、部署步骤、架构选型、密钥轮换指南
 ├── review/                       # 分文件评审规范（01–09）与总纲 README.md
 ├── skills/                       # 项目自编 AI 代理技能（SKILL.md 规范）
@@ -93,19 +95,19 @@ npm run test:server     # 运行后端 62 项单元测试
 ### 3.4 验证与安全检查
 
 ```bash
-npm test                # 前端 253 项单元测试
+npm test                # 前端 257 项单元测试
 npm run test:coverage   # V8 行覆盖率报告（当前 76.0%，阈值 50%）
 npm run test:server     # 后端 62 项单元测试
 npm run check:secrets   # 工作区 + git 历史密钥泄露检测
 npm run security:scan   # 生成 SAST/SCA/密钥/提示词注入四项扫描报告
-npm run count:lines     # 按评审口径统计有效代码行数（当前 27324 行）
+npm run count:lines     # 按评审口径统计有效代码行数（当前 27712 行）
 ```
 
 CI 工作流 `.github/workflows/ci.yml` 已启用（push / PR 到 main 时在 Node 18/20 矩阵执行语法检查、前后端测试、覆盖率 50% 门禁与 Artifact 上传、密钥检测、四合一安全扫描、有效行统计，不执行 `npm install`）；`.github/ci-workflow.yml` 保留为参考模板。
 
 ## 4. 使用流程
 
-1. 打开站点，自动进入 `login.html`；使用 `demo` / `123456` 体验用户端，或 `gly` / `123456` 进入管理台。新用户可自行注册（服务端 scrypt 加密保存密码）。
+1. 打开共享访问链接（如 `https://balance-health-hub.app.workbuddy.host/?sharecode=QQ2YNYZ23S`），未登录时在当前页显示登录视图且地址栏不变；使用 `demo` / `123456` 体验用户端，或 `gly` / `123456` 进入管理台。新用户可自行注册（服务端 scrypt 加密保存密码）。
 2. **用户端**：进入「专属计划」生成热量与营养配额 → 在「食物图鉴」或「AI 拍照识别」记录饮食（识别成功扣 20 积分）→ 在「运动打卡」记录训练并可分享到社区 → 在「社区」按「全部 / 🥗 饮食 / 🏃 运动」浏览与发帖（图片可选）→ 在「运动集市」领券下单并查看物流与售后 → 在「举报」页对违规发言提交原因。
 3. **管理台（仅管理员）**：工作台总览 → 账号管理（禁用 / 改角色 / 重置密码）→ 言论举报处理（同意删除后用户端帖子消失）→ 货物进度（发货填写单号）→ 操作日志。
 4. 在「数据洞察」查看趋势图、健康评分、异常识别与成就徽章，导出 CSV 或周报。

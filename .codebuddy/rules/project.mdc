@@ -8,7 +8,7 @@ alwaysApply: true
 
 ## 项目定位
 
-面向真实上线的减脂健康管理平台（v2.0.0）：原生 HTML / CSS / JavaScript 前端 + 零第三方依赖 Node.js 后端（`server.js`）。用户端 `index.html` 含首页总览、专属计划、AI 菜谱、健康工具、统一社区（饮食与运动合并，以 `category` 区分）、运动打卡与轨迹、打卡挑战、运动集市、设置与四个进阶工具分区；独立登录页 `login.html`；管理员纯治理台 `admin.html`（总览 / 账号管理 / 言论举报处理 / 货物进度 / 操作日志）；用户举报页 `report.html`。另有可选模块化后端 `server/`。
+面向真实上线的减脂健康管理平台（v2.0.0）：原生 HTML / CSS / JavaScript 前端 + 零第三方依赖 Node.js 后端（`server.js`）。用户端 `index.html` 含首页总览、专属计划、AI 菜谱、健康工具、统一社区（饮食与运动合并，以 `category` 区分）、运动打卡与轨迹、打卡挑战、运动集市、设置与四个进阶工具分区；共享入口 `index.html` 未登录时在页内显示登录视图（不跳转 `login.html`、地址栏不变），`login.html` 仅作兼容入口；管理员纯治理台 `admin.html`（总览 / 账号管理 / 言论举报处理 / 货物进度 / 操作日志）；用户举报页 `report.html`。另有可选模块化后端 `server/`。
 
 技术栈：原生 HTML / CSS / JavaScript（IIFE + `window.BalanceXxx`）、Node 内置 `http` / `crypto` / `fs` 与 `node:test`、WorkBuddy 免密钥多模态大模型 SDK、腾讯地图 JS API（可选，未配置密钥降级 SVG）。根目录 README 提供项目全貌，`skills/` 存放项目自编技能，`security/` 存放四合一安全扫描结果，`.github/workflows/ci.yml` 为已启用的持续集成工作流。
 

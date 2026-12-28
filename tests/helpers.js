@@ -170,7 +170,10 @@ function createContext(options = {}) {
         getCurrentPosition(fn) { fn({ coords: { latitude: 39.9, longitude: 116.4 } }); }
       }
     },
-    location: { href: 'http://localhost/', origin: 'http://localhost', protocol: 'http:', search: '' },
+    location: {
+      href: 'http://localhost/', origin: 'http://localhost', protocol: 'http:', search: '',
+      replace(url) { this.href = url; }, reload() {}
+    },
     fetch: options.fetch || (() => Promise.reject(new Error('fetch not stubbed'))),
     alert() {}, confirm() { return true; }, prompt() { return null; },
     scrollTo() {}, matchMedia() { return { matches: false, addListener() {} }; },

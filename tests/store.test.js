@@ -176,9 +176,11 @@ describe('存储层', () => {
     assert.ok(S.getPosts().some(p => p.id === 'keep'));
   });
 
-  test('requireAuth 未登录时返回 false，登录后返回 true', () => {
-    const S = createContext().BalanceStore;
+  test('requireAuth 未登录时返回 false 并留在共享入口页内登录，登录后返回 true', () => {
+    const ctx = createContext();
+    const S = ctx.BalanceStore;
     assert.equal(S.requireAuth(), false);
+    assert.equal(ctx.window.location.href, '/', '未登录应回到共享入口根路径的同页登录视图');
     S.register('u', 'password1');
     assert.equal(S.requireAuth(), true);
   });
