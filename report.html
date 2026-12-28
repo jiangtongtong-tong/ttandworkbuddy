@@ -174,7 +174,7 @@
           <div class="rp-code" id="rpTicket"></div>
           <div class="rp-success-actions">
             <button type="button" class="btn-dark" id="rpViewMine">查看我的举报进度</button>
-            <a class="btn-ghost" href="index.html">返回健康管理</a>
+            <a class="btn-ghost" href="index.html" id="rpSuccessBack">返回健康管理</a>
           </div>
         </section>
       </div>
@@ -252,7 +252,7 @@
       var hasTarget = !!info.postId;
 
       // 顶部链接保留分享码
-      ['rpBackBrand', 'rpBackHome'].forEach(function (id) {
+      ['rpBackBrand', 'rpBackHome', 'rpSuccessBack'].forEach(function (id) {
         var el = document.getElementById(id);
         if (el) el.href = backUrl('');
       });

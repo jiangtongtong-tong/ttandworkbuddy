@@ -82,4 +82,60 @@ describe('后端客户端 · 登录态稳定性', () => {
     assert.equal(r.code, 'network');
     assert.equal(B.token(), 'valid-token');
   });
+
+  test('invalidate 阻止晚到的登录响应覆盖新会话令牌', async () => {
+    let release;
+    const ctx = createContext({
+      fetch: async () => new Promise(resolve => {
+        release = () => resolve(jsonResponse(200, { ok: true, token: 'late-token', user: { name: 'demo' } }));
+      })
+    });
+    const B = ctx.BalanceBackend;
+    const p = B.login('demo', '123456');
+    await new Promise(r => setTimeout(r, 20));
+    B.invalidate();
+    B.setToken('new-token');
+    release();
+    const res = await p;
+    assert.equal(res.code, 'stale');
+    assert.equal(B.token(), 'new-token');
+  });
+
+  test('localStorage 缺失时从 sessionStorage 与 Cookie 恢复令牌', () => {
+    const ctx = createContext({ fetch: async () => jsonResponse(200, { ok: true }) });
+    const B = ctx.BalanceBackend;
+    const ls = ctx.localStorage;
+    const ss = { value: 'ss-token', getItem() { return this.value; }, setItem() {}, removeItem() { this.value = null; } };
+    ctx.sessionStorage = ss;
+    ctx.document.cookie = '';
+    assert.equal(B.token(), 'ss-token');
+    assert.equal(ls.getItem('balance_backend_token'), 'ss-token');
+    ls.removeItem('balance_backend_token');
+    ss.value = null;
+    ctx.document.cookie = 'balance_backend_token=ck-token; Path=/';
+    assert.equal(B.token(), 'ck-token');
+    assert.equal(ls.getItem('balance_backend_token'), 'ck-token');
+  });
+
+  test('登录所有 fetch 候选被网关拦截时由表单编码简单请求兜底', async () => {
+    const ctx = createContext({ fetch: async () => htmlResponse(403) });
+    ctx.location.search = '?sharecode=SC1';
+    let sent = null;
+    ctx.XMLHttpRequest = function () {
+      this.open = (method, url) => { sent = { method, url }; };
+      this.setRequestHeader = (k, v) => { sent.type = v; };
+      this.send = body => {
+        sent.body = body;
+        this.status = 200;
+        this.responseText = JSON.stringify({ ok: true, token: 'fb-token', user: { name: 'demo', role: 'user' } });
+        this.onload();
+      };
+    };
+    const r = await ctx.BalanceBackend.login('demo', '123456');
+    assert.equal(r.ok, true);
+    assert.equal(ctx.BalanceBackend.token(), 'fb-token');
+    assert.equal(sent.url, '/api/login?sharecode=SC1');
+    assert.match(sent.type, /x-www-form-urlencoded/);
+    assert.equal(sent.body, 'name=demo&pass=123456');
+  });
 });

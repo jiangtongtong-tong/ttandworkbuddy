@@ -8,11 +8,39 @@
   // 清除旧版本遗留的分享码缓存，防止不同入口凭证冲突引发网关 403/404
   try { localStorage.removeItem('balance_share_query'); } catch (e) {}
 
-  function token() {
-    try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; }
+  /** 令牌三处冗余：localStorage / sessionStorage / Cookie，兼容受限 WebView 与存储被清场景 */
+  function readCookie(name) {
+    try {
+      const pairs = String(document.cookie || '').split(';');
+      for (let i = 0; i < pairs.length; i++) {
+        const kv = pairs[i].trim();
+        const eq = kv.indexOf('=');
+        if (eq > 0 && kv.slice(0, eq) === name) return decodeURIComponent(kv.slice(eq + 1));
+      }
+    } catch (e) {}
+    return '';
+  }
+  // 登录会话代次：页面离开/登出后，晚到的旧登录响应不得覆盖新会话令牌
+  let authEpoch = 0;
+  function invalidate() { authEpoch++; setToken(''); }
+  function writeCookie(name, val) {
+    try {
+      const secure = location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = name + '=' + encodeURIComponent(val || '') + '; Path=/; Max-Age=' + (val ? 604800 : 0) + '; SameSite=Lax' + secure;
+    } catch (e) {}
   }
   function setToken(t) {
     try { if (t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+    try { if (t) sessionStorage.setItem(TOKEN_KEY, t); else sessionStorage.removeItem(TOKEN_KEY); } catch (e) {}
+    writeCookie(TOKEN_KEY, t || '');
+  }
+  function token() {
+    let t = '';
+    try { t = localStorage.getItem(TOKEN_KEY) || ''; } catch (e) {}
+    if (!t) { try { t = sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) {} }
+    if (!t) t = readCookie(TOKEN_KEY);
+    if (t) setToken(t);
+    return t;
   }
   /** 只读当前入口页的分享码，绝不缓存或改写地址栏：不同入口的凭证可能不同，旧缓存会导致网关拒绝 */
   function shareParams() {
@@ -81,6 +109,30 @@
     if (!list.length) list.push({ url: '/api' + path, headers: jsonHeaders, body, credentials: 'same-origin', label: 'direct+json' });
     return list;
   }
+  /** 登录/注册的最终兜底：表单编码简单请求，彻底避开预检与自定义头限制 */
+  function xhrFormFallback(path, opts) {
+    if (typeof XMLHttpRequest === 'undefined' || typeof URLSearchParams === 'undefined') return Promise.resolve(null);
+    const suffix = querySuffix();
+    const url = '/api' + path + (suffix ? ((path.indexOf('?') >= 0 ? '&' : '?') + suffix) : '');
+    const params = new URLSearchParams();
+    if (opts.body && typeof opts.body === 'object') {
+      Object.keys(opts.body).forEach(k => params.append(k, String(opts.body[k] == null ? '' : opts.body[k])));
+    }
+    return new Promise(resolve => {
+      try {
+        const xhr = new XMLHttpRequest();
+        xhr.open(opts.method || 'POST', url, true);
+        xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded;charset=UTF-8');
+        xhr.onload = () => {
+          try { resolve({ status: xhr.status, data: JSON.parse(xhr.responseText) }); }
+          catch (e) { resolve(null); }
+        };
+        xhr.onerror = () => resolve(null);
+        xhr.ontimeout = () => resolve(null);
+        xhr.send(params.toString());
+      } catch (e) { resolve(null); }
+    });
+  }
   async function api(path, options) {
     if (!available()) return { ok: false, code: 'no_backend', msg: '后端服务不可用' };
     const opts = Object.assign({ method: 'GET', body: null }, options || {});
@@ -132,6 +184,11 @@
         typeof data === 'object' ? data : { msg: '后端暂时不可用（' + res.status + '）' });
       if (res.status === 405 || res.status === 404 || res.status === 403 || res.status >= 500) continue;
       return last;
+    }
+    // 登录/注册最后一道兜底：若所有 fetch 候选均被网关或预检拦截，改用表单编码简单请求
+    if ((path === '/login' || path === '/register') && (!last || last.code !== 'unauthorized')) {
+      const fb = await xhrFormFallback(path, opts);
+      if (fb && fb.status >= 200 && fb.status < 300 && fb.data && typeof fb.data === 'object') return fb.data;
     }
     // 仅当所有候选都确认未授权（且无网关/服务异常）时，才清理本地令牌
     if (sawUnauthorized && onlyAuthOrNetwork) setToken('');
@@ -223,17 +280,27 @@
   global.BalanceBackend = {
     token, setToken, available, api, apiURL, withShare, querySuffix, post, boot, syncLocal, applyState, removedIds, push,
     health: () => api('/health'),
+    invalidate,
     login: async (name, pass) => {
+      const epoch = authEpoch;
       const r = await post('/login', { name, pass });
+      if (epoch !== authEpoch) return { ok: false, code: 'stale', msg: '登录请求已过期，请重试' };
       if (r.ok && r.token) setToken(r.token);
       return r;
     },
     register: async (name, pass) => {
+      const epoch = authEpoch;
       const r = await post('/register', { name, pass });
+      if (epoch !== authEpoch) return { ok: false, code: 'stale', msg: '注册请求已过期，请重试' };
       if (r.ok && r.token) setToken(r.token);
       return r;
     },
-    logout: async () => { const r = await post('/logout'); setToken(''); return r; },
+    logout: async () => {
+      const epoch = authEpoch;
+      const r = await post('/logout');
+      if (epoch === authEpoch) invalidate();
+      return r;
+    },
     me: () => api('/me'),
     state: () => api('/state'),
     myReports: () => api('/reports/mine'),

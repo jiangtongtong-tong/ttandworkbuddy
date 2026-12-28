@@ -246,7 +246,14 @@ function readBody(req) {
     });
     req.on('end', () => {
       if (!chunks.length) return resolve({});
-      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
+      const raw = Buffer.concat(chunks).toString('utf8');
+      const ct = String(req.headers['content-type'] || '');
+      if (ct.indexOf('application/x-www-form-urlencoded') >= 0) {
+        const out = {};
+        new URLSearchParams(raw).forEach((v, k) => { out[k] = v; });
+        return resolve(out);
+      }
+      try { resolve(JSON.parse(raw)); }
       catch (e) { reject(new Error('请求格式错误')); }
     });
     req.on('error', reject);
@@ -843,7 +850,18 @@ loadDB();
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
-    if (url.pathname.indexOf('/api/') === 0) return await handleAPI(req, res, url);
+    if (url.pathname.indexOf('/api/') === 0) {
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204, {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type,x-balance-token,Authorization',
+          'Access-Control-Max-Age': '600'
+        });
+        return res.end();
+      }
+      return await handleAPI(req, res, url);
+    }
     return serveStatic(req, res, url);
   } catch (err) {
     console.error('[balance] 请求错误：', err && err.message);

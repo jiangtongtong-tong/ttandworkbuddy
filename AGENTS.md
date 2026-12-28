@@ -89,8 +89,8 @@ workbuddy-cloud-sdk.js → cloud-config.js → data.js → engine.js → backend
 2. **实现**：最小改动；不重构无关代码。
 3. **验证**：
 ```bash
-npm test                 # 前端用例（当前 250，含 unified community / advanced-modules / extras / market / challenge / store）
-npm run test:coverage    # 前端覆盖率（当前 75.8%，≥ 50%）
+npm test                 # 前端用例（当前 253，含 unified community / advanced-modules / extras / market / challenge / store）
+npm run test:coverage    # 前端覆盖率（当前 76.0%，≥ 50%）
 npm run test:server      # 后端用例（当前 60）
 npm run check:secrets    # 密钥泄露检测（工作区 + git 历史，发布前必跑）
 npm run security:scan    # 四合一静态安全扫描（SAST/SCA/密钥/提示词注入），同步更新 security/

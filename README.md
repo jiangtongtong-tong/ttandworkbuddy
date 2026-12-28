@@ -53,8 +53,8 @@
 │   ├── build-advanced-data.js    # 离线知识库构建与数据自洽校验
 │   └── data-source/              # 人工整理的 foods.js（361 条）/ exercises.js（215 条）源表
 ├── server/                       # 可选模块化 Node 后端（通知隔离、服务端数据层、HTTP API）
-│   └── src/, tests/              # 后端实现与 60 项单元测试，见 server/AGENTS.md
-├── tests/                        # 前端 250 项单元测试、沙箱替身与 V8 行覆盖率脚本
+│   └── src/, tests/              # 后端实现与 62 项单元测试，见 server/AGENTS.md
+├── tests/                        # 前端 253 项单元测试、沙箱替身与 V8 行覆盖率脚本
 ├── docs/                         # 需求分析、开发计划、部署步骤、架构选型、密钥轮换指南
 ├── review/                       # 分文件评审规范（01–09）与总纲 README.md
 ├── skills/                       # 项目自编 AI 代理技能（SKILL.md 规范）
@@ -87,18 +87,18 @@ npm start                 # 启动 server.js，默认端口 3000（可通过 POR
 
 ```bash
 npm run server:modular  # 启动 server/src/main.js
-npm run test:server     # 运行后端 60 项单元测试
+npm run test:server     # 运行后端 62 项单元测试
 ```
 
 ### 3.4 验证与安全检查
 
 ```bash
-npm test                # 前端 250 项单元测试
-npm run test:coverage   # V8 行覆盖率报告（当前 75.8%，阈值 50%）
-npm run test:server     # 后端 60 项单元测试
+npm test                # 前端 253 项单元测试
+npm run test:coverage   # V8 行覆盖率报告（当前 76.0%，阈值 50%）
+npm run test:server     # 后端 62 项单元测试
 npm run check:secrets   # 工作区 + git 历史密钥泄露检测
 npm run security:scan   # 生成 SAST/SCA/密钥/提示词注入四项扫描报告
-npm run count:lines     # 按评审口径统计有效代码行数（当前 27113 行）
+npm run count:lines     # 按评审口径统计有效代码行数（当前 27324 行）
 ```
 
 CI 工作流 `.github/workflows/ci.yml` 已启用（push / PR 到 main 时在 Node 18/20 矩阵执行语法检查、前后端测试、覆盖率 50% 门禁与 Artifact 上传、密钥检测、四合一安全扫描、有效行统计，不执行 `npm install`）；`.github/ci-workflow.yml` 保留为参考模板。

@@ -257,7 +257,7 @@
       }
       // 登录页始终要求重新登录，不自动恢复上次账号
       if (S && S.currentUser()) { S.logout(); }
-      if (B && B.setToken) { B.setToken(''); }
+      if (B && B.invalidate) { B.invalidate(); } else if (B && B.setToken) { B.setToken(''); }
       nameEl.focus();
 
       function showError(msg) {
