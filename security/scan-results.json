@@ -1,10 +1,10 @@
 {
   "tool": "balance security-scan",
   "version": "1.0.1",
-  "timestamp": "2026-12-28T01:54:01.978Z",
-  "head": "cb31e6d0e0293fa9bdca52570b876f0e82691b73",
+  "timestamp": "2026-12-28T02:08:49.486Z",
+  "head": "72da5d928eb296bd959efba70f2d99d0c6c657e0",
   "scope": {
-    "trackedFiles": 167,
+    "trackedFiles": 168,
     "scannedCodeFiles": 103,
     "sastFiles": 96,
     "excluded": [
