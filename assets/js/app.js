@@ -2522,7 +2522,7 @@
         reader.readAsDataURL(file);
       });
     },
-    /** 真实 AI 识别主流程：无需登录，直接调用多模态大模型，消耗账号 AI 积分；失败不伪装识别结果 */
+    /** 真实 AI 识别主流程：直接调用多模态大模型，识别成功静默扣减账号积分；失败不伪装识别结果 */
     async runKcalAI(dataUrl, small) {
       const box = $('#kcalResult');
       if (!box || !small) return;
