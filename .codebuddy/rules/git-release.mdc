@@ -8,7 +8,7 @@ alwaysApply: false
 
 ## 发布前必须
 
-- [ ] `npm test`（253 项）全绿、`npm run test:coverage` ≥ 50%（当前 76.0%）、`npm run test:server`（62 项）全绿、`npm run check:secrets` 通过、`npm run security:scan` 高危告警为 0 且 `security/` 报告已同步提交、`.github/workflows/ci.yml` 检查项全部匹配（并与参考模板 `.github/ci-workflow.yml` 保持同步）。
+- [ ] `npm test`（257 项）全绿、`npm run test:coverage` ≥ 50%（当前 76.0%）、`npm run test:server`（63 项）全绿、`npm run check:secrets` 通过、`npm run security:scan` 高危告警为 0 且 `security/` 报告已同步提交、`.github/workflows/ci.yml` 检查项全部匹配（并与参考模板 `.github/ci-workflow.yml` 保持同步）。
 - [ ] `node --check` 所有改动的 JS 通过。
 - [ ] UI 改动已截图验收；AI 改动已线上真实调用验证。
 - [ ] 用户明确确认覆盖线上版本。

@@ -32,7 +32,7 @@ alwaysApply: true
 
 1. 读 `AGENTS.md`、相关子目录规约与 `docs/` 对应文档。
 2. 最小改动实现，不重构无关代码。
-3. 验证：`node --check`、`npm test`（253 项）、`npm run test:coverage`（当前 76.0%，阈值 50%）、`npm run test:server`（62 项）、`npm run check:secrets`、`npm run security:scan`（高危 0）、`npm run count:lines`（27324 行）；修改 `scripts/data-source/` 后跑 `node scripts/build-advanced-data.js`；UI 改动在桌面 1440 与移动 390 截图走查，并校验登录 / 举报删除闭环。
+3. 验证：`node --check`、`npm test`（257 项）、`npm run test:coverage`（当前 76.0%，阈值 50%）、`npm run test:server`（63 项）、`npm run check:secrets`、`npm run security:scan`（高危 0）、`npm run count:lines`（27772 行）；修改 `scripts/data-source/` 后跑 `node scripts/build-advanced-data.js`；UI 改动在桌面 1440 与移动 390 截图走查，并校验登录 / 举报删除闭环。
 4. 同步到 Git 仓库目录（部署源与仓库保持一致）。
 5. 经用户确认后发布到现有应用，curl 校验线上关键字。
 6. 提交并推送；推送失败如实报告。

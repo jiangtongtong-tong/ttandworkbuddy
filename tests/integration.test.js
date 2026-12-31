@@ -206,8 +206,10 @@ describe('主流程集成', () => {
 
     // 21 天充分记录后应给出可应用的建议，并通过委托按钮落到目标热量
     const days = [];
+    const today = new Date();
     for (let i = 0; i < 21; i++) {
-      const d = new Date(2026, 11, 20 - i, 12);
+      // 相对今天生成 21 天本地日期，避免硬编码日期随时间推移导致测试失效
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i, 12);
       days.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'));
     }
     days.forEach(date => {
