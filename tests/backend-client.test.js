@@ -91,7 +91,7 @@ describe('后端客户端 · 登录态稳定性', () => {
       })
     });
     const B = ctx.BalanceBackend;
-    const p = B.login('demo', '123456');
+    const p = B.login('demo', 'mock-pass-2026');
     await new Promise(r => setTimeout(r, 20));
     B.invalidate();
     B.setToken('new-token');
@@ -131,11 +131,11 @@ describe('后端客户端 · 登录态稳定性', () => {
         this.onload();
       };
     };
-    const r = await ctx.BalanceBackend.login('demo', '123456');
+    const r = await ctx.BalanceBackend.login('demo', 'mock-pass-2026');
     assert.equal(r.ok, true);
     assert.equal(ctx.BalanceBackend.token(), 'fb-token');
     assert.equal(sent.url, '/api/login?sharecode=SC1');
     assert.match(sent.type, /x-www-form-urlencoded/);
-    assert.equal(sent.body, 'name=demo&pass=123456');
+    assert.equal(sent.body, 'name=demo&pass=mock-pass-2026');
   });
 });

@@ -18,7 +18,7 @@
 
 技术栈：原生 HTML / CSS / JavaScript（IIFE + 全局命名空间），Node 内置 `http` / `crypto` / `fs` 与 `node:test`，WorkBuddy 免密钥多模态大模型 SDK，腾讯地图 JS API（可选，未配置密钥降级 SVG）。
 
-当前版本：**v2.0.0**。功能基线以 `docs/01-需求分析.md` 为准，实际细节以代码为准；项目全貌见根目录 `README.md`，自编 AI 技能见 `skills/`，安全扫描报告见 `security/`，持续集成见 `.github/workflows/ci.yml`（已启用工作流；`.github/ci-workflow.yml` 为参考模板）。内置账号 `demo` / `123456`（用户）与 `gly` / `123456`（管理员）仅作初始引导，密码以 scrypt 哈希存储，生产部署后必须修改。
+当前版本：**v2.0.0**。功能基线以 `docs/01-需求分析.md` 为准，实际细节以代码为准；项目全貌见根目录 `README.md`，自编 AI 技能见 `skills/`，安全扫描报告见 `security/`，持续集成见 `.github/workflows/ci.yml`（已启用工作流；`.github/ci-workflow.yml` 为参考模板）。内置账号 `demo`（用户）与 `gly`（管理员）无硬编码默认口令，初始口令由 `BOOTSTRAP_PASSWORD`（≥8 位）或首次启动时一次性强随机口令提供（仅控制台输出，不入库），密码以 scrypt 哈希存储，登录后必须立即自助改密。
 
 ## 2. 目录职责
 

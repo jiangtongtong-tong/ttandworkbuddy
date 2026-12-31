@@ -12,7 +12,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const ROOT = __dirname;
-const DATA_DIR = path.join(ROOT, 'data');
+const DATA_DIR = process.env.BALANCE_DATA_DIR ? path.resolve(process.env.BALANCE_DATA_DIR) : path.join(ROOT, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PORT = Number(process.env.PORT) || 3000;
 const MAX_BODY = 3 * 1024 * 1024;
@@ -74,7 +74,25 @@ function publicAccount(a) {
   };
 }
 
-const BOOTSTRAP_PASS = str(process.env.BOOTSTRAP_PASSWORD || '123456', 128) || '123456';
+// 内置账号引导口令：绝不使用硬编码弱口令；由 BOOTSTRAP_PASSWORD（≥8 位）或一次性随机强口令提供。
+const LEGACY_WEAK_PASS = '123456';
+const BOOTSTRAP_ENV = str(process.env.BOOTSTRAP_PASSWORD, 128);
+if (BOOTSTRAP_ENV && BOOTSTRAP_ENV.length < 8) {
+  console.error('[balance] BOOTSTRAP_PASSWORD 至少 8 位，服务拒绝启动（禁止弱口令）。');
+  process.exit(1);
+}
+function randomStrongPass() {
+  return 'B' + crypto.randomBytes(18).toString('base64url');
+}
+const BOOTSTRAP_SECRETS = {
+  demo: BOOTSTRAP_ENV || randomStrongPass(),
+  gly: BOOTSTRAP_ENV || randomStrongPass()
+};
+function printBootstrapNotice(accounts, reason) {
+  console.warn('[balance] 安全提示：' + reason + '，以下为一次性初始口令（仅本次启动输出，不入库、不写日志）：');
+  accounts.forEach(a => console.warn('[balance]   ' + a.name + ' => ' + a.pass));
+  console.warn('[balance] 请登录后立即通过 POST /api/account/password 自助修改为自己的强密码。');
+}
 
 const SPORT_CATEGORIES = ['运动', 'help', 'tip', 'share'];
 
@@ -83,8 +101,8 @@ function defaultDB() {
   return {
     version: 3,
     accounts: {
-      demo: { name: 'demo', pass: hashPassword(BOOTSTRAP_PASS), role: 'user', status: 'active', createdAt: at, lastLoginAt: null, passwordUpdatedAt: at },
-      gly: { name: 'gly', pass: hashPassword(BOOTSTRAP_PASS), role: 'admin', status: 'active', createdAt: at, lastLoginAt: null, passwordUpdatedAt: at }
+      demo: { name: 'demo', pass: hashPassword(BOOTSTRAP_SECRETS.demo), role: 'user', status: 'active', createdAt: at, lastLoginAt: null, passwordUpdatedAt: at },
+      gly: { name: 'gly', pass: hashPassword(BOOTSTRAP_SECRETS.gly), role: 'admin', status: 'active', createdAt: at, lastLoginAt: null, passwordUpdatedAt: at }
     },
     sessions: {},
     posts: [],
@@ -140,6 +158,20 @@ function migratePosts() {
   if (JSON.stringify(db.posts) !== before) changed = true;
   return changed;
 }
+/** 启动时轮换仍在使用历史弱口令的内置账号；已自行改密的账号不受影响 */
+function rotateLegacyBootstrapPasswords() {
+  const rotated = [];
+  ['demo', 'gly'].forEach(name => {
+    const acc = db.accounts[name];
+    if (acc && verifyPassword(LEGACY_WEAK_PASS, acc.pass)) {
+      const fresh = BOOTSTRAP_ENV || randomStrongPass();
+      acc.pass = hashPassword(fresh);
+      acc.passwordUpdatedAt = nowISO();
+      rotated.push({ name, pass: fresh });
+    }
+  });
+  return rotated;
+}
 function loadDB() {
   try {
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -151,10 +183,13 @@ function loadDB() {
       Object.keys(base).forEach(k => { if (!db.accounts[k]) db.accounts[k] = base[k]; });
       const accChanged = migrateAccounts();
       const postChanged = migratePosts();
-      if (accChanged || postChanged || parsed.version !== 3) { db.version = 3; saveDB(); }
+      const rotated = rotateLegacyBootstrapPasswords();
+      if (accChanged || postChanged || rotated.length || parsed.version !== 3) { db.version = 3; saveDB(); }
+      if (rotated.length && !BOOTSTRAP_ENV) printBootstrapNotice(rotated, '检测到内置账号仍在使用历史弱口令，已自动轮换为强随机口令');
     } else {
       db = defaultDB();
       saveDB();
+      if (!BOOTSTRAP_ENV) printBootstrapNotice([{ name: 'demo', pass: BOOTSTRAP_SECRETS.demo }, { name: 'gly', pass: BOOTSTRAP_SECRETS.gly }], '首次初始化已为内置账号生成强随机口令');
     }
   } catch (e) {
     console.error('[balance] 数据库加载失败，使用初始数据：', e.message);
@@ -887,7 +922,7 @@ const server = http.createServer(async (req, res) => {
 });
 server.listen(PORT, '0.0.0.0', () => {
   console.log('[balance] 服务已启动，端口 ' + PORT);
-  if (!process.env.BOOTSTRAP_PASSWORD) {
-    console.warn('[balance] 安全提示：未设置 BOOTSTRAP_PASSWORD，初始内置账号使用默认口令；生产环境请设置强随机口令并立即通过 /api/account/password 自助修改 demo / gly 密码。');
+  if (!BOOTSTRAP_ENV) {
+    console.warn('[balance] 安全提示：未设置 BOOTSTRAP_PASSWORD，内置账号已使用一次性强随机口令；请按上方输出登录后立即自助改密。');
   }
 });

@@ -7,7 +7,7 @@
 ## 1. 核心能力与 v2.0.0 变化
 
 - **共享入口页内登录与角色分流**：未登录时直接在共享访问链接当前页显示登录视图（左侧仅 Logo 与一句标语「吃明白，动起来，坚持得更轻松」），不跳转 `login.html`、地址栏与 `?sharecode=...` 始终不变；普通用户原地重载进入用户端，管理员进入纯治理台 `admin.html`（`login.html` 仅作兼容入口保留）。不再有 WorkBuddy 登录提示、一键演示登录、演示账号提示或服务器连接状态条。
-- **账号与密码安全**：服务端采用 `scrypt$<16 字节随机盐>$<64 字节派生值>` 单向哈希与 `crypto.timingSafeEqual` 比对；启动时自动迁移历史明文密码；管理员界面看不到任何明文密码。内置账号 `demo` / `123456`（普通用户）与 `gly` / `123456`（管理员），生产部署后请立即修改初始密码。
+- **账号与密码安全**：服务端采用 `scrypt$<16 字节随机盐>$<64 字节派生值>` 单向哈希与 `crypto.timingSafeEqual` 比对；启动时自动迁移历史明文密码并强制轮换仍在使用旧弱口令的内置账号；管理员界面看不到任何明文密码。内置账号 `demo`（普通用户）与 `gly`（管理员）**不设硬编码默认口令**：启动时由 `BOOTSTRAP_PASSWORD`（≥8 位）设定，未设置则各自生成一次性强随机口令并在控制台打印一次（不入库、不写日志），登录后须立即通过 `POST /api/account/password` 自助改密。
 - **统一社区（饮食 + 运动合并）**：原先的饮食社区与运动社区合并为单一 `community`，以 `category: '饮食' | '运动'` 区分；后端数据库升级到 `version: 3`，启动时自动把历史 `sportPosts` 合并入 `posts`，前端同步迁移本地旧键。图片完全可选，已移除 AI 真人示例图与社区「我的收藏」。
 - **成熟举报与治理闭环**：用户可在社区卡片或 `report.html` 填写原因举报；管理员在 `admin.html` 处理举报，同意删除后后端写入墓碑（`hiddenPostIds` / `deletedPostIds`），用户端帖子随之消失且不会因旧客户端同步而复活。
 - **纯管理台**：管理员只看到治理界面，没有减肥/健康内容，包含五个模块：工作台总览、账号管理、言论举报处理、货物进度（发货与单号）、操作日志。
@@ -109,7 +109,7 @@ CI 工作流 `.github/workflows/ci.yml` 已启用（push / PR 到 main 时在 No
 
 ## 4. 使用流程
 
-1. 打开共享访问链接（如 `https://balance-health-hub.app.workbuddy.host/?sharecode=QQ2YNYZ23S`），未登录时在当前页显示登录视图且地址栏不变；使用 `demo` / `123456` 体验用户端，或 `gly` / `123456` 进入管理台。新用户可自行注册（服务端 scrypt 加密保存密码）。
+1. 打开共享访问链接（如 `https://balance-health-hub.app.workbuddy.host/?sharecode=QQ2YNYZ23S`），未登录时在当前页显示登录视图且地址栏不变；使用首次启动时输出的 `demo` 一次性口令进入用户端，或用 `gly` 一次性口令进入管理台（也可通过 `BOOTSTRAP_PASSWORD` 统一指定初始口令）。新用户可自行注册（服务端 scrypt 加密保存密码）。
 2. **用户端**：进入「专属计划」生成热量与营养配额 → 在「食物图鉴」或「AI 拍照识别」记录饮食（识别成功扣 20 积分）→ 在「运动打卡」记录训练并可分享到社区 → 在「社区」按「全部 / 🥗 饮食 / 🏃 运动」浏览与发帖（图片可选）→ 在「运动集市」领券下单并查看物流与售后 → 在「举报」页对违规发言提交原因。
 3. **管理台（仅管理员）**：工作台总览 → 账号管理（禁用 / 改角色 / 重置密码）→ 言论举报处理（同意删除后用户端帖子消失）→ 货物进度（发货填写单号）→ 操作日志。
 4. 在「数据洞察」查看趋势图、健康评分、异常识别与成就徽章，导出 CSV 或周报。
@@ -131,7 +131,7 @@ CI 工作流 `.github/workflows/ci.yml` 已启用（push / PR 到 main 时在 No
 
 - 任何真实密钥均不得提交到仓库；历史密钥处置见 `docs/05-密钥轮换指南.md`。
 - `data/db.json`、`backups/` 与 `assets/js/local-config.js` 均由 `.gitignore` 排除，仅本地存在。
-- 生产部署后应立即通过 `BOOTSTRAP_PASSWORD` 或 `POST /api/account/password` 替换 `demo` / `gly` 默认口令；`BALANCE_ADMIN_PASS_FILE=<凭据文件> npm run backup:data` 输出含 SHA-256 清单的全量数据快照，已配置每日自动备份。
+- 生产部署应通过 `BOOTSTRAP_PASSWORD`（≥8 位，弱于 8 位服务拒绝启动）指定首次建档口令，未设置时服务启动时为 `demo` / `gly` 各自生成一次性强随机口令（仅控制台输出一次，不入库、不写日志），登录后立即通过 `POST /api/account/password` 改为自己的强密码；`BALANCE_ADMIN_PASS_FILE=<凭据文件> npm run backup:data` 输出含 SHA-256 清单的全量数据快照，已配置每日自动备份。
 - 离线知识库模块 `*-data.js` 与第三方 SDK `workbuddy-cloud-sdk.js` 属于生成物/第三方产物，评审有效代码行数统计时排除。
 - 提交前请运行 `npm test`、`npm run test:coverage`、`npm run check:secrets` 与 `npm run security:scan`；AI 代理规约见 `AGENTS.md`，CodeBuddy 规则见 `.codebuddy/rules/`。
 

@@ -60,7 +60,7 @@ describe('共享入口 · 页内登录', () => {
     assert.equal(st.ok, false);
     assert.equal(st.code, 'unauthorized');
     assert.equal(calls.length, 0, '门控期间不得发出业务请求');
-    const login = await B.login('demo', '123456');
+    const login = await B.login('demo', 'mock-pass-2026');
     assert.equal(login.ok, true);
     assert.ok(calls.length > 0, '登录请求应放行');
   });

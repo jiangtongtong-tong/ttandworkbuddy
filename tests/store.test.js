@@ -11,14 +11,14 @@ describe('存储层', () => {
   test('注册/登录校验密码长度、重名与错误密码', () => {
     const S = createContext().BalanceStore;
     assert.equal(S.register('a', '12345').ok, false, '5 位密码应被拒绝');
-    assert.equal(S.register('a', '123456').ok, true, '6 位密码允许注册');
+    assert.equal(S.register('a', 'abc123').ok, true, '6 位密码允许注册');
     assert.equal(S.register('a', 'password1').ok, false, '重名应被拒绝');
     assert.equal(S.currentUser(), 'a');
     S.logout();
     assert.equal(S.currentUser(), null);
     assert.equal(S.login('a', 'wrongpass').ok, false);
     assert.equal(S.login('nobody', 'password1').ok, false);
-    assert.equal(S.login('a', '123456').ok, true);
+    assert.equal(S.login('a', 'abc123').ok, true);
     assert.equal(S.checkPassword('1234567').ok, true);
   });
 
